@@ -226,6 +226,16 @@ export class SnikketChatService implements IChatService {
     });
   }
 
+  findAvailableChats(q: string, callback: (q: string, chatIds: Array<string>) => void) {
+    this.xmppClient.findAvailableChats(q, callback);
+  }
+
+  addContact(conversationId: string) {
+    this.xmppClient.getDirectChat(conversationId).bookmark();
+    this.storage.setActiveConversation(conversationId);
+    this.updateState();
+  }
+
   // The ChatProvider registers callbacks with the service.
   // These callbacks are necessary to notify the provider of the changes.
   // For example, when your service receives a message, you need to run an onMessage callback,

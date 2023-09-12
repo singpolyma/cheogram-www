@@ -19,7 +19,7 @@ export const Chat = ({user}:{user:User}) => {
     // Get all chat related values and methods from useChat hook 
     const {
         currentMessages, conversations, activeConversation, setActiveConversation,  sendMessage, getUser, currentMessage, setCurrentMessage,
-        sendTyping, setCurrentUser, service, removeMessagesFromConversation
+        sendTyping, setCurrentUser, service, removeMessagesFromConversation, getConversation
     } = useChat();
 
     const snikketService = service as SnikketChatService;
@@ -47,6 +47,7 @@ export const Chat = ({user}:{user:User}) => {
     }, [activeConversation, getUser]);
 
     const [search, setSearch] = useState("");
+    const [availableChats, setAvailableChats] = useState({ q: "", chatIds: [] });
 
     const handleChange = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
         // NOTE: innerHTML sometimes has trailing <br> or is just <br> when it should be blank
@@ -134,6 +135,10 @@ export const Chat = ({user}:{user:User}) => {
         setActiveConversation(conversationId);
     };
 
+    const addContact = (converationId: string) => {
+        snikketService.addContact(converationId);
+    };
+
     const handleBackClick = () => {
         // TODO: https://chatscope.io/storybook/react/?path=/story/components-maincontainer--toggle-conversation-list-using-the-back-button
     };
@@ -152,6 +157,11 @@ export const Chat = ({user}:{user:User}) => {
     };
 
     const conversationSearch = new Fuse(conversations, { keys: ["fn"], getFn: (c, path) => conversationInfo(c).fn });
+    if (search && search !== availableChats.q) {
+        snikketService.findAvailableChats(search, (q, chatIds) => {
+            if (search === q) setAvailableChats({ q: q, chatIds: chatIds });
+        });
+    }
 
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable>
@@ -163,6 +173,9 @@ export const Chat = ({user}:{user:User}) => {
             </ConversationHeader>
             <Search placeholder="Search..." value={search} onChange={setSearch} onClearClick={() => setSearch("")} />
             <ConversationList>
+                {search && search === availableChats.q && availableChats.chatIds.filter(chatId => !getConversation(chatId)).map(chatId =>
+                    <Conversation key={chatId} name={chatId} info="Add contact..." onClick={() => addContact(chatId)} />
+                )}
                 {(search ? conversationSearch.search(search) : conversations.map(c => ({item: c}))).map(item => {
                     const c = item.item;
                     // Helper for getting the data of the first participant
