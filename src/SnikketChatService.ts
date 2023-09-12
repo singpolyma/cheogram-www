@@ -121,15 +121,19 @@ export class SnikketChatService implements IChatService {
         new MessageEvent({
           message: new ChatMessage({
             id: message.serverId,
-            status: MessageStatus.Pending,
+            status: MessageStatus.DeliveredToCloud,
             senderId: message.from,
-            direction: MessageDirection.Incoming,
+            direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
             content: message.text as unknown as MessageContent<TextContent>,
             contentType: MessageContentType.TextHtml
           }),
           conversationId: message.conversation()
         })
       );
+      if (!message.isIncoming()) {
+        this.storage.setUnread(message.conversation(), 0);
+        this.updateState();
+      }
     });
     this.xmppClient.start();
 
