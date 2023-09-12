@@ -5,11 +5,24 @@
 import { IChatService, MessageStatus } from "@chatscope/use-chat";
 import { ChatEventType, MessageContentType, MessageDirection } from "@chatscope/use-chat";
 import {
+  Conversation,
+  UserConnectedEvent,
+  UserPresenceChangedEvent,
+  Participant,
+  ConversationRole,
+  TypingUsersList,
   ChatEventHandler,
   SendMessageServiceParams,
   SendTypingServiceParams,
   UpdateState,
+  User,
+  Presence,
+  UserStatus,
+  MessageContent,
+  TextContent,
+  ConversationId,
 } from "@chatscope/use-chat";
+import { MessageGroup } from "@chatscope/use-chat/dist/MessageGroup";
 import { IStorage } from "@chatscope/use-chat";
 import { ChatEvent, MessageEvent, UserTypingEvent } from "@chatscope/use-chat";
 import { ChatMessage } from "@chatscope/use-chat";
@@ -58,120 +71,80 @@ export class SnikketChatService implements IChatService {
     onUserTyping: () => {},
   };
 
-  constructor(jid: String, storage: IStorage, update: UpdateState) {
-    if (jid === "singpolyma@x.snikket.chat") {
-    this.xmppClient = new xmpp.Client(jid);
-    this.xmppClient.on("auth/password-needed", (data) => {
-			this.xmppClient.usePassword("REDACTED");
-			return xmpp.EventResult.EventHandled;
-		});
+  constructor(xmppClient: any, storage: IStorage, update: UpdateState) {
+    this.xmppClient = xmppClient;
+
     this.xmppClient.on("status/online", (data) => {
-      console.log("ONLINE");
+      this.eventHandlers.onUserConnected(new UserConnectedEvent(this.xmppClient.jid));
+      this.eventHandlers.onUserPresenceChanged(new UserPresenceChangedEvent({type: ChatEventType.UserPresenceChanged, userId: this.xmppClient.jid, presence: new Presence({ status: UserStatus.Available, description: "" })}));
 			return xmpp.EventResult.EventHandled;
     });
-      this.xmppClient.addChatMessageListener((message) => {
-        console.log(message);
-        this.eventHandlers.onMessage(
-          new MessageEvent({
-            message: new ChatMessage({
-              id: message.serverId,
-              status: MessageStatus.Pending,
-              contentType: MessageContentType.TextPlain,
-              senderId: message.from,
-              direction: MessageDirection.Incoming,
-              content: message.text
-            }),
-            conversationId: message.conversation()
+
+    this.xmppClient.on("chats/update", (chats) => {
+      chats.forEach((chat) => {
+        storage.addUser(new User({
+          id: chat.chatId,
+          presence: new Presence({status: UserStatus.Unknown, description: ""}),
+          firstName: "",
+          lastName: "",
+          username: chat.chatId,
+          email: "",
+          avatar: null,
+          bio: ""
+        }));
+        storage.addConversation(
+          new Conversation({
+            data: chat,
+            id: chat.chatId,
+            participants: [
+              new Participant({
+                id: chat.chatId,
+                role: new ConversationRole([])
+              })
+            ],
+            unreadCounter: 0,
+            typingUsers: new TypingUsersList({items: []}),
+            draft: ""
           })
         );
       });
+
+      var allChats = this.xmppClient.getChats();
+      storage.getState().conversations.sort((x, y) => allChats.findIndex((c) => c.chatId === x.id) - allChats.findIndex((c) => c.chatId === y.id));
+
+      this.updateState();
+			return xmpp.EventResult.EventHandled;
+    });
+
+    this.xmppClient.addChatMessageListener((message) => {
+      this.eventHandlers.onMessage(
+        new MessageEvent({
+          message: new ChatMessage({
+            id: message.serverId,
+            status: MessageStatus.Pending,
+            senderId: message.from,
+            direction: MessageDirection.Incoming,
+            content: message.text as unknown as MessageContent<TextContent>,
+            contentType: MessageContentType.TextHtml
+          }),
+          conversationId: message.conversation()
+        })
+      );
+    });
     this.xmppClient.start();
-    }
 
     this.storage = storage;
     this.updateState = update;
-
-    // For communication we use CustomEvent dispatched to the window object.
-    // It allows you to simulate sending and receiving data from the server.
-    // In a real application, instead of adding a listener to the window,
-    // you will implement here receiving data from your chat server.
-    window.addEventListener("chat-protocol", (evt: Event) => {
-      const event = evt as CustomEvent;
-
-      const {
-        detail: { type },
-        detail,
-      } = event;
-
-      if (type === "message") {
-        const message = detail.message as ChatMessage<MessageContentType.TextHtml>;
-
-        message.direction = MessageDirection.Incoming;
-        const { conversationId } = detail;
-        if (this.eventHandlers.onMessage && detail.sender !== this) {
-          // Running the onMessage callback registered by ChatProvider will cause:
-          // 1. Add a message to the conversation to which the message was sent
-          // 2. If a conversation with the given id exists and is not active,
-          //    its unreadCounter will be incremented
-          // 3. Remove information about the sender who is writing from the conversation
-          // 4. Re-render
-          //
-          // Note!
-          // If a conversation with such id does not exist,
-          // the message will be added, but the conversation object will not be created.
-          // You have to take care of such a case yourself.
-          // You can check here if there is already a conversation in storage.
-          // If it is not there, you can create it before calling onMessage.
-          // After adding a conversation to the list, you don't need to manually run updateState
-          // because ChatProvider in onMessage will do it.
-          this.eventHandlers.onMessage(
-            new MessageEvent({ message, conversationId })
-          );
-        }
-      } else if (type === "typing") {
-        const { userId, isTyping, conversationId, content, sender } = detail;
-
-        if (this.eventHandlers.onUserTyping && sender !== this) {
-          // Running the onUserTyping callback registered by ChatProvider will cause:
-          // 1. Add the user to the list of users who are typing in the conversation
-          // 2. Debounce
-          // 3. Re-render
-          this.eventHandlers.onUserTyping(
-            new UserTypingEvent({
-              userId,
-              isTyping,
-              conversationId,
-              content,
-            })
-          );
-        }
-      }
-    });
   }
 
   sendMessage({ message, conversationId }: SendMessageServiceParams) {
-    // We send messages using a CustomEvent dispatched to the window object.
-    // They are received in the callback assigned in the constructor.
-    // In a real application, instead of dispatching the event here,
-    // you will implement sending messages to your chat server.
-    const messageEvent = new CustomEvent("chat-protocol", {
-      detail: {
-        type: "message",
-        message,
-        conversationId,
-        sender: this,
-      },
-    });
-
-    window.dispatchEvent(messageEvent);
-
     try {
       var msg = new xmpp.ChatMessage();
       msg.localId = message.id;
       msg.to = conversationId;
       msg.text = message.content;
-      this.xmppClient.getDirectChat(conversationId).sendMessage(msg);
-    }catch (e) { console.error(e); }
+      this.storage.getConversation(conversationId)[0].data.sendMessage(msg);
+    } catch (e) { console.error(e); }
 
     return message;
   }
@@ -198,6 +171,59 @@ export class SnikketChatService implements IChatService {
     });
 
     window.dispatchEvent(typingEvent);
+  }
+
+  prependMessage(
+    message: ChatMessage<MessageContentType>,
+    conversationId: ConversationId,
+  ): ChatMessage<MessageContentType> {
+    if (conversationId in this.storage.getState().messages) {
+      const groups = this.storage.getState().messages[conversationId];
+
+      const firstGroup = groups[0];
+
+      if (firstGroup.senderId === message.senderId) {
+        // Add message to group
+
+        firstGroup.messages.unshift(message)
+        return message;
+      }
+    }
+
+    const group = new MessageGroup({
+      id: this.storage.groupIdGenerator(),
+      senderId: message.senderId,
+      direction: message.direction,
+    });
+
+    group.addMessage(message);
+
+    this.storage.getState().messages[conversationId] =
+      conversationId in this.storage.getState().messages
+        ? [group].concat(this.storage.getState().messages[conversationId])
+        : [group];
+
+    return message;
+  }
+
+  loadMessagesBefore(conversationId: string) {
+    const messageId = this.storage.getState().messages[conversationId]?.[0]?.messages?.[0]?.id;
+    this.xmppClient.getDirectChat(conversationId, false).getMessages(messageId, (result) => {
+      result.messages.reverse().forEach((message) => {
+        this.prependMessage(
+          new ChatMessage({
+            id: message.serverId,
+            status: MessageStatus.Pending,
+            senderId: message.isIncoming() ? message.from : message.to,
+            direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
+            content: message.text as unknown as MessageContent<TextContent>,
+            contentType: MessageContentType.TextPlain
+          }),
+          conversationId
+        );
+      });
+      this.updateState();
+    });
   }
 
   // The ChatProvider registers callbacks with the service.

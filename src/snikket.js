@@ -1,1 +1,1 @@
-../../snikket-sdk/browser.haxe.js
+../../snikket-sdk/browser.js

@@ -10,18 +10,21 @@ import {
     MessageStatus
 } from "@chatscope/use-chat";
 import {MessageContent, TextContent, User} from "@chatscope/use-chat";
+import {SnikketChatService} from "../SnikketChatService";
 
 export const Chat = ({user}:{user:User}) => {
     
     // Get all chat related values and methods from useChat hook 
     const {
         currentMessages, conversations, activeConversation, setActiveConversation,  sendMessage, getUser, currentMessage, setCurrentMessage,
-        sendTyping, setCurrentUser
+        sendTyping, setCurrentUser, service, removeMessagesFromConversation
     } = useChat();
+
+    const snikketService = service as SnikketChatService;
     
     useEffect( () => {
         setCurrentUser(user);
-    },[user, setCurrentUser]);
+    }, [user, setCurrentUser]);
     
     // Get current user data
     const [currentUserAvatar, currentUserName] = useMemo(() => {
@@ -41,18 +44,19 @@ export const Chat = ({user}:{user:User}) => {
 
     }, [activeConversation, getUser]);
 
-    const handleChange = (value:string) => {
+    const handleChange = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
+        // NOTE: innerHTML sometimes has trailing <br> or is just <br> when it should be blank
         // Send typing indicator to the active conversation
         // You can call this method on each onChange event
         // because sendTyping method can throttle sending this event
         // So typing event will not be send to often to the server
-        setCurrentMessage(value);
+        setCurrentMessage(textContent);
         if ( activeConversation ) {
             sendTyping({
                 conversationId: activeConversation?.id,
                 isTyping:true,
                 userId: user.id,
-                content: value, // Note! Most often you don't want to send what the user types, as this can violate his privacy!
+                content: textContent, // Note! Most often you don't want to send what the user types, as this can violate his privacy!
                 throttle: true
             });
         }
@@ -111,7 +115,25 @@ export const Chat = ({user}:{user:User}) => {
 
         }, [activeConversation, getUser],
     );
-    
+
+    const onYReachStart = () => {
+        if (!activeConversation) return;
+
+        snikketService.loadMessagesBefore(activeConversation.id);
+    };
+
+    const setNewActiveConversation = (conversationId: string) => {
+        if (activeConversation) {
+            removeMessagesFromConversation(activeConversation.id);
+        }
+        snikketService.loadMessagesBefore(conversationId);
+        setActiveConversation(conversationId);
+    };
+
+    const handleBackClick = () => {
+        // TODO: https://chatscope.io/storybook/react/?path=/story/components-maincontainer--toggle-conversation-list-using-the-back-button
+    };
+
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
@@ -144,7 +166,7 @@ export const Chat = ({user}:{user:User}) => {
                                   info={c.draft ? `Draft: ${c.draft.replace(/<br>/g,"\n").replace(/&nbsp;/g, " ")}` : ``}
                                   active={activeConversation?.id === c.id}
                                   unreadCnt={c.unreadCounter}
-                                  onClick={() => setActiveConversation(c.id)}>
+                                  onClick={() => setNewActiveConversation(c.id)}>
                         {avatar}
                     </Conversation>
                 })}
@@ -153,10 +175,11 @@ export const Chat = ({user}:{user:User}) => {
         
         <ChatContainer>
             {activeConversation && <ConversationHeader>
+                <ConversationHeader.Back onClick={handleBackClick} />
                 {currentUserAvatar}
                 <ConversationHeader.Content userName={currentUserName} />
             </ConversationHeader>}
-            <MessageList typingIndicator={getTypingIndicator()}>
+            <MessageList typingIndicator={getTypingIndicator()} onYReachStart={onYReachStart}>
                 {activeConversation && currentMessages.map( (g) => <MessageGroup key={g.id} direction={g.direction}>
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType>) => <Message key={m.id} model={{

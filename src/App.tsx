@@ -21,8 +21,10 @@ import {SnikketChatService} from "./SnikketChatService";
 import {Chat} from "./components/Chat";
 import {nanoid} from "nanoid";
 import {Col, Container, Row} from "react-bootstrap";
-import {akaneModel, eliotModel, emilyModel, joeModel, users} from "./data/data";
+import {akaneModel} from "./data/data";
 import {AutoDraft} from "@chatscope/use-chat/dist/enums/AutoDraft";
+import { useState } from 'react';
+import { xmpp } from "./snikket";
 
 // sendMessage and addMessage methods can automagically generate id for messages and groups
 // This allows you to omit doing this manually, but you need to provide a message generator
@@ -31,176 +33,65 @@ import {AutoDraft} from "@chatscope/use-chat/dist/enums/AutoDraft";
 const messageIdGenerator = (message: ChatMessage<MessageContentType>) => nanoid();
 const groupIdGenerator = () => nanoid();
 
-const akaneStorage = new BasicStorage({groupIdGenerator, messageIdGenerator});
-const eliotStorage = new BasicStorage({groupIdGenerator, messageIdGenerator});
-const emilyStorage = new BasicStorage({groupIdGenerator, messageIdGenerator});
-const joeStorage = new BasicStorage({groupIdGenerator, messageIdGenerator});
+const storage = new BasicStorage({groupIdGenerator, messageIdGenerator});
 
-// Create serviceFactory
-const serviceFactory = (jid: String) => (storage: IStorage, updateState: UpdateState) => {
-    console.log("call factory");
-    return new SnikketChatService(jid, storage, updateState);
+const services = {};
+const serviceFactory = (xmppClient: any) => (storage: IStorage, updateState: UpdateState) => {
+    if (services[xmppClient.jid]) {
+        services[xmppClient.jid].storage = storage;
+        services[xmppClient.jid].updateState = updateState;
+        return services[xmppClient.jid];
+    } else {
+        return (services[xmppClient.jid] = new SnikketChatService(xmppClient, storage, updateState));
+    }
 };
 
-const akane = new User({
-    id: akaneModel.name,
-    presence: new Presence({status: UserStatus.Available, description: ""}),
-    firstName: "",
-    lastName: "",
-    username: akaneModel.name,
-    email: "",
-    avatar: akaneModel.avatar,
-    bio: ""
-});
-
-const emily = new User({
-    id: emilyModel.name,
-    presence: new Presence({status: UserStatus.Available, description: ""}),
-    firstName: "",
-    lastName: "",
-    username: emilyModel.name,
-    email: "",
-    avatar: emilyModel.avatar,
-    bio: ""
-});
-
-const eliot = new User({
-    id: eliotModel.name,
-    presence: new Presence({status: UserStatus.Available, description: ""}),
-    firstName: "",
-    lastName: "",
-    username: eliotModel.name,
-    email: "",
-    avatar: eliotModel.avatar,
-    bio: ""
-});
-
-const joe = new User({
-    id: joeModel.name,
-    presence: new Presence({status: UserStatus.Available, description: ""}),
-    firstName: "",
-    lastName: "",
-    username: joeModel.name,
-    email: "",
-    avatar: joeModel.avatar,
-    bio: ""
-});
-
-const chats = [
-    {name: "Akane", storage: akaneStorage},
-    {name: "Eliot", storage: eliotStorage},
-    {name: "Emily", storage: emilyStorage},
-    {name: "Joe", storage: joeStorage}
-];
-
-function createConversation(id: ConversationId, name: string): Conversation {
-    return new Conversation({
-        id,
-        participants: [
-            new Participant({
-                id: name,
-                role: new ConversationRole([])
-            })
-        ],
-        unreadCounter: 0,
-        typingUsers: new TypingUsersList({items: []}),
-        draft: ""
-    });
-}
-
-// Add users and conversations to the states
-chats.forEach(c => {
-
-    users.forEach(u => {
-        if (u.name !== c.name) {
-            c.storage.addUser(new User({
-                id: u.name,
-                presence: new Presence({status: UserStatus.Available, description: ""}),
-                firstName: "",
-                lastName: "",
-                username: u.name,
-                email: "",
-                avatar: u.avatar,
-                bio: ""
-            }));
-
-            const conversationId = u.name === "Eliot" ? "singpolyma@singpolyma.net" : nanoid();
-
-            const myConversation = c.storage.getState().conversations.find(cv => typeof cv.participants.find(p => p.id === u.name) !== "undefined");
-            if (!myConversation) {
-
-                c.storage.addConversation(createConversation(conversationId, u.name));
-
-                const chat = chats.find(chat => chat.name === u.name);
-
-                if (chat) {
-
-                    const hisConversation = chat.storage.getState().conversations.find(cv => typeof cv.participants.find(p => p.id === c.name) !== "undefined");
-                    if (!hisConversation) {
-                        chat.storage.addConversation(createConversation(conversationId, c.name));
-                    }
-
-                }
-
-            }
-
-        }
-    });
-
-});
-
 function App() {
+    const state = storage.getState()
+    const [xmppClient, setXmppClient] = useState(undefined);
 
-    return (
-        <div className="h-100 d-flex flex-column overflow-hidden">
-            <Container fluid className="p-4 flex-grow-1 position-relative overflow-hidden">
-                <Row className="h-50 pb-2 flex-nowrap">
-                    <Col>
-                        <ChatProvider serviceFactory={serviceFactory("singpolyma@x.snikket.chat")} storage={akaneStorage} config={{
-                            typingThrottleTime: 250,
-                            typingDebounceTime: 900,
-                            debounceTyping: true,
-                            autoDraft: AutoDraft.Save | AutoDraft.Restore
-                        }}>
-                            <Chat user={akane}/>
-                        </ChatProvider>
-                    </Col>
-                    <Col>
-                        <ChatProvider serviceFactory={serviceFactory("")} storage={eliotStorage} config={{
-                            typingThrottleTime: 250,
-                            typingDebounceTime: 900,
-                            debounceTyping: true,
-                            autoDraft: AutoDraft.Save | AutoDraft.Restore
-                        }}>
-                            <Chat user={eliot}/>
-                        </ChatProvider>
-                    </Col>
-                </Row>
-                <Row className="h-50 pt-2 flex-nowrap">
-                    <Col>
-                        <ChatProvider serviceFactory={serviceFactory("")} storage={emilyStorage} config={{
-                            typingThrottleTime: 250,
-                            typingDebounceTime: 900,
-                            debounceTyping: true,
-                            autoDraft: AutoDraft.Save | AutoDraft.Restore
-                        }}>
-                            <Chat user={emily}/>
-                        </ChatProvider>
-                    </Col>
-                    <Col>
-                        <ChatProvider serviceFactory={serviceFactory("")} storage={joeStorage} config={{
-                            typingThrottleTime: 250,
-                            typingDebounceTime: 900,
-                            debounceTyping: true,
-                            autoDraft: AutoDraft.Save | AutoDraft.Restore
-                        }}>
-                            <Chat user={joe}/>
-                        </ChatProvider>
-                    </Col>
-                </Row>
-            </Container>
-        </div>
-    );
+    function login(e) {
+        e.preventDefault();
+        const password = e.target.password.value;
+        const newXmppClient = new xmpp.Client(e.target.jid.value);
+        newXmppClient.on("auth/password-needed", (data) => {
+            newXmppClient.usePassword(password);
+            return xmpp.EventResult.EventHandled;
+        });
+        setXmppClient(newXmppClient);
+        storage.setCurrentUser(new User({
+            id: e.target.jid.value,
+            presence: new Presence({status: UserStatus.Unavailable, description: ""}),
+            firstName: "",
+            lastName: "",
+            username: e.target.jid.value,
+            email: "",
+            avatar: "",
+            bio: ""
+        }));
+    }
+
+    if (state.currentUser) {
+        return (
+            <ChatProvider serviceFactory={serviceFactory(xmppClient)} storage={storage} config={{
+                typingThrottleTime: 250,
+                typingDebounceTime: 900,
+                debounceTyping: true,
+                autoDraft: AutoDraft.Save | AutoDraft.Restore
+            }}>
+                <Chat user={state.currentUser}/>
+            </ChatProvider>
+        );
+    } else {
+        return (<>
+            <h1>Login</h1>
+            <form action="#" onSubmit={login}>
+                <input name="jid" type="text" placeholder="Jabber ID" />
+                <input name="password" type="password" placeholder="Password" />
+                <button>Login</button>
+            </form>
+        </>);
+    }
 }
 
 export default App;
