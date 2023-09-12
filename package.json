@@ -17,6 +17,7 @@
     "@xmpp/debug": "^0.13.0",
     "@xmpp/xml": "^0.13.1",
     "bootstrap": "^4.6.0",
+    "fuse.js": "^6.6.2",
     "nanoid": "^3.1.22",
     "react": "^17.0.2",
     "react-bootstrap": "^1.5.2",

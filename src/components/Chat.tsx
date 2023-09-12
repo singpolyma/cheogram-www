@@ -1,6 +1,6 @@
 import {useMemo, useCallback, useEffect} from "react";
 
-import { MainContainer, Sidebar, ConversationList, Conversation, Avatar, ChatContainer, ConversationHeader, MessageGroup, Message,MessageList, MessageInput, TypingIndicator } from "@chatscope/chat-ui-kit-react";
+import { MainContainer, Sidebar, ConversationList, Conversation, Avatar, ChatContainer, ConversationHeader, MessageGroup, Message,MessageList, MessageInput, TypingIndicator, Search } from "@chatscope/chat-ui-kit-react";
 
 import {
     useChat,
@@ -11,6 +11,8 @@ import {
 } from "@chatscope/use-chat";
 import {MessageContent, TextContent, User} from "@chatscope/use-chat";
 import {SnikketChatService} from "../SnikketChatService";
+import {useState} from "react";
+import Fuse from 'fuse.js';
 
 export const Chat = ({user}:{user:User}) => {
     
@@ -43,6 +45,8 @@ export const Chat = ({user}:{user:User}) => {
         return [undefined, undefined];
 
     }, [activeConversation, getUser]);
+
+    const [search, setSearch] = useState("");
 
     const handleChange = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
         // NOTE: innerHTML sometimes has trailing <br> or is just <br> when it should be blank
@@ -134,6 +138,21 @@ export const Chat = ({user}:{user:User}) => {
         // TODO: https://chatscope.io/storybook/react/?path=/story/components-maincontainer--toggle-conversation-list-using-the-back-button
     };
 
+    const conversationInfo = (c) => {
+        const participant = c.participants.length > 0 ? c.participants[0] : undefined;
+
+        if (participant) {
+            const user = getUser(participant.id);
+            if (user) {
+                return { fn: user.username, photo: user.avatar };
+            }
+        }
+
+        return {};
+    };
+
+    const conversationSearch = new Fuse(conversations, { keys: ["fn"], getFn: (c, path) => conversationInfo(c).fn });
+
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
@@ -142,32 +161,20 @@ export const Chat = ({user}:{user:User}) => {
                     {user.username}
                 </ConversationHeader.Content>
             </ConversationHeader>
+            <Search placeholder="Search..." value={search} onChange={setSearch} onClearClick={() => setSearch("")} />
             <ConversationList>
-                {conversations.map(c => {
+                {(search ? conversationSearch.search(search) : conversations.map(c => ({item: c}))).map(item => {
+                    const c = item.item;
                     // Helper for getting the data of the first participant
-                    const [avatar, name] = (() => {
-
-                        const participant = c.participants.length > 0 ? c.participants[0] : undefined;
-                        
-                        if (participant) {
-                            const user = getUser(participant.id);
-                            if (user) {
-
-                                return [<Avatar src={user.avatar} />, user.username]
-
-                            }
-                        }
-
-                        return [undefined, undefined]
-                    })();
+                    const info = conversationInfo(c);
 
                     return <Conversation key={c.id}
-                                  name={name}
+                                  name={info.fn}
                                   info={c.draft ? `Draft: ${c.draft.replace(/<br>/g,"\n").replace(/&nbsp;/g, " ")}` : ``}
                                   active={activeConversation?.id === c.id}
                                   unreadCnt={c.unreadCounter}
                                   onClick={() => setNewActiveConversation(c.id)}>
-                        {avatar}
+                        {<Avatar src={info.photo} />}
                     </Conversation>
                 })}
             </ConversationList>
