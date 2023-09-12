@@ -149,7 +149,7 @@ export const Chat = ({user}:{user:User}) => {
         if (participant) {
             const user = getUser(participant.id);
             if (user) {
-                return { fn: user.username, photo: user.avatar };
+                return { fn: c.data.getDisplayName(), photo: user.avatar };
             }
         }
 

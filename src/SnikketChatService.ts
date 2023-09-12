@@ -82,6 +82,7 @@ export class SnikketChatService implements IChatService {
 
     this.xmppClient.on("chats/update", (chats) => {
       chats.forEach((chat) => {
+        // Add user if not present
         storage.addUser(new User({
           id: chat.chatId,
           presence: new Presence({status: UserStatus.Unknown, description: ""}),
@@ -92,6 +93,12 @@ export class SnikketChatService implements IChatService {
           avatar: null,
           bio: ""
         }));
+
+        // Update user
+        const [user, userIdx] = storage.getUser(chat.chatId);
+        user.username = chat.getDisplayName();
+
+        // Add conversation if not presetn
         storage.addConversation(
           new Conversation({
             data: chat,
