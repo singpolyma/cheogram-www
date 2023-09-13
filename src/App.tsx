@@ -46,6 +46,8 @@ const serviceFactory = (xmppClient: any) => (storage: IStorage, updateState: Upd
     }
 };
 
+const persistence = xmpp.persistence.browser("snikket");
+
 function App() {
     const state = storage.getState()
     const [xmppClient, setXmppClient] = useState(undefined);
@@ -53,7 +55,7 @@ function App() {
     function login(e) {
         e.preventDefault();
         const password = e.target.password.value;
-        const newXmppClient = new xmpp.Client(e.target.jid.value);
+        const newXmppClient = new xmpp.Client(e.target.jid.value, persistence);
         newXmppClient.on("auth/password-needed", (data) => {
             newXmppClient.usePassword(password);
             return xmpp.EventResult.EventHandled;
