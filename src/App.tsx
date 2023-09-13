@@ -61,7 +61,7 @@ function App() {
             return xmpp.EventResult.EventHandled;
         });
         setXmppClient(newXmppClient);
-        storage.setCurrentUser(new User({
+        storage.addUser(new User({
             id: e.target.jid.value,
             presence: new Presence({status: UserStatus.Unavailable, description: ""}),
             firstName: "",
@@ -71,6 +71,7 @@ function App() {
             avatar: "",
             bio: ""
         }));
+        storage.setCurrentUser(storage.getUser(e.target.jid.value)[0]);
     }
 
     if (state.currentUser) {

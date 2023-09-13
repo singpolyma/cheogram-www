@@ -96,6 +96,10 @@ export class SnikketChatService implements IChatService {
 
         // Update user
         const [user, userIdx] = storage.getUser(chat.chatId);
+        chat.getPhoto((uri) => {
+          user.avatar = uri;
+          this.updateState();
+        });
         user.username = chat.getDisplayName();
 
         // Add conversation if not presetn
