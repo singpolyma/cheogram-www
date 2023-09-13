@@ -222,9 +222,11 @@ export class SnikketChatService implements IChatService {
   }
 
   loadMessagesBefore(conversationId: string) {
-    const messageId = this.storage.getState().messages[conversationId]?.[0]?.messages?.[0]?.id;
-    this.xmppClient.getDirectChat(conversationId, false).getMessages(messageId, (result) => {
-      result.messages.reverse().forEach((message) => {
+    const message = this.storage.getState().messages[conversationId]?.[0]?.messages?.[0];
+    const messageId = message?.id;
+    const messageTime = message?.createdTime;
+    this.xmppClient.getDirectChat(conversationId, false).getMessages(messageId, messageTime, (messages) => {
+      messages.reverse().forEach((message) => {
         this.prependMessage(
           new ChatMessage({
             id: message.serverId,
@@ -232,12 +234,13 @@ export class SnikketChatService implements IChatService {
             senderId: message.isIncoming() ? message.from : message.to,
             direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
             content: message.text as unknown as MessageContent<TextContent>,
-            contentType: MessageContentType.TextPlain
+            contentType: MessageContentType.TextPlain,
+            createdTime: new Date(message.timestamp)
           }),
           conversationId
         );
       });
-      this.updateState();
+      if (messages.length > 0) this.updateState();
     });
   }
 
