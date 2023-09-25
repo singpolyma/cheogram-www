@@ -21,10 +21,10 @@ import {SnikketChatService} from "./SnikketChatService";
 import {Chat} from "./components/Chat";
 import {nanoid} from "nanoid";
 import {Col, Container, Row} from "react-bootstrap";
-import {akaneModel} from "./data/data";
 import {AutoDraft} from "@chatscope/use-chat/dist/enums/AutoDraft";
 import { useState } from 'react';
 import { xmpp } from "./snikket";
+import localForage from "localforage";
 
 // sendMessage and addMessage methods can automagically generate id for messages and groups
 // This allows you to omit doing this manually, but you need to provide a message generator
@@ -46,10 +46,21 @@ const serviceFactory = (xmppClient: any) => (storage: IStorage, updateState: Upd
     }
 };
 
-const persistence = xmpp.persistence.browser("snikket");
+let persistence = null;
+localForage.config({ name: "snikket" });
+localForage.ready().then(() => {
+    persistence = xmpp.persistence.browser("snikket");
+});
+
+// catch it if we're on login screen or something
+navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data.event === "notificationclick") {
+        storage.setActiveConversation(event.data.data.chatId);
+    }
+});
 
 function App() {
-    const state = storage.getState()
+    const state = storage.getState();
     const [xmppClient, setXmppClient] = useState(undefined);
 
     function login(e) {

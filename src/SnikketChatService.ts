@@ -26,6 +26,7 @@ import { MessageGroup } from "@chatscope/use-chat/dist/MessageGroup";
 import { IStorage } from "@chatscope/use-chat";
 import { ChatEvent, MessageEvent, UserTypingEvent } from "@chatscope/use-chat";
 import { ChatMessage } from "@chatscope/use-chat";
+import * as localForage from "localforage";
 
 import { xmpp } from "./snikket";
 
@@ -77,6 +78,58 @@ export class SnikketChatService implements IChatService {
     this.xmppClient.on("status/online", (data) => {
       this.eventHandlers.onUserConnected(new UserConnectedEvent(this.xmppClient.jid));
       this.eventHandlers.onUserPresenceChanged(new UserPresenceChangedEvent({type: ChatEventType.UserPresenceChanged, userId: this.xmppClient.jid, presence: new Presence({ status: UserStatus.Available, description: "" })}));
+
+      navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
+        // public key can be computed from private key, but then we need code to do that, so we store both
+        let key = await localForage.getItem("vapid_key") as { publicKey: ArrayBuffer, privateKey: ArrayBuffer };
+        let keyPair = { publicKey: null, privateKey: null };
+        if (key) {
+          keyPair.publicKey = await window.crypto.subtle.importKey(
+            "raw",
+            key.publicKey,
+            {
+              name: "ECDSA",
+              namedCurve: "P-256",
+            },
+            true,
+            ["verify"],
+          );
+          keyPair.privateKey = await window.crypto.subtle.importKey(
+            "pkcs8",
+            key.privateKey,
+            {
+              name: "ECDSA",
+              namedCurve: "P-256",
+            },
+            true,
+            ["sign"],
+          );
+        } else {
+          keyPair = await window.crypto.subtle.generateKey(
+            {
+              name: "ECDSA",
+              namedCurve: "P-256",
+            },
+            true,
+            ["sign", "verify"],
+          );
+          key = {
+            publicKey: await window.crypto.subtle.exportKey("raw", keyPair.publicKey),
+            privateKey: await window.crypto.subtle.exportKey("pkcs8", keyPair.privateKey)
+          }
+          await localForage.setItem("vapid_key", key);
+        }
+        this.xmppClient.subscribePush(serviceWorkerRegistration, "push@singpolyma-beefy.lan", keyPair);
+      });
+
+      // Refresh active conversation after sync is done
+      const activeConversation = this.storage.getState().activeConversation;
+      if (activeConversation) {
+        try { this.storage.removeMessagesFromConversation(activeConversation.id); } catch (e) { }
+        this.loadMessagesBefore(activeConversation.id);
+      } else {
+        this.updateState();
+      }
 			return xmpp.EventResult.EventHandled;
     });
 

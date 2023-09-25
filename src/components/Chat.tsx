@@ -27,7 +27,13 @@ export const Chat = ({user}:{user:User}) => {
     useEffect( () => {
         setCurrentUser(user);
     }, [user, setCurrentUser]);
-    
+
+    navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data.event === "notificationclick") {
+            setActiveConversation(event.data.data.chatId);
+        }
+    });
+
     // Get current user data
     const [currentUserAvatar, currentUserName] = useMemo(() => {
 
@@ -156,7 +162,7 @@ export const Chat = ({user}:{user:User}) => {
         return {};
     };
 
-    const conversationSearch = new Fuse(conversations, { keys: ["fn"], getFn: (c, path) => conversationInfo(c).fn });
+    const conversationSearch = new Fuse(conversations, { keys: ["fn", "id"], getFn: (c, path) => path === "fn" ? conversationInfo(c).fn : c.id });
     if (search && search !== availableChats.q) {
         snikketService.findAvailableChats(search, (q, chatIds) => {
             if (search === q) setAvailableChats({ q: q, chatIds: chatIds });
