@@ -2,9 +2,11 @@
 // However, this is good start point to make your own implementation.
 // Using this service it's possible to connects two or more chats in the same application for a demonstration purposes
 
-import { IChatService, MessageStatus } from "@chatscope/use-chat";
+import { HtmlContent, IChatService, MessageStatus } from "@chatscope/use-chat";
 import { ChatEventType, MessageContentType, MessageDirection } from "@chatscope/use-chat";
 import {
+  Sender,
+  SenderType,
   Conversation,
   UserConnectedEvent,
   UserPresenceChangedEvent,
@@ -27,8 +29,9 @@ import { IStorage } from "@chatscope/use-chat";
 import { ChatEvent, MessageEvent, UserTypingEvent } from "@chatscope/use-chat";
 import { ChatMessage } from "@chatscope/use-chat";
 import * as localForage from "localforage";
+import { uuidv7 } from "uuidv7";
 
-import { xmpp } from "./snikket";
+import * as snikket from "snikket-sdk";
 
 type EventHandlers = {
   onMessage: ChatEventHandler<
@@ -55,13 +58,18 @@ type EventHandlers = {
     ChatEventType.UserTyping,
     ChatEvent<ChatEventType.UserTyping>
   >;
+  onCallAudioTrack: (data:{ chatId: String, track: MediaStreamTrack, streams: Array<MediaStream> }) => void
   [key: string]: any;
 };
 
 export class SnikketChatService implements IChatService {
   storage?: IStorage;
   updateState: UpdateState;
-  xmppClient?: any;
+  xmppClient?: snikket.Client;
+  callNotification: Notification;
+  audioNotification: HTMLAudioElement;
+  callNotificationHandled: boolean = false;
+  stateTimeout?: ReturnType<typeof setTimeout> = null;
 
   eventHandlers: EventHandlers = {
     onMessage: () => {},
@@ -70,14 +78,82 @@ export class SnikketChatService implements IChatService {
     onUserDisconnected: () => {},
     onUserPresenceChanged: () => {},
     onUserTyping: () => {},
+    onCallAudioTrack: () => {},
   };
 
   constructor(xmppClient: any, storage: IStorage, update: UpdateState) {
     this.xmppClient = xmppClient;
 
-    this.xmppClient.on("status/online", (data) => {
-      this.eventHandlers.onUserConnected(new UserConnectedEvent(this.xmppClient.jid));
-      this.eventHandlers.onUserPresenceChanged(new UserPresenceChangedEvent({type: ChatEventType.UserPresenceChanged, userId: this.xmppClient.jid, presence: new Presence({ status: UserStatus.Available, description: "" })}));
+    this.xmppClient.addCallRingListener((session, chatId) => {
+      if (this.audioNotification) this.audioNotification.pause();
+      this.audioNotification = new Audio("/call.opus");
+      this.audioNotification.addEventListener("ended", () => this.audioNotification.play());
+      this.audioNotification.play();
+      this.callNotification = new Notification(
+        "Incoming Call",
+        {
+          body: "From " + chatId,
+          tag: chatId,
+          vibrate: [100, 50, 100, 50, 100],
+          requireInteraction: true,
+          /*actions: [
+            { action: "accept", title: "Accept" },
+            { action: "reject", title: "Reject" }
+          ] TODO: not supported in firefox and chrome only allows from service worker */
+        }
+      );
+      this.callNotificationHandled = false;
+      this.callNotification.addEventListener("click", (event: NotificationEvent) => {
+        this.callNotificationHandled = true;
+        if (!event.action || event.action === "accept") {
+          session.accept();
+        } else if (event.action == "reject") {
+          session.hangup();
+        }
+      });
+      this.callNotification.addEventListener("close", (event) => {
+        this.stopCallRinging();
+        this.callNotification = null;
+        if (!this.callNotificationHandled) session.hangup();
+        this.doStateUpdate();
+      });
+      this.doStateUpdate();
+    });
+
+    this.xmppClient.addCallRetractListener((_) => {
+      this.stopCallRinging();
+      this.doStateUpdate();
+    });
+
+    this.xmppClient.addCallRingingListener((_) => {
+      this.doStateUpdate();
+    });
+
+    this.xmppClient.addCallMediaListener((session, audio, video) => {
+      navigator.mediaDevices.getUserMedia({ audio: audio, video: video }).then((stream) => {
+        session.supplyMedia([stream]);
+      }).catch(console.error);
+    });
+
+    this.xmppClient.addCallTrackListener((chatId, track, streams) => {
+      if (track.kind === "audio") this.eventHandlers.onCallAudioTrack({ chatId, track, streams });
+      if (track.kind === "video") {
+        track.addEventListener("mute", () => this.doStateUpdate());
+        track.addEventListener("unmute", () => this.doStateUpdate());
+      }
+      track.addEventListener("ended", () => this.doStateUpdate());
+    });
+
+    this.xmppClient.addStatusOnlineListener(() => {
+      if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist();
+      }
+
+      this.eventHandlers.onUserConnected(new UserConnectedEvent(this.xmppClient.accountId()));
+      this.eventHandlers.onUserPresenceChanged(new UserPresenceChangedEvent({type: ChatEventType.UserPresenceChanged, userId: this.xmppClient.accountId(), presence: new Presence({ status: UserStatus.Available, description: "" })}));
+
+      Notification.requestPermission();
+      if (!navigator.serviceWorker) return; // If no service worker support, don't bother with push
 
       navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
         // public key can be computed from private key, but then we need code to do that, so we store both
@@ -128,75 +204,157 @@ export class SnikketChatService implements IChatService {
         try { this.storage.removeMessagesFromConversation(activeConversation.id); } catch (e) { }
         this.loadMessagesBefore(activeConversation.id);
       } else {
-        this.updateState();
+        this.doStateUpdate();
       }
-			return xmpp.EventResult.EventHandled;
     });
 
-    this.xmppClient.on("chats/update", (chats) => {
+    this.xmppClient.addChatsUpdatedListener((chats) => {
       chats.forEach((chat) => {
-        // Add user if not present
-        storage.addUser(new User({
-          id: chat.chatId,
-          presence: new Presence({status: UserStatus.Unknown, description: ""}),
-          firstName: "",
-          lastName: "",
-          username: chat.chatId,
-          email: "",
-          avatar: null,
-          bio: ""
-        }));
+        // Add users if not present
+        chat.getParticipants().forEach((userId) => {
+          storage.addUser(new User({
+            id: userId,
+            presence: new Presence({status: UserStatus.Unknown, description: ""}),
+            firstName: "",
+            lastName: "",
+            username: userId,
+            email: "",
+            avatar: null,
+            bio: ""
+          }));
 
-        // Update user
-        const [user, userIdx] = storage.getUser(chat.chatId);
-        chat.getPhoto((uri) => {
-          user.avatar = uri;
-          this.updateState();
+          const [user, userIdx] = storage.getUser(userId);
+          chat.getParticipantDetails(userId, (displayName, photoUri) => {
+            user.username = displayName;
+            if (user.avatar) URL.revokeObjectURL(user.avatar);
+            user.avatar = photoUri;
+            this.doStateUpdate();
+          });
         });
-        user.username = chat.getDisplayName();
 
-        // Add conversation if not presetn
-        storage.addConversation(
-          new Conversation({
-            data: chat,
-            id: chat.chatId,
-            participants: [
-              new Participant({
-                id: chat.chatId,
+        if (chat.uiState == snikket.UiState.Closed) {
+          storage.removeConversation(chat.chatId, true);
+        } else {
+          // Add conversation if not present
+          if(!storage.addConversation(
+            new Conversation({
+              id: chat.chatId,
+              participants: chat.getParticipants().map((p) =>
+                new Participant({
+                  id: p,
+                  role: new ConversationRole([])
+                })
+              ),
+              description: chat.getDisplayName(),
+              data: { chat: chat }
+            })
+          )) {
+            const [conversation, idx] = storage.getConversation(chat.chatId);
+            chat.getParticipants().forEach((p) =>
+              conversation.addParticipant(new Participant({
+                id: p,
                 role: new ConversationRole([])
-              })
-            ],
-            unreadCounter: 0,
-            typingUsers: new TypingUsersList({items: []}),
-            draft: ""
-          })
-        );
+              }))
+            );
+          }
+          this.storage.setUnread(chat.chatId, chat.unreadCount());
+          chat.getPhoto((photoUri) => {
+            const [conversation, idx] = storage.getConversation(chat.chatId);
+            if (conversation.data?.photoUri) URL.revokeObjectURL(conversation.data?.photoUri);
+            conversation.data = { chat: chat, photoUri: photoUri };
+          });
+        }
+
+        if(this.storage.getState().activeConversation?.id === chat.chatId && (this.storage.getState().messages[chat.chatId]?.[0]?.messages?.length ?? 0) < 1) {
+          this.loadMessagesBefore(chat.chatId);
+        }
       });
 
       var allChats = this.xmppClient.getChats();
       storage.getState().conversations.sort((x, y) => allChats.findIndex((c) => c.chatId === x.id) - allChats.findIndex((c) => c.chatId === y.id));
 
-      this.updateState();
-			return xmpp.EventResult.EventHandled;
+      this.doStateUpdate();
     });
 
     this.xmppClient.addChatMessageListener((message) => {
+      let status = MessageStatus.DeliveredToCloud;
+      if (message.status === snikket.MessageStatus.MessagePending) status = MessageStatus.Sent;
+      if (message.status === snikket.MessageStatus.MessageDeliveredToServer) status = MessageStatus.DeliveredToCloud;
+      if (message.status === snikket.MessageStatus.MessageDeliveredToDevice) status = MessageStatus.DeliveredToDevice;
+      if (message.status === snikket.MessageStatus.MessageFailedToSend) status = MessageStatus.Pending;
+      const chatMessage = new ChatMessage({
+        id: message.serverId ? message.serverId : (message.isIncoming() ? uuidv7() : message.localId),
+        status: status,
+        sender: new Sender({id: message.senderId(), type: SenderType.User}),
+        direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
+        content: { body: message.html() },
+        contentType: MessageContentType.TextHtml,
+        data: message as any
+      });
+
+      const [user, userIdx] = storage.getUser(chatMessage.sender.id);
+      if (!user) {
+        this.storage.getConversation(message.chatId())?.[0]?.data?.chat?.getParticipantDetails(chatMessage.sender.id, (displayName, photoUri) => {
+          storage.addUser(new User({
+            id: chatMessage.sender.id,
+            presence: new Presence({status: UserStatus.Unknown, description: ""}),
+            firstName: "",
+            lastName: "",
+            username: displayName,
+            email: "",
+            avatar: photoUri,
+            bio: ""
+          }));
+          this.doStateUpdate();
+        });
+      }
+
+      var updated = false;
+      this.storage.getState().messages[message.chatId()]?.forEach((g) => {
+        const [existingMessage, idx] = g.getMessage(message.serverId);
+        if (existingMessage && message.serverId) {
+          g.replaceMessage(chatMessage, idx as number);
+          updated = true;
+        } else {
+          const [existingMessage, idx] = g.getMessage(message.localId);
+          if (existingMessage && message.localId && (!message.isIncoming() || message.versions.length > 0)) {
+            g.replaceMessage(chatMessage, idx as number);
+            updated = true;
+          }
+        }
+      });
+      if (updated) {
+        this.doStateUpdate();
+        return;
+      }
+
       this.eventHandlers.onMessage(
         new MessageEvent({
-          message: new ChatMessage({
-            id: message.serverId,
-            status: MessageStatus.DeliveredToCloud,
-            senderId: message.from,
-            direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
-            content: message.text as unknown as MessageContent<TextContent>,
-            contentType: MessageContentType.TextHtml
-          }),
-          conversationId: message.conversation()
+          message: chatMessage,
+          conversationId: message.chatId()
         })
       );
-      if (!message.isIncoming()) {
-        this.storage.setUnread(message.conversation(), 0);
-        this.updateState();
+
+      if (message.isIncoming()) {
+        const [conversation, idx] = storage.getConversation(message.chatId());
+        if (conversation && (document.hidden || conversation.id !== storage.getState().activeConversation?.id) && (conversation.participants.length < 2 || message.text.indexOf(this.xmppClient.displayName()) >= 0)) {
+          new Notification(
+            "Message from " + message.chatId(),
+            {
+              body: message.text,
+              tag: message.chatId(),
+              vibrate: [50, 50, 50],
+              requireInteraction: true,
+            }
+          ).addEventListener("click", (event: NotificationEvent) => {
+            this.loadMessagesBefore(message.chatId());
+            this.storage.setActiveConversation(message.chatId());
+            this.updateState(); // Right away because this is user interaction
+          });
+        }
+      } else {
+        this.storage.setUnread(message.chatId(), 0);
+        this.doStateUpdate();
       }
     });
     this.xmppClient.start();
@@ -205,13 +363,46 @@ export class SnikketChatService implements IChatService {
     this.updateState = update;
   }
 
-  sendMessage({ message, conversationId }: SendMessageServiceParams) {
+  doStateUpdate() {
+    if (this.stateTimeout) clearTimeout(this.stateTimeout);
+    this.stateTimeout = setTimeout(this.updateState, 100);
+  }
+
+  stopCallRinging() {
+    this.callNotificationHandled = true;
+    if (this.audioNotification) this.audioNotification.pause();
+    this.audioNotification = null;
+    if (this.callNotification) this.callNotification.close();
+    this.doStateUpdate();
+  }
+
+  correctMessage({ editing, message, conversationId }) {
     try {
-      var msg = new xmpp.ChatMessage();
-      msg.localId = message.id;
-      msg.to = conversationId;
+      var msg = new snikket.ChatMessage();
+      msg.set_localId(message.id);
+      msg.threadId = message.data?.threadId;
+      for (const attachment of message.data?.attachments || []) {
+        msg.addAttachment(attachment);
+      }
       msg.text = message.content;
-      this.storage.getConversation(conversationId)[0].data.sendMessage(msg);
+      this.storage.getConversation(conversationId)[0].data.chat.correctMessage(editing, msg);
+    } catch (e) { console.error(e); }
+  }
+
+  sendMessage<T>({ message, conversationId }: SendMessageServiceParams) {
+    const data = message.data as any;
+    try {
+      var msg = new snikket.ChatMessage();
+      if (data?.replyToMessage) {
+        msg = data.replyToMessage.reply();
+      }
+      msg.set_localId(message.id);
+      msg.threadId = data?.threadId || msg.threadId;
+      for (const attachment of data?.attachments || []) {
+        msg.addAttachment(attachment);
+      }
+      msg.text = message.content;
+      this.storage.getConversation(conversationId)[0].data.chat.sendMessage(msg);
     } catch (e) { console.error(e); }
 
     return message;
@@ -242,7 +433,7 @@ export class SnikketChatService implements IChatService {
   }
 
   prependMessage(
-    message: ChatMessage<MessageContentType>,
+    message: ChatMessage<MessageContentType,any>,
     conversationId: ConversationId,
   ): ChatMessage<MessageContentType> {
     if (conversationId in this.storage.getState().messages) {
@@ -250,7 +441,7 @@ export class SnikketChatService implements IChatService {
 
       const firstGroup = groups[0];
 
-      if (firstGroup.senderId === message.senderId) {
+      if (firstGroup?.sender?.id === message.sender.id && (firstGroup?.messages?.[0] as any)?.data?.threadId === message.data?.threadId) {
         // Add message to group
 
         firstGroup.messages.unshift(message)
@@ -260,7 +451,7 @@ export class SnikketChatService implements IChatService {
 
     const group = new MessageGroup({
       id: this.storage.groupIdGenerator(),
-      senderId: message.senderId,
+      sender: message.sender,
       direction: message.direction,
     });
 
@@ -271,6 +462,23 @@ export class SnikketChatService implements IChatService {
         ? [group].concat(this.storage.getState().messages[conversationId])
         : [group];
 
+    const [user, userIdx] = this.storage.getUser(message.sender.id);
+    if (!user) {
+      this.storage.getConversation(conversationId)?.[0]?.data?.chat.getParticipantDetails(message.sender.id, (displayName, photoUri) => {
+        this.storage.addUser(new User({
+          id: message.sender.id,
+          presence: new Presence({status: UserStatus.Unknown, description: ""}),
+          firstName: "",
+          lastName: "",
+          username: displayName,
+          email: "",
+          avatar: photoUri,
+          bio: ""
+        }));
+        this.doStateUpdate();
+      });
+   }
+
     return message;
   }
 
@@ -278,33 +486,47 @@ export class SnikketChatService implements IChatService {
     const message = this.storage.getState().messages[conversationId]?.[0]?.messages?.[0];
     const messageId = message?.id;
     const messageTime = message?.createdTime;
-    this.xmppClient.getDirectChat(conversationId, false).getMessages(messageId, messageTime, (messages) => {
+    this.storage.getConversation(conversationId)?.[0]?.data?.chat?.getMessages(messageId, messageTime, (messages) => {
       messages.reverse().forEach((message) => {
+        let status = MessageStatus.DeliveredToCloud;
+        if (message.status === snikket.MessageStatus.MessagePending) status = MessageStatus.Sent;
+        if (message.status === snikket.MessageStatus.MessageDeliveredToServer) status = MessageStatus.DeliveredToCloud;
+        if (message.status === snikket.MessageStatus.MessageDeliveredToDevice) status = MessageStatus.DeliveredToDevice;
+        if (message.status === snikket.MessageStatus.MessageFailedToSend) status = MessageStatus.Pending;
         this.prependMessage(
           new ChatMessage({
-            id: message.serverId,
-            status: MessageStatus.Pending,
-            senderId: message.isIncoming() ? message.from : message.to,
+            id: message.serverId || message.localId, // Sometimes we don't know the serverId of a sent message
+            status: status,
+            sender: new Sender({ id: message.senderId(), type: SenderType.User }),
             direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
-            content: message.text as unknown as MessageContent<TextContent>,
-            contentType: MessageContentType.TextPlain,
-            createdTime: new Date(message.timestamp)
+            content: { body: message.html() },
+            contentType: MessageContentType.TextHtml,
+            createdTime: new Date(message.timestamp),
+            data: message
           }),
           conversationId
         );
       });
-      if (messages.length > 0) this.updateState();
+      if (messages.length > 0) this.doStateUpdate();
     });
   }
 
-  findAvailableChats(q: string, callback: (q: string, chatIds: Array<string>) => void) {
+  prepareAttachment(file: File) {
+    return new Promise((resolve, reject) => {
+      this.xmppClient.prepareAttachment(file, (attachment) => attachment ? resolve(attachment) : reject(null));
+    });
+  }
+
+  findAvailableChats(q: string, callback: (q: string, chats: Array<snikket.AvailableChat>) => void) {
     this.xmppClient.findAvailableChats(q, callback);
   }
 
-  addContact(conversationId: string) {
-    this.xmppClient.getDirectChat(conversationId).bookmark();
-    this.storage.setActiveConversation(conversationId);
-    this.updateState();
+  startChat(availableChat: snikket.AvailableChat) {
+    const chat = this.xmppClient.startChat(availableChat);
+    chat.bookmark();
+    this.loadMessagesBefore(chat.chatId);
+    this.storage.setActiveConversation(chat.chatId);
+    this.doStateUpdate();
   }
 
   // The ChatProvider registers callbacks with the service.
@@ -314,7 +536,7 @@ export class SnikketChatService implements IChatService {
   // Here you need to implement callback registration in your service.
   // You can do it in any way you like. It's important that you will have access to it elsewhere in the service.
   on<T extends ChatEventType, H extends ChatEvent<T>>(
-    evtType: T,
+    evtType: T | "callAudioTrack",
     evtHandler: ChatEventHandler<T, H>
   ) {
     const key = `on${evtType.charAt(0).toUpperCase()}${evtType.substring(1)}`;

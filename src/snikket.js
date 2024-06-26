@@ -1,1 +1,0 @@
-../../snikket-sdk/browser.js

@@ -12,7 +12,7 @@ import { ExpirationPlugin } from 'workbox-expiration';
 import { precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { StaleWhileRevalidate } from 'workbox-strategies';
-import { xmpp } from "./snikket";
+import * as snikket from "snikket-sdk";
 
 clientsClaim();
 
@@ -66,29 +66,29 @@ registerRoute(
 // registration.waiting.postMessage({type: 'SKIP_WAITING'})
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+    // TODO self.skipWaiting();
   }
 });
 
 // Any other custom service worker logic can go here.
 
 self.addEventListener("push", (event) => {
-  const persistence = xmpp.persistence.browser("snikket");
+  const persistence = snikket.persistence.browser("snikket");
   const raw = event.data.text();
-  const notif = xmpp.Push.receive(raw, persistence);
-  event.waitUntil(self.registration.showNotification(notif.title, {
+  // TODO const notif = snikket.Push.receive(raw, persistence);
+  /* TODO event.waitUntil(self.registration.showNotification(notif.title, {
     lang: notif.lang,
     body: notif.body,
     tag: notif.accountId + ">" + notif.chatId,
     image: notif.imageUri,
     timestamp: notif.timestamp ? new Date(notif.timestamp).getTime() : null,
     data: { ...notif, raw: raw }
-  }));
+  }));*/
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(
+  /* TODO event.waitUntil(
     self.clients
       .matchAll({ type: "window" })
       .then((clientList) => {
@@ -100,5 +100,5 @@ self.addEventListener("notificationclick", (event) => {
           client.postMessage({  event: "notificationclick", data: event.notification.data });
         });
       }),
-  );
+  );*/
 });

@@ -1,3 +1,86 @@
+section.cs-message-group {
+    margin-left: 0.5em;
+    margin-right: 0.5em;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
 .cs-conversation__info {
     min-height: 1.5em;
+}
+
+.cs-message__content blockquote {
+    border-left: 1px solid black;
+    padding-left: 0.5em;
+    opacity: 0.7;
+    margin: 0;
+}
+
+.cs-message__content pre {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.cs-conversation-header__content {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cs-message-input__content-editor {
+    white-space: pre-wrap;
+}
+
+.cs-message__custom-content > .cs-button.reaction {
+    padding: 0.2em;
+    border-color: white;
+}
+
+.cs-message__custom-content > .cs-button.reaction.mine {
+    background: #c1cbd3;
+}
+
+.cs-message__custom-content > time {
+    font-size: 0.8em;
+    opacity: 0.6;
+}
+
+section.cs-message {
+    overflow: visible;
+}
+
+.cs-message .cs-message__header {
+    position: relative;
+}
+
+.cs-message .cs-message__header > .toolbar {
+    display: none;
+}
+
+.cs-message .cs-message__header > .toolbar.active,
+.cs-message:hover .cs-message__header > .toolbar {
+    display: block;
+    text-align: right;
+    position: absolute;
+    top: -1.2em;
+    right: -0.5em;
+    background-color: #ccc;
+    border-radius: 1em;
+}
+
+.cs-message .cs-message__header > .toolbar .cs-button {
+    color: black;
+}
+
+#login ul {
+    padding: 0;
+}
+
+#login ul li {
+    list-style-type: none;
+    padding: 1em;
+    cursor: pointer;
+}
+
+#login ul li:hover {
+    background-color: #ccc;
 }

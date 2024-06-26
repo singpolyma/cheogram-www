@@ -1,59 +1,302 @@
-import {useMemo, useCallback, useEffect} from "react";
+import {useMemo, useState, useCallback, useEffect, useRef, Profiler} from "react";
+import { useDebounce } from 'usehooks-ts';
+import { uuidv7 } from "uuidv7";
+import * as DOMPurify from 'dompurify';
+import emojiData from '@emoji-mart/data'
+import Picker from '@emoji-mart/react'
+import { Popover } from 'react-tiny-popover';
 
-import { MainContainer, Sidebar, ConversationList, Conversation, Avatar, ChatContainer, ConversationHeader, MessageGroup, Message,MessageList, MessageInput, TypingIndicator, Search } from "@chatscope/chat-ui-kit-react";
+import Modal from 'react-bootstrap/Modal';
+import { Button, AddUserButton, ArrowButton, SendButton, MainContainer, Sidebar, ConversationList, Conversation, Avatar, ChatContainer, ConversationHeader, MessageGroup, Message,MessageList, MessageInput, TypingIndicator, Search, InputToolbox } from "@chatscope/chat-ui-kit-react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPhoneSlash, height } from "@fortawesome/free-solid-svg-icons/faPhoneSlash";
+import { faPhoneVolume } from "@fortawesome/free-solid-svg-icons/faPhoneVolume";
+import { faPhoneAlt } from "@fortawesome/free-solid-svg-icons/faPhoneAlt";
+import { faVideo } from "@fortawesome/free-solid-svg-icons/faVideo";
+import { faDesktop } from "@fortawesome/free-solid-svg-icons/faDesktop";
+import { faMobileRetro } from "@fortawesome/free-solid-svg-icons/faMobileRetro";
+import { fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faRightFromBracket, faPenToSquare, faReply, faFaceSmile } from "@fortawesome/free-solid-svg-icons";
 
 import {
     useChat,
     ChatMessage,
     MessageContentType,
     MessageDirection,
-    MessageStatus
+    MessageStatus,
+    MessageGroup as MessageGroupData,
+    Sender,
+    SenderType,
 } from "@chatscope/use-chat";
 import {MessageContent, TextContent, User} from "@chatscope/use-chat";
 import {SnikketChatService} from "../SnikketChatService";
-import {useState} from "react";
 import Fuse from 'fuse.js';
+import { Virtuoso } from 'react-virtuoso'
+
+import * as snikket from "snikket-sdk";
+
+DOMPurify.setConfig({FORBID_TAGS: ['style']});
 
 export const Chat = ({user}:{user:User}) => {
-    
-    // Get all chat related values and methods from useChat hook 
+    // Get all chat related values and methods from useChat hook
     const {
         currentMessages, conversations, activeConversation, setActiveConversation,  sendMessage, getUser, currentMessage, setCurrentMessage,
         sendTyping, setCurrentUser, service, removeMessagesFromConversation, getConversation
     } = useChat();
 
     const snikketService = service as SnikketChatService;
-    
-    useEffect( () => {
+
+    const [audioTracks, setAudioTracks] = useState([]);
+    useEffect(() => {
+        snikketService.on("callAudioTrack", (data: any) => {
+            setAudioTracks(audioTracks.concat(data));
+            data.track.addEventListener("ended", (event) => {
+                setAudioTracks(audioTracks.filter((item) => item.track.id === data.track.id));
+            });
+        });
+
+        navigator.serviceWorker.addEventListener("message", (event) => {
+            if (event.data.event === "notificationclick") {
+                setNewActiveConversation(event.data.data.chatId);
+            }
+        });
+    }, []);
+
+    useEffect(() => {
         setCurrentUser(user);
     }, [user, setCurrentUser]);
 
-    navigator.serviceWorker.addEventListener("message", (event) => {
-        if (event.data.event === "notificationclick") {
-            setActiveConversation(event.data.data.chatId);
+    const switchingConversation = useRef(false);
+    const [reactionPopovers, setReactionPopovers] = useState({});
+    const setNewActiveConversation = (conversationId: string) => {
+        switchingConversation.current = true;
+        setReactionPopovers({});
+        if (activeConversation) {
+            removeMessagesFromConversation(activeConversation.id);
         }
+        snikketService.loadMessagesBefore(conversationId);
+        setActiveConversation(conversationId);
+    };
+
+    const inputRef = useRef();
+    const [search, setSearch] = useState("");
+    const debouncedSearch = useDebounce(search, 300);
+    const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
+    const [showDtmf, setShowDtmf] = useState(false);
+    const [currentThread, setCurrentThread] = useState({});
+    const toolbarRefs = useRef({});
+
+   const getTypingIndicator = useCallback(() => {
+       if (activeConversation) {
+           const typingUsers = activeConversation.typingUsers;
+           if (typingUsers.length > 0) {
+               const typingUserId = typingUsers.items[0].userId;
+               // Check if typing user participates in the conversation
+               if (activeConversation.participantExists(typingUserId)) {
+                   const typingUser = getUser(typingUserId);
+                   if (typingUser) {
+                       return <TypingIndicator content={`${typingUser.username} is typing`} />
+                   }
+               }
+           }
+       }
+
+       return undefined;
+   }, [activeConversation, getUser]);
+
+    const onYReachStart = () => {
+        if (!activeConversation) return;
+
+        snikketService.loadMessagesBefore(activeConversation.id);
+    };
+
+    const handleBackClick = () => {
+        // TODO: https://chatscope.io/storybook/react/?path=/story/components-maincontainer--toggle-conversation-list-using-the-back-button
+    };
+
+    const conversationInfo = (c) => {
+        var info = c.data.chat.preview();
+        if (c.draft) {
+            const mkText = document.createElement("div");
+            mkText.innerHTML = c.draft;
+            info = "Draft: " + mkText.textContent;
+        }
+        if (c.data.chat.callStatus() == "incoming") {
+            info = "📲 " + info;
+        }
+        if (c.data.chat.callStatus() == "ongoing") {
+            info = "📞 " + info;
+        }
+
+        var photo = c.data?.photoUri;
+        if (!photo) {
+            photo = 'data:image/svg+xml,<svg%20xmlns="http://www.w3.org/2000/svg"%20version="1.1"%20width="15"%20height="15"%20viewBox="0%200%2015%2015">' +
+			'<rect%20style="fill:%23cccccc;"%20width="15"%20height="15"%20x="0"%20y="0"%20/>' +
+			'<text%20style="fill:%23ffffff;font-size:8px;font-family:sans-serif;"%20text-anchor="middle"%20dominant-baseline="central"%20x="50%25"%20y="50%25">⛄</text>' +
+			'</svg>';
+        }
+
+        return { fn: c.data.chat.getDisplayName(), photo: photo, info: info };
+    };
+
+    const conversationSearch = new Fuse(conversations, {
+        useExtendedSearch: true,
+        keys: [
+            { name: "fn", weight: 2, getFn: (c) => c.data?.chat?.getDisplayName() },
+            "id",
+        ]
     });
 
-    // Get current user data
-    const [currentUserAvatar, currentUserName] = useMemo(() => {
+    useEffect(() => {
+        if (search) {
+            snikketService.findAvailableChats(search, (q, chats) => {
+                if (search === q) setAvailableChats({ q: q, chats: chats });
+            });
+        }
+    }, [debouncedSearch]);
 
-        if (activeConversation) {
-            const participant = activeConversation.participants.length > 0 ? activeConversation.participants[0] : undefined;
+    const oneDtmf = (digit: string) => {
+        const audioContext = new AudioContext();
+        const duration = 500; // Duration in milliseconds
 
-            if (participant) {
-                const user = getUser(participant.id);
-                if (user) {
-                    return [<Avatar src={user.avatar} />, user.username]
-                }
-            }
+        const frequencies = {
+            '1': [697, 1209],
+            '2': [697, 1336],
+            '3': [697, 1477],
+            '4': [770, 1209],
+            '5': [770, 1336],
+            '6': [770, 1477],
+            '7': [852, 1209],
+            '8': [852, 1336],
+            '9': [852, 1477],
+            '*': [941, 1209],
+            '0': [941, 1336],
+            '#': [941, 1477],
+        };
+
+        const oscillator1 = audioContext.createOscillator();
+        oscillator1.type = 'sine';
+        oscillator1.frequency.setValueAtTime(frequencies[digit][0], audioContext.currentTime);
+
+        const oscillator2 = audioContext.createOscillator();
+        oscillator2.type = 'sine';
+        oscillator2.frequency.setValueAtTime(frequencies[digit][1], audioContext.currentTime);
+
+        const gainNode = audioContext.createGain();
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+
+        oscillator1.connect(gainNode);
+        oscillator2.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        oscillator1.start();
+        oscillator2.start();
+
+        activeConversation.data.dtmf().insertDTMF(digit, duration);
+
+        setTimeout(() => {
+            oscillator1.stop();
+            oscillator2.stop();
+            audioContext.close();
+        }, duration);
+    }
+
+    const [playingRingback, setPlayingRingback] = useState(false);
+    const playRingback = () => {
+        if (!activeConversation || !activeConversation.data || activeConversation.data.chat.callStatus() !== "outgoing") {
+            setPlayingRingback(false);
+            return;
         }
 
-        return [undefined, undefined];
+        const audioContext = new AudioContext();
+        const duration = 2000; // Duration in milliseconds for each tone
+        const volume = 0.2; // Adjust the volume as needed
 
-    }, [activeConversation, getUser]);
+        // Define the frequencies for the ringback tone (e.g., 440Hz and 480Hz)
+        const frequency1 = 440;
+        const frequency2 = 480;
 
-    const [search, setSearch] = useState("");
-    const [availableChats, setAvailableChats] = useState({ q: "", chatIds: [] });
+        const gainNode = audioContext.createGain();
+        gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
+
+        const oscillator1 = audioContext.createOscillator();
+        oscillator1.type = 'sine';
+        oscillator1.frequency.setValueAtTime(frequency1, audioContext.currentTime);
+
+        const oscillator2 = audioContext.createOscillator();
+        oscillator2.type = 'sine';
+        oscillator2.frequency.setValueAtTime(frequency2, audioContext.currentTime);
+
+        oscillator1.connect(gainNode);
+        oscillator2.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        // Start the oscillators
+        oscillator1.start();
+        oscillator2.start();
+
+        // Stop the oscillators and close the audio context after the duration
+        setTimeout(() => {
+            oscillator1.stop();
+            oscillator2.stop();
+            audioContext.close();
+        }, duration);
+
+        setTimeout(() => {
+            playRingback();
+        }, duration*1.5);
+    }
+
+    const attachmentContent = (attachment, size?) => {
+        if (attachment?.mime?.indexOf("image/") === 0) {
+            return <Message.ImageContent src={attachment.uris[0]} height={size || "10em"} />;
+        } else if (attachment?.mime?.indexOf("audio/") === 0) {
+            return <audio src={attachment.uris[0]} controls></audio>;
+        } else if (attachment?.mime?.indexOf("video/") === 0) {
+            return <video src={attachment.uris[0]} style={{maxHeight: size || "50vh"}} controls></video>;
+        } else {
+            return <a href={attachment.uris[0]}>attachment</a>;
+        }
+    };
+
+    if (!playingRingback && activeConversation && activeConversation.data && activeConversation.data.chat.callStatus() === "outgoing") {
+        setPlayingRingback(true);
+        playRingback();
+    }
+
+    const activeConversationInfo = activeConversation && conversationInfo(activeConversation);
+
+    if (activeConversation) {
+        const mostRecentMessage = currentMessages.at(-1)?.messages.at(-1)?.data;
+        if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
+            setTimeout(() => activeConversation.data.chat.markReadUpTo(mostRecentMessage), 0);
+        }
+    }
+
+    const statusStrings = {
+        [MessageStatus.Pending]: "Waiting...",
+        [MessageStatus.Sent]: "Sending...",
+        [MessageStatus.DeliveredToCloud]: "Sent",
+        [MessageStatus.DeliveredToDevice]: "Received",
+    };
+
+    function escapeHtml(unsafe) {
+        return unsafe
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
+
+    const avatarClick = (group: MessageGroupData) => {
+        const user = getUser(group.sender?.id);
+        setCurrentThread({ ...currentThread, [activeConversation?.id]: (group.messages[0]?.data as any)?.threadId });
+        const matchData = currentMessage.match(/^([^:]+):/);
+        if (matchData) {
+            setCurrentMessage(matchData[1] + ", <span class='h-card'>" + escapeHtml(user.username) + "</span>: " + currentMessage.replace(/^[^:]+:/, ""));
+        } else {
+            setCurrentMessage("<span class='h-card'>" + escapeHtml(user.username) + "</span>: " + currentMessage);
+        }
+        (inputRef.current as any)?.focus();
+    };
 
     const handleChange = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
         // NOTE: innerHTML sometimes has trailing <br> or is just <br> when it should be blank
@@ -61,7 +304,9 @@ export const Chat = ({user}:{user:User}) => {
         // You can call this method on each onChange event
         // because sendTyping method can throttle sending this event
         // So typing event will not be send to often to the server
-        setCurrentMessage(textContent);
+        // NOTE: \u002b is a silly hack to work around https://github.com/chatscope/chat-ui-kit-react/issues/136
+        const html = innerHTML.replace(/^\u200b/, "");
+        setCurrentMessage(html === "<br>" ? "" : html);
         if ( activeConversation ) {
             sendTyping({
                 conversationId: activeConversation?.id,
@@ -71,155 +316,260 @@ export const Chat = ({user}:{user:User}) => {
                 throttle: true
             });
         }
-        
+
     }
-    
-    const handleSend = (text:string) => {
-        
+
+    const [replyTo, setReplyTo] = useState(null);
+    const [editing, setEditing] = useState(null);
+    const [attachments, setAttachments] = useState({});
+    const handleSend = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
+        if (!activeConversation) return
+
         const message = new ChatMessage({
-            id: "", // Id will be generated by storage generator, so here you can pass an empty string
-            content: text as unknown as MessageContent<TextContent>,
-            contentType: MessageContentType.TextHtml,
-            senderId: user.id,
+            id: uuidv7(),
+            content: innerText.replace(/\n$/, "").replace(/^\u200b/, "") as unknown as TextContent,
+            contentType: MessageContentType.TextPlain,
+            sender: new Sender({ id: user.id, type: SenderType.User }),
             direction: MessageDirection.Outgoing,
-            status: MessageStatus.Sent
+            status: MessageStatus.Sent,
+            data: { threadId: currentThread[activeConversation.id], attachments: (attachments[activeConversation?.id] || []).map((x) => x.attachment), replyToMessage: replyTo?.data } as any,
         });
-        
-        if ( activeConversation ) {
+
+        if (editing) {
+            snikketService.correctMessage({ editing, message, conversationId: activeConversation.id });
+            setCurrentMessage("");
+            setEditing(null);
+        } else {
             sendMessage({
                 message,
                 conversationId: activeConversation.id,
                 senderId: user.id,
+                generateId: false,
             });
         }
 
-    };
-    
-    const getTypingIndicator = useCallback(
-        () => {
-            
-                if (activeConversation) {
-
-                    const typingUsers = activeConversation.typingUsers;
-
-                    if (typingUsers.length > 0) {
-
-                        const typingUserId = typingUsers.items[0].userId;
-
-                        // Check if typing user participates in the conversation
-                        if (activeConversation.participantExists(typingUserId)) {
-
-                            const typingUser = getUser(typingUserId);
-
-                            if (typingUser) {
-                                return <TypingIndicator content={`${typingUser.username} is typing`} />
-                            }
-
-                        }
-
-                    }
-
-                }
-                
-
-            return undefined;
-
-        }, [activeConversation, getUser],
-    );
-
-    const onYReachStart = () => {
-        if (!activeConversation) return;
-
-        snikketService.loadMessagesBefore(activeConversation.id);
+        clearAttachments();
+        setReplyTo(null);
     };
 
-    const setNewActiveConversation = (conversationId: string) => {
-        if (activeConversation) {
-            removeMessagesFromConversation(activeConversation.id);
-        }
-        snikketService.loadMessagesBefore(conversationId);
-        setActiveConversation(conversationId);
-    };
-
-    const addContact = (converationId: string) => {
-        snikketService.addContact(converationId);
-    };
-
-    const handleBackClick = () => {
-        // TODO: https://chatscope.io/storybook/react/?path=/story/components-maincontainer--toggle-conversation-list-using-the-back-button
-    };
-
-    const conversationInfo = (c) => {
-        const participant = c.participants.length > 0 ? c.participants[0] : undefined;
-
-        if (participant) {
-            const user = getUser(participant.id);
-            if (user) {
-                return { fn: c.data.getDisplayName(), photo: user.avatar };
+    const handleAttach = () => {
+        const conversation = activeConversation?.id;
+        if (!conversation) return;
+        const input = document.createElement("input");
+        input.type = "file";
+        input.multiple = true;
+        input.addEventListener("change", () => {
+            if (input.files.length < 1) return; // Nothing selected
+            for (var i = 0; i < input.files.length; i++) {
+                const file = input.files[i];
+                snikketService.prepareAttachment(file).then((attachment) => {
+                    attachments[conversation] = (attachments[conversation] || []).concat([{ attachment: attachment, uri: URL.createObjectURL(file) }]);
+                    setAttachments({ ...attachments });
+                });
             }
-        }
-
-        return {};
+        });
+        input.click();
     };
 
-    const conversationSearch = new Fuse(conversations, { keys: ["fn", "id"], getFn: (c, path) => path === "fn" ? conversationInfo(c).fn : c.id });
-    if (search && search !== availableChats.q) {
-        snikketService.findAvailableChats(search, (q, chatIds) => {
-            if (search === q) setAvailableChats({ q: q, chatIds: chatIds });
-        });
+    const removeAttachment = (toRemove) => {
+        const conversation = activeConversation?.id;
+        if (!conversation) return;
+        URL.revokeObjectURL(toRemove.uri);
+        setAttachments({ ...attachments, [conversation]: (attachments[conversation] || []).filter((attachment) => attachment.uri !== toRemove.uri)});
+    };
+
+    const clearAttachments = () => {
+        const conversation = activeConversation?.id;
+        if (!conversation) return;
+        for (const attachment of attachments[conversation] || []) {
+            URL.revokeObjectURL(attachment.uri);
+        }
+        setAttachments({ ...attachments, [conversation]: [] });
     }
 
-    return (<MainContainer responsive>
-        <Sidebar position="left" scrollable>
+    const editMessage = (m) => {
+        const content = m.contentType === MessageContentType.TextPlain ? escapeHtml(m.content) : m.data?.text;
+        setCurrentMessage(content);
+        attachments[activeConversation?.id] = (m.data?.attachments || []).map((attachment) => ({ attachment: attachment, uri: attachment.uris[0] }));
+        setAttachments(attachments);
+        setEditing(m.data?.localId ?? m.id);
+    };
+
+    const messageContent = (m: ChatMessage<any, snikket.ChatMessage>) => {
+        return [
+            m.contentType === MessageContentType.TextHtml && <Message.HtmlContent html={DOMPurify.sanitize(m.content.body)} />,
+            m.contentType === MessageContentType.TextPlain && <Message.TextContent text={m.content} />,
+            m.data?.attachments?.map((attachment) => attachmentContent(attachment))
+        ];
+    };
+
+    const toggleReaction = (m, reaction) => {
+        if ((m.data.reactions.get(reaction) || []).includes(user.id)) {
+            activeConversation.data.chat.removeReaction(m.data, reaction);
+        } else {
+            activeConversation.data.chat.addReaction(m.data, reaction);
+        }
+    };
+
+    const renderConversations = search ? conversationSearch.search(search) : conversations.map(c => ({item: c}));
+    return (<Profiler id="main" onRender={console.log}><MainContainer responsive>
+        <Sidebar position="left" scrollable={false}>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
                 <Avatar src={user.avatar} />
                 <ConversationHeader.Content>
                     {user.username}
                 </ConversationHeader.Content>
+                <ConversationHeader.Actions>
+                    <Button icon={<FontAwesomeIcon icon={faHouse} onClick={e => setActiveConversation(null)} />} />
+                    <Button icon={<FontAwesomeIcon icon={faRightFromBracket} onClick={e => window.location.reload()} />} />
+                </ConversationHeader.Actions>
             </ConversationHeader>
             <Search placeholder="Search..." value={search} onChange={setSearch} onClearClick={() => setSearch("")} />
-            <ConversationList>
-                {search && search === availableChats.q && availableChats.chatIds.filter(chatId => !getConversation(chatId)).map(chatId =>
-                    <Conversation key={chatId} name={chatId} info="Add contact..." onClick={() => addContact(chatId)} />
-                )}
-                {(search ? conversationSearch.search(search) : conversations.map(c => ({item: c}))).map(item => {
-                    const c = item.item;
-                    // Helper for getting the data of the first participant
-                    const info = conversationInfo(c);
+            {search && search === availableChats.q && availableChats.chats.filter(result => !getConversation(result.chatId)).map(result =>
+                <Conversation key={result.chatId} name={result.fn} info={result.note}>
+                    <Conversation.Operations visible>
+                        {!result.caps.isChannel(result.chatId) && <AddUserButton onClick={e => snikketService.startChat(result)} />}
+                        {result.caps.isChannel(result.chatId) && <ArrowButton direction="right" onClick={e => snikketService.startChat(result)} />}
+                    </Conversation.Operations>
+                </Conversation>
+            )}
+            <Virtuoso totalCount={renderConversations.length} itemContent={index => {
+                const c = renderConversations[index].item;
+                // Helper for getting the data of the first participant
+                const info = conversationInfo(c);
 
-                    return <Conversation key={c.id}
-                                  name={info.fn}
-                                  info={c.draft ? `Draft: ${c.draft.replace(/<br>/g,"\n").replace(/&nbsp;/g, " ")}` : ``}
-                                  active={activeConversation?.id === c.id}
-                                  unreadCnt={c.unreadCounter}
-                                  onClick={() => setNewActiveConversation(c.id)}>
-                        {<Avatar src={info.photo} />}
-                    </Conversation>
-                })}
-            </ConversationList>
+                return <Conversation key={c.id}
+                              name={info.fn}
+                              info={info.info}
+                              active={activeConversation?.id === c.id}
+                              unreadCnt={c.unreadCounter}
+                              onClick={() => setNewActiveConversation(c.id)}>
+                    <Avatar src={info.photo} name={info.fn} />
+                    <Conversation.Operations visible>
+                        <Button icon={<FontAwesomeIcon icon={faXmark} />} onClick={e => c.data.chat?.close()} />
+                    </Conversation.Operations>
+                </Conversation>
+            }} />
         </Sidebar>
-        
+
+       { activeConversation && activeConversation.data.chat.videoTracks().length > 0 && (
+        <div className="container"><div className="row">
+        {activeConversation && activeConversation.data.chat.videoTracks().map((track) =>
+            <div className="col">
+                <div className="embed-responsive embed-responsive-4by3">
+                    <video className="embed-responsive-item" key={track.id} ref={video => { if (video) { video.srcObject = new MediaStream([track]); video.play(); } }}></video>
+                </div>
+            </div>
+         )}
+        </div></div>
+       )}
+
         <ChatContainer>
             {activeConversation && <ConversationHeader>
                 <ConversationHeader.Back onClick={handleBackClick} />
-                {currentUserAvatar}
-                <ConversationHeader.Content userName={currentUserName} />
+                {<Avatar src={activeConversationInfo?.photo} />}
+                <ConversationHeader.Content userName={activeConversationInfo?.fn} />
+                <ConversationHeader.Actions>
+                    {activeConversation.data.chat.dtmf() && <Button icon={<FontAwesomeIcon icon={faMobileRetro} onClick={e => setShowDtmf(true)} />} />}
+                    {activeConversation.data.chat.callStatus() === "ongoing" && <Button icon={<FontAwesomeIcon icon={faPhoneSlash} onClick={e => activeConversation.data.chat.hangup()} />} />}
+                    {activeConversation.data.chat.callStatus() === "ongoing" && <Button icon={<FontAwesomeIcon icon={faDesktop} onClick={e => navigator.mediaDevices.getDisplayMedia().then((stream) => activeConversation.data.chat.addMedia([stream]))} />} />}
+                    {activeConversation.data.chat.callStatus() === "incoming" && <Button icon={<FontAwesomeIcon icon={faPhoneVolume} onClick={e => { activeConversation.data.chat.acceptCall(); snikketService.stopCallRinging(); } } />} />}
+                    {activeConversation.data.chat.callStatus() === "none" && activeConversation.data.chat.canAudioCall() && <Button icon={<FontAwesomeIcon icon={faPhoneAlt} onClick={e => activeConversation.data.chat.startCall(true, false) } />} />}
+                    {activeConversation.data.chat.callStatus() === "none" && activeConversation.data.chat.canVideoCall() && <Button icon={<FontAwesomeIcon icon={faVideo} onClick={e => activeConversation.data.chat.startCall(true, true) } />} />}
+                </ConversationHeader.Actions>
             </ConversationHeader>}
-            <MessageList typingIndicator={getTypingIndicator()} onYReachStart={onYReachStart}>
-                {activeConversation && currentMessages.map( (g) => <MessageGroup key={g.id} direction={g.direction}>
+        {!activeConversation && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
+        {activeConversation && <Virtuoso key={`message-list-${activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} firstItemIndex={Number.MAX_SAFE_INTEGER - currentMessages.length} data={currentMessages} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+                    {activeConversation.participants.length > 1 && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
-                        {g.messages.map((m:ChatMessage<MessageContentType>) => <Message key={m.id} model={{
-                            type: "html",
-                            payload: m.content,
+                        {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setCurrentThread({ ...currentThread, [activeConversation.id]: m.data?.threadId})} key={m.id} model={{
                             direction: m.direction,
                             position: "normal"
-                        }} />)}
+                        }}>
+                            <Message.Header {...({} as any)} ref={(el) => toolbarRefs.current[activeConversation.id + m.id] = el}>
+                                <div className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}>
+                                    {m.direction === MessageDirection.Outgoing && <Button icon={<FontAwesomeIcon icon={faPenToSquare} onClick={e => editMessage(m)} />} />}
+                                    <Button icon={<FontAwesomeIcon icon={faReply} onClick={e => {setReplyTo(m); setCurrentThread({...currentThread, [activeConversation.id]: m.data?.threadId}); }} />} />
+                                    <Popover isOpen={reactionPopovers[activeConversation.id + m.id]} parentElement={toolbarRefs.current[activeConversation.id + m.id] || window.document.body} onClickOutside={e => setReactionPopovers({...reactionPopovers, [activeConversation.id + m.id]: false})} align="start" positions={["bottom", "top"]} containerStyle={{zIndex: "1000"}} content={
+                                        <Picker data={emojiData} onEmojiSelect={emoji => {toggleReaction(m, emoji.native); setReactionPopovers({...reactionPopovers, [activeConversation.id + m.id]: false})}} />
+                                    }>
+                                        <span><Button icon={<FontAwesomeIcon icon={faFaceSmile} onClick={e => setReactionPopovers({...reactionPopovers, [activeConversation.id + m.id]: !reactionPopovers[activeConversation.id + m.id]})} />} /></span>
+                                    </Popover>
+                                </div>
+                            </Message.Header>
+                            <Message.CustomContent>
+                                {m.data?.replyToMessage && <blockquote className="u-in-reply-to">
+                 {messageContent(
+                             new ChatMessage({
+            id: m.data.replyToMessage.serverId || m.data.replyToMessage.localId, // Sometimes we don't know the serverId of a sent message
+            status: MessageStatus.DeliveredToDevice,
+            sender: new Sender({ id: m.data.replyToMessage.senderId(), type: SenderType.User }),
+            direction: m.data.replyToMessage.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
+            content: { body: m.data.replyToMessage.html() },
+            contentType: MessageContentType.TextHtml,
+            createdTime: new Date(m.data.replyToMessage.timestamp),
+            data: m.data.replyToMessage
+                 }))}
+                                </blockquote>}
+                                {messageContent(m)}
+                                {[...(m.data?.reactions?.entries() || [])].map(([reaction, senders]) => <Button border onClick={e => toggleReaction(m, reaction)} key={m.id + ":reaction:" + reaction} className={senders.includes(user.id) ? "reaction mine" : "reaction"} title={senders.join("\n")}>{reaction + " " + senders.length}</Button>)}
+                                {m.data?.threadId && m.data?.threadIcon && <img src={m.data.threadIcon()} alt="thread indicator" style={{height: "0.75em", float: "right"}} />}
+                                {m.data?.timestamp && <time dateTime={m.data?.timestamp}>{new Date(m.data?.timestamp).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</time>}
+                            </Message.CustomContent>
+                            {m.direction === MessageDirection.Outgoing && <Message.Footer style={{display: "block"}}>{statusStrings[m.status]}</Message.Footer>}
+                            {m.data?.versions?.length > 0 && <Message.Footer style={{display: "block"}}>Edited {m.data.versions.length} times</Message.Footer>}
+                        </Message>)}
                     </MessageGroup.Messages>
-                </MessageGroup>)}
-            </MessageList>
-            <MessageInput value={currentMessage} onChange={handleChange} onSend={handleSend} disabled={!activeConversation} attachButton={false} placeholder="Type here..."/>
+                    {activeConversation.participants.length > 1 && g.direction === "incoming" && <MessageGroup.Footer>{getUser(g.sender?.id)?.username}</MessageGroup.Footer>}
+                </MessageGroup>} />}
+
+            <div as={MessageInput} style={{borderTop: "1px solid #d1dbe3"}} {...({} as any)}>
+                {replyTo && <div style={{borderBottom: "2px dotted #d1dbe3", padding: "1em"}}>
+                    {replyTo.contentType === MessageContentType.TextHtml && <Message.HtmlContent html={DOMPurify.sanitize(replyTo.content.body)} />}
+                    {replyTo.contentType === MessageContentType.TextPlain && <Message.TextContent text={replyTo.content} />}
+                    {replyTo.data?.attachments?.map((attachment) => attachmentContent(attachment, "5em"))}
+                </div>}
+                {(attachments[activeConversation?.id] || []).map((attachment) => <img key={attachment.attachment.uri} src={attachment.uri} alt={attachment.attachment.name} style={{maxHeight: "3em"}} onClick={() => removeAttachment(attachment)} />)}
+                <div>
+                    {replyTo && <Button onClick={(e) => { setReplyTo(null); setCurrentThread({ ...currentThread, [activeConversation.id]: null }); }}>cancel reply</Button>}
+                    {editing && <Button onClick={(e) => { setEditing(null); setCurrentMessage(""); clearAttachments(); }}>cancel editing</Button>}
+                </div>
+	            <div style={{display: "flex", flexDirection: "row"}}>
+		            <Button onClick={() => setCurrentThread({ ...currentThread, [activeConversation.id]: uuidv7() })} disabled={!activeConversation} border title="Thread selector" icon={<img src={currentThread[activeConversation?.id] ? snikket.Identicon.svg(currentThread[activeConversation.id]) : "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"} alt="Thread selector" style={{width: "1em"}} />} />
+                    <MessageInput ref={inputRef} value={currentMessage || "\u200b"} onChange={handleChange} sendDisabled={currentMessage.length === 0 && (attachments[activeConversation?.id] || []).length === 0} onSend={handleSend} disabled={!activeConversation} onAttachClick={handleAttach} attachButton={true} placeholder="Send message" style={{flex: 1, borderTop: 0, flexShrink: "initital"}} />
+               </div>
+            </div>
         </ChatContainer>
-        
-    </MainContainer>);
+
+        {audioTracks.map((data) =>
+            <audio key={data.chatId + "/" + (data.streams[0]?.id || "")} ref={audio => { if (audio) { audio.srcObject = new MediaStream([data.track]); audio.play(); } }}></audio>
+        )}
+
+        <Modal size="sm" aria-labelledby="contained-modal-title-vcenter" centered show={showDtmf} onHide={() => setShowDtmf(false)}>
+           <Modal.Body>
+               <div>
+                   <Button icon={<FontAwesomeIcon icon={fa1} onClick={e => oneDtmf("1")} />} />
+                   <Button icon={<FontAwesomeIcon icon={fa2} onClick={e => oneDtmf("2")} />} />
+                   <Button icon={<FontAwesomeIcon icon={fa3} onClick={e => oneDtmf("3")} />} />
+               </div>
+               <div>
+                   <Button icon={<FontAwesomeIcon icon={fa4} onClick={e => oneDtmf("4")} />} />
+                   <Button icon={<FontAwesomeIcon icon={fa5} onClick={e => oneDtmf("5")} />} />
+                   <Button icon={<FontAwesomeIcon icon={fa6} onClick={e => oneDtmf("6")} />} />
+               </div>
+               <div>
+                   <Button icon={<FontAwesomeIcon icon={fa7} onClick={e => oneDtmf("7")} />} />
+                   <Button icon={<FontAwesomeIcon icon={fa8} onClick={e => oneDtmf("8")} />} />
+                   <Button icon={<FontAwesomeIcon icon={fa9} onClick={e => oneDtmf("9")} />} />
+               </div>
+               <div>
+                   <Button icon={<FontAwesomeIcon icon={faStarOfLife} onClick={e => oneDtmf("*")} />} />
+                   <Button icon={<FontAwesomeIcon icon={fa0} onClick={e => oneDtmf("0")} />} />
+                   <Button icon={<FontAwesomeIcon icon={faHashtag} onClick={e => oneDtmf("#")} />} />
+               </div>
+           </Modal.Body>
+       </Modal>
+
+    </MainContainer></Profiler>);
     
 }
