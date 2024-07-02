@@ -256,7 +256,7 @@ export const Chat = ({user}:{user:User}) => {
 
     const attachmentContent = (attachment, size?) => {
         if (attachment?.mime?.indexOf("image/") === 0) {
-            return <Message.ImageContent src={attachment.uris[0]} height={size || "10em"} />;
+            return <div><a href={attachment.uris[0]}><img src={attachment.uris[0]} style={{height: (size || "10em")}} /></a></div>;
         } else if (attachment?.mime?.indexOf("audio/") === 0) {
             return <audio src={attachment.uris[0]} controls></audio>;
         } else if (attachment?.mime?.indexOf("video/") === 0) {
