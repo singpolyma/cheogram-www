@@ -65,15 +65,23 @@ export const Chat = ({user}:{user:User}) => {
         setCurrentUser(user);
     }, [user, setCurrentUser]);
 
-    const switchingConversation = useRef(false);
+    const scrollRange = useRef({ startIndex: -1, endIndex: -1 });
     const [reactionPopovers, setReactionPopovers] = useState({});
     const setNewActiveConversation = (conversationId: string) => {
-        switchingConversation.current = true;
         setReactionPopovers({});
         if (activeConversation) {
-            removeMessagesFromConversation(activeConversation.id);
+            if ((Number.MAX_SAFE_INTEGER - scrollRange.current.endIndex) < 2) {
+                activeConversation.data.scrollRange = { startIndex: -1, endIndex: -1 };
+                removeMessagesFromConversation(activeConversation.id);
+            } else {
+                activeConversation.data.scrollRange = {...scrollRange.current};
+            }
         }
-        snikketService.loadMessagesBefore(conversationId);
+        const nextConversation = getConversation(conversationId);
+        scrollRange.current = nextConversation?.data?.scrollRange ?? { startIndex: -1, endIndex: -1 };
+        if (scrollRange.current.endIndex < 1) {
+            snikketService.loadMessagesBefore(conversationId);
+        }
         setActiveConversation(conversationId);
     };
 
@@ -412,7 +420,7 @@ export const Chat = ({user}:{user:User}) => {
     };
 
     const renderConversations = search ? conversationSearch.search(search) : conversations.map(c => ({item: c}));
-    return (<Profiler id="main" onRender={console.log}><MainContainer responsive>
+    return (<MainContainer responsive>
         <Sidebar position="left" scrollable={false}>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
                 <Avatar src={user.avatar} />
@@ -479,7 +487,7 @@ export const Chat = ({user}:{user:User}) => {
                 </ConversationHeader.Actions>
             </ConversationHeader>}
         {!activeConversation && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
-        {activeConversation && <Virtuoso key={`message-list-${activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} firstItemIndex={Number.MAX_SAFE_INTEGER - currentMessages.length} data={currentMessages} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+            {activeConversation && <Virtuoso key={`message-list-${activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - currentMessages.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (currentMessages.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : currentMessages.length - 1} data={currentMessages} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
                     {activeConversation.participants.length > 1 && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setCurrentThread({ ...currentThread, [activeConversation.id]: m.data?.threadId})} key={m.id} model={{
@@ -570,6 +578,6 @@ export const Chat = ({user}:{user:User}) => {
            </Modal.Body>
        </Modal>
 
-    </MainContainer></Profiler>);
+    </MainContainer>);
     
 }
