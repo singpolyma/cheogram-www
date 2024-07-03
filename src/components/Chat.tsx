@@ -14,7 +14,6 @@ import { faPhoneVolume } from "@fortawesome/free-solid-svg-icons/faPhoneVolume";
 import { faPhoneAlt } from "@fortawesome/free-solid-svg-icons/faPhoneAlt";
 import { faVideo } from "@fortawesome/free-solid-svg-icons/faVideo";
 import { faDesktop } from "@fortawesome/free-solid-svg-icons/faDesktop";
-import { faMobileRetro } from "@fortawesome/free-solid-svg-icons/faMobileRetro";
 import { fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faRightFromBracket, faPenToSquare, faReply, faFaceSmile } from "@fortawesome/free-solid-svg-icons";
 
 import {
@@ -226,7 +225,7 @@ export const Chat = ({user}:{user:User}) => {
         oscillator1.start();
         oscillator2.start();
 
-        activeConversation.data.dtmf().insertDTMF(digit, duration);
+        activeConversation.data.chat.dtmf().insertDTMF(digit, duration);
 
         setTimeout(() => {
             oscillator1.stop();
@@ -505,7 +504,7 @@ export const Chat = ({user}:{user:User}) => {
                 {<Avatar src={activeConversationInfo?.photo} />}
                 <ConversationHeader.Content userName={activeConversationInfo?.fn} />
                 <ConversationHeader.Actions>
-                    {activeConversation.data.chat.dtmf() && <Button icon={<FontAwesomeIcon icon={faMobileRetro} onClick={e => setShowDtmf(true)} />} />}
+                    {activeConversation.data.chat.dtmf() && <Button icon={<FontAwesomeIcon icon={faHashtag} onClick={e => setShowDtmf(true)} />} />}
                     {activeConversation.data.chat.callStatus() === "ongoing" && <Button icon={<FontAwesomeIcon icon={faPhoneSlash} onClick={e => activeConversation.data.chat.hangup()} />} />}
                     {activeConversation.data.chat.callStatus() === "ongoing" && <Button icon={<FontAwesomeIcon icon={faDesktop} onClick={e => navigator.mediaDevices.getDisplayMedia().then((stream) => activeConversation.data.chat.addMedia([stream]))} />} />}
                     {activeConversation.data.chat.callStatus() === "incoming" && <Button icon={<FontAwesomeIcon icon={faPhoneVolume} onClick={e => { activeConversation.data.chat.acceptCall(); snikketService.stopCallRinging(); } } />} />}
