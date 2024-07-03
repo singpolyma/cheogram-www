@@ -514,7 +514,7 @@ export const Chat = ({user}:{user:User}) => {
             </ConversationHeader>}
         {!activeConversation && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
             {activeConversation && <Virtuoso key={`message-list-${activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - currentMessages.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (currentMessages.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : currentMessages.length - 1} data={currentMessages} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
-                    {activeConversation.participants.length > 1 && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
+                    {(activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setCurrentThread({ ...currentThread, [activeConversation.id]: m.data?.threadId})} key={m.id} model={{
                             direction: m.direction,
@@ -554,7 +554,7 @@ export const Chat = ({user}:{user:User}) => {
                             {m.data?.versions?.length > 0 && <Message.Footer style={{display: "block"}}>Edited {m.data.versions.length} times</Message.Footer>}
                         </Message>)}
                     </MessageGroup.Messages>
-                    {activeConversation.participants.length > 1 && g.direction === "incoming" && <MessageGroup.Footer>{getUser(g.sender?.id)?.username}</MessageGroup.Footer>}
+                    {(activeConversation.participants.length > 1 || g.sender?.id !== activeConversation.id) && g.direction === MessageDirection.Incoming && <MessageGroup.Footer>{getUser(g.sender?.id)?.username}</MessageGroup.Footer>}
                 </MessageGroup>} />}
 
             <div as={MessageInput} style={{borderTop: "1px solid #d1dbe3"}} {...({} as any)}>
