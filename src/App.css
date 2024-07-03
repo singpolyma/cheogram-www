@@ -71,6 +71,20 @@ section.cs-message {
     color: black;
 }
 
+@media (max-width: 576px) {
+   .cs-main-container--responsive > .cs-sidebar.cs-sidebar--left.active,
+   .cs-main-container--responsive > .cs-chat-container.active {
+      display: block;
+   }
+
+   .cs-main-container--responsive > .cs-sidebar.cs-sidebar--left.active {
+      flex-basis: 100%;
+   }
+   .cs-main-container--responsive > .cs-chat-container {
+      display: none;
+   }
+}
+
 #login ul {
     padding: 0;
 }
