@@ -25,6 +25,7 @@ import {
     MessageGroup as MessageGroupData,
     Sender,
     SenderType,
+    UserStatus,
 } from "@chatscope/use-chat";
 import {MessageContent, TextContent, User} from "@chatscope/use-chat";
 import {SnikketChatService} from "../SnikketChatService";
@@ -39,7 +40,7 @@ export const Chat = ({user}:{user:User}) => {
     // Get all chat related values and methods from useChat hook
     const {
         currentMessages, conversations, activeConversation, setActiveConversation,  sendMessage, getUser, currentMessage, setCurrentMessage,
-        sendTyping, setCurrentUser, service, removeMessagesFromConversation, getConversation
+        sendTyping, setCurrentUser, service, removeMessagesFromConversation, getConversation, currentUser
     } = useChat();
 
     const totalUnread = conversations.map(c => c.unreadCounter).reduce((x, y) => x + y, 0);
@@ -157,6 +158,9 @@ export const Chat = ({user}:{user:User}) => {
             const mkText = document.createElement("div");
             mkText.innerHTML = c.draft;
             info = "Draft: " + mkText.textContent;
+        }
+        if (c.data.chat.syncing()) {
+            info = "Syncing...";
         }
         if (c.data.chat.callStatus() == "incoming") {
             info = "📲 " + info;
@@ -453,7 +457,7 @@ export const Chat = ({user}:{user:User}) => {
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable={false} className={showSidebar ? "active" : ""}>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
-                <Avatar src={user.avatar} />
+                <Avatar src={user.avatar} status={user.presence.status == UserStatus.Unknown || user.presence.status == UserStatus.Unavailable ? "unavailable" : "available"} />
                 <ConversationHeader.Content>
                     {user.username}
                 </ConversationHeader.Content>

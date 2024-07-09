@@ -8,7 +8,6 @@ import {
   Sender,
   SenderType,
   Conversation,
-  UserConnectedEvent,
   UserPresenceChangedEvent,
   Participant,
   ConversationRole,
@@ -149,7 +148,6 @@ export class SnikketChatService implements IChatService {
           navigator.storage.persist();
       }
 
-      this.eventHandlers.onUserConnected(new UserConnectedEvent(this.xmppClient.accountId()));
       this.eventHandlers.onUserPresenceChanged(new UserPresenceChangedEvent({type: ChatEventType.UserPresenceChanged, userId: this.xmppClient.accountId(), presence: new Presence({ status: UserStatus.Available, description: "" })}));
 
       Notification.requestPermission();
@@ -206,6 +204,11 @@ export class SnikketChatService implements IChatService {
       } else {
         this.doStateUpdate();
       }
+    });
+
+    this.xmppClient.addStatusOfflineListener(() => {
+      this.eventHandlers.onUserPresenceChanged(new UserPresenceChangedEvent({type: ChatEventType.UserPresenceChanged, userId: this.xmppClient.accountId(), presence: new Presence({ status: UserStatus.Unknown, description: "" })}));
+      this.doStateUpdate();
     });
 
     this.xmppClient.addChatsUpdatedListener((chats) => {
