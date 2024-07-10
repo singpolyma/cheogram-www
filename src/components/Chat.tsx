@@ -507,18 +507,18 @@ export const Chat = ({user}:{user:User}) => {
        )}
 
         <ChatContainer className={showSidebar ? "" : "active"}>
-            {activeConversation && <ConversationHeader>
+            {<ConversationHeader>
                 <ConversationHeader.Back onClick={handleBackClick} />
-                {<Avatar src={activeConversationInfo?.photo} />}
+                {activeConversation && <Avatar src={activeConversationInfo?.photo} />}
                 <ConversationHeader.Content userName={activeConversationInfo?.fn} />
-                <ConversationHeader.Actions>
+                {activeConversation && <ConversationHeader.Actions>
                     {activeConversation.data.chat.dtmf() && <Button icon={<FontAwesomeIcon icon={faHashtag} onClick={e => setShowDtmf(true)} />} />}
                     {activeConversation.data.chat.callStatus() === "ongoing" && <Button icon={<FontAwesomeIcon icon={faPhoneSlash} onClick={e => activeConversation.data.chat.hangup()} />} />}
                     {activeConversation.data.chat.callStatus() === "ongoing" && <Button icon={<FontAwesomeIcon icon={faDesktop} onClick={e => navigator.mediaDevices.getDisplayMedia().then((stream) => activeConversation.data.chat.addMedia([stream]))} />} />}
                     {activeConversation.data.chat.callStatus() === "incoming" && <Button icon={<FontAwesomeIcon icon={faPhoneVolume} onClick={e => { activeConversation.data.chat.acceptCall(); snikketService.stopCallRinging(); } } />} />}
                     {activeConversation.data.chat.callStatus() === "none" && activeConversation.data.chat.canAudioCall() && <Button icon={<FontAwesomeIcon icon={faPhoneAlt} onClick={e => activeConversation.data.chat.startCall(true, false) } />} />}
                     {activeConversation.data.chat.callStatus() === "none" && activeConversation.data.chat.canVideoCall() && <Button icon={<FontAwesomeIcon icon={faVideo} onClick={e => activeConversation.data.chat.startCall(true, true) } />} />}
-                </ConversationHeader.Actions>
+                </ConversationHeader.Actions>}
             </ConversationHeader>}
         {!activeConversation && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
             {activeConversation && <Virtuoso className="cs-message-list" key={`message-list-${activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - currentMessages.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (currentMessages.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : currentMessages.length - 1} data={currentMessages} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>

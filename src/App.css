@@ -72,12 +72,12 @@ section.cs-message {
 }
 
 @media (max-width: 576px) {
-   .cs-main-container--responsive > .cs-sidebar.cs-sidebar--left.active,
    .cs-main-container--responsive > .cs-chat-container.active {
-      display: block;
+		display: flex;
    }
 
    .cs-main-container--responsive > .cs-sidebar.cs-sidebar--left.active {
+      display: block;
       flex-basis: 100%;
    }
    .cs-main-container--responsive > .cs-chat-container {
