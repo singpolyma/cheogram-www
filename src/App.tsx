@@ -112,6 +112,14 @@ function App() {
             bio: ""
         }));
         storage.setCurrentUser(storage.getUser(accountId)[0]);
+
+        window.addEventListener("visibilitychange", (event) => {
+            if (document.visibilityState === "hidden") {
+                newXmppClient.setNotInForeground();
+            } else {
+                newXmppClient.setInForeground();
+            }
+        });
     }
 
     function usePassword(e) {
