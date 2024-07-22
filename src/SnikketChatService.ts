@@ -69,6 +69,7 @@ export class SnikketChatService implements IChatService {
   audioNotification: HTMLAudioElement;
   callNotificationHandled: boolean = false;
   stateTimeout?: ReturnType<typeof setTimeout> = null;
+  loadingMessagesFor: Set<String> = new Set();
 
   eventHandlers: EventHandlers = {
     onMessage: () => {},
@@ -486,6 +487,9 @@ export class SnikketChatService implements IChatService {
   }
 
   loadMessagesBefore(conversationId: string) {
+    if (this.loadingMessagesFor.has(conversationId)) return;
+    this.loadingMessagesFor.add(conversationId);
+
     const message = this.storage.getState().messages[conversationId]?.[0]?.messages?.[0];
     const messageId = message?.id;
     const messageTime = message?.createdTime;
@@ -510,6 +514,7 @@ export class SnikketChatService implements IChatService {
           conversationId
         );
       });
+      this.loadingMessagesFor.delete(conversationId);
       if (messages.length > 0) this.doStateUpdate();
     });
   }
