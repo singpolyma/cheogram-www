@@ -436,11 +436,25 @@ export class SnikketChatService implements IChatService {
     window.dispatchEvent(typingEvent);
   }
 
+  // You must call doStateUpdate after calling this one or more times
   prependMessage(
     message: ChatMessage<MessageContentType,any>,
     conversationId: ConversationId,
   ): ChatMessage<MessageContentType> {
     if (conversationId in this.storage.getState().messages) {
+      var updated = false;
+      // In general we shouldn't need to prepend a message that is already there,
+      // but things happen and some users have reported it is occuring, so guard
+      this.storage.getState().messages[conversationId]?.forEach((g) => {
+        const [existingMessage, idx] = g.getMessage(message.id);
+        if (existingMessage) {
+          g.replaceMessage(message, idx as number);
+          updated = true;
+        }
+      });
+
+      if (updated) return message;
+
       const groups = this.storage.getState().messages[conversationId];
 
       const firstGroup = groups[0];
@@ -479,7 +493,6 @@ export class SnikketChatService implements IChatService {
           avatar: photoUri,
           bio: ""
         }));
-        this.doStateUpdate();
       });
    }
 
