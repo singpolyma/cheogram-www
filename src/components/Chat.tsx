@@ -94,7 +94,9 @@ export const Chat = ({user}:{user:User}) => {
 
     const scrollRange = useRef({ startIndex: -1, endIndex: -1 });
     const [reactionPopovers, setReactionPopovers] = useState({});
-	 const [showSidebar, setShowSidebar] = useState(true);
+	const [showSidebar, setShowSidebar] = useState(true);
+    const [replyTo, setReplyTo] = useState(null);
+    const [editing, setEditing] = useState(null);
     const setNewActiveConversation = (conversationId: string) => {
         if (conversationId !== null) {
            setReactionPopovers({});
@@ -112,6 +114,12 @@ export const Chat = ({user}:{user:User}) => {
                snikketService.loadMessagesBefore(conversationId);
            }
         }
+        if (editing) {
+            clearAttachments();
+            setCurrentMessage("");
+            setEditing(null);
+        }
+        setReplyTo(null);
         setActiveConversation(conversationId);
         setShowSidebar(false);
     };
@@ -396,8 +404,6 @@ export const Chat = ({user}:{user:User}) => {
 
     }
 
-    const [replyTo, setReplyTo] = useState(null);
-    const [editing, setEditing] = useState(null);
     const handleSend = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
         if (!activeConversation) return
 
