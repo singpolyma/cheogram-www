@@ -351,6 +351,8 @@ export const Chat = ({user}:{user:User}) => {
         const conversation = activeConversation?.id;
         let html = "";
         content.forEach(el => {
+            // TODO: This is fine for paste of single image, but paste/drop of more complex
+            // with nested images is possible and this won't handle that
             if (el instanceof HTMLImageElement) {
                 (async function() {
                     let attachment;
