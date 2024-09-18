@@ -340,6 +340,7 @@ export const Chat = ({user}:{user:User}) => {
         (inputRef.current as any)?.focus();
     };
 
+    const [attachments, setAttachments] = useState({});
     const handleChange = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
         // NOTE: innerHTML sometimes has trailing <br> or is just <br> when it should be blank
         // Send typing indicator to the active conversation
@@ -347,7 +348,39 @@ export const Chat = ({user}:{user:User}) => {
         // because sendTyping method can throttle sending this event
         // So typing event will not be send to often to the server
         // NOTE: \u002b is a silly hack to work around https://github.com/chatscope/chat-ui-kit-react/issues/136
-        const html = innerHTML.replace(/^\u200b/, "");
+        const conversation = activeConversation?.id;
+        let html = "";
+        content.forEach(el => {
+            if (el instanceof HTMLImageElement) {
+                (async function() {
+                    let attachment;
+                    if (el.src.startsWith("http")) {
+                        let mime = "image/*";
+                        let size = null;
+                        try {
+                            // Unfortunately this requires CORS and there is no way to get this data from the HTMLImageElement
+                            // We also don't compute hashes, which we could if the fetch works but otherwise can't
+                            const response = await fetch(el.src, { method: "HEAD" });
+                            mime = response.headers.get("content-type");
+                            size = response.headers.get("content-length");
+                        } catch(e) { }
+                        attachment = new snikket.ChatAttachment(el.src.split("/").pop(), mime, size, [el.src], []);
+                    } else {
+                        const response = await fetch(el.src);
+                        const blob = await response.blob();
+                        const file = new File([blob], "data", { type: blob.type });
+                        attachment = await snikketService.prepareAttachment(file);
+                    }
+                    attachments[conversation] = (attachments[conversation] || []).concat([{ attachment: attachment, uri: el.src }]);
+                    setAttachments({ ...attachments });
+                })();
+            } else if (el instanceof Element) {
+                html += el.outerHTML;
+            } else {
+                html += el.textContent;
+            }
+        });
+        html = html.replace(/^\u200b/, "");
         setCurrentMessage(html === "<br>" ? "" : html);
         if ( activeConversation ) {
             sendTyping({
@@ -363,7 +396,6 @@ export const Chat = ({user}:{user:User}) => {
 
     const [replyTo, setReplyTo] = useState(null);
     const [editing, setEditing] = useState(null);
-    const [attachments, setAttachments] = useState({});
     const handleSend = (innerHTML:string, textContent:string, innerText:string, content:NodeList) => {
         if (!activeConversation) return
 
