@@ -280,6 +280,15 @@ export class SnikketChatService implements IChatService {
       this.doStateUpdate();
     });
 
+    this.xmppClient.addUserStateListener((userId, chatId, threadId, state) => {
+      this.eventHandlers.onUserTyping(new UserTypingEvent({
+        userId: userId,
+        conversationId: chatId,
+        isTyping: (state == snikket.UserState.Composing),
+        content: null
+      }));
+    });
+
     this.xmppClient.addChatMessageListener((message) => {
       let status = MessageStatus.DeliveredToCloud;
       if (message.status === snikket.MessageStatus.MessagePending) status = MessageStatus.Sent;

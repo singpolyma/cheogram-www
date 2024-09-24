@@ -148,23 +148,22 @@ export const Chat = ({persistence}:{persistence:any}) => {
         setCurrentThread({ ...currentThread, [activeConversation.id]: threadId });
     };
 
-   const getTypingIndicator = useCallback(() => {
+   const getTypingIndicator = () => {
        if (activeConversation) {
-           const typingUsers = activeConversation.typingUsers;
-           if (typingUsers.length > 0) {
-               const typingUserId = typingUsers.items[0].userId;
+           return activeConversation.typingUsers.items.map((typingUser) => {
+               const typingUserId = typingUser.userId;
                // Check if typing user participates in the conversation
-               if (activeConversation.participantExists(typingUserId)) {
-                   const typingUser = getUser(typingUserId);
-                   if (typingUser) {
-                       return <TypingIndicator content={`${typingUser.username} is typing`} />
+               if (typingUser.isTyping && activeConversation.participantExists(typingUserId)) {
+                   const typingUserG = getUser(typingUserId);
+                   if (typingUserG) {
+                       return <TypingIndicator content={`${typingUserG.username} is typing`} />
                    }
                }
-           }
+           });
        }
 
-       return undefined;
-   }, [activeConversation, getUser]);
+       return [];
+   };
 
     const onYReachStart = () => {
         if (!activeConversation) return;
@@ -191,6 +190,9 @@ export const Chat = ({persistence}:{persistence:any}) => {
         }
         if (c.data.chat.callStatus() == "ongoing") {
             info = "📞 " + info;
+        }
+        if (c.typingUsers.items.filter(typingUser => typingUser.isTyping).length > 0) {
+            info = <TypingIndicator content={info}/>;
         }
 
         var photo = c.data?.photoUri;
@@ -377,9 +379,9 @@ export const Chat = ({persistence}:{persistence:any}) => {
         setSelectedThread((group.messages[0]?.data as any)?.threadId);
         const matchData = currentMessage.match(/^([^:]+):/);
         if (matchData) {
-            setCurrentMessage(matchData[1] + ", <span class='h-card'>" + escapeHtml(currentUser.username) + "</span>: " + currentMessage.replace(/^[^:]+:/, ""));
+            setCurrentMessage(matchData[1] + ", <span class='h-card'>" + escapeHtml(user.username) + "</span>: " + currentMessage.replace(/^[^:]+:/, ""));
         } else {
-            setCurrentMessage("<span class='h-card'>" + escapeHtml(currentUser.username) + "</span>: " + currentMessage);
+            setCurrentMessage("<span class='h-card'>" + escapeHtml(user.username) + "</span>: " + currentMessage);
         }
         (inputRef.current as any)?.focus();
     };
@@ -602,7 +604,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                 </ConversationHeader.Actions>}
             </ConversationHeader>}
             {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
-            {(activeConversation || searchMessages) && <Virtuoso className="cs-message-list" key={`message-list-${searchMessages ? "search" : activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}`} followOutput={true} alignToBottom={true} startReached={onYReachStart} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
                     {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setSelectedThread(m.data?.threadId)} key={m.id} model={{
@@ -644,7 +646,9 @@ export const Chat = ({persistence}:{persistence:any}) => {
                         </Message>)}
                     </MessageGroup.Messages>
                     {(!activeConversation || activeConversation.participants.length > 1 || g.sender?.id !== activeConversation.id) && g.direction === MessageDirection.Incoming && <MessageGroup.Footer>{getUser(g.sender?.id)?.username}</MessageGroup.Footer>}
-                </MessageGroup>} />}
+                </MessageGroup>} />
+                {getTypingIndicator()}
+            </div>}
 
             <div as={MessageInput} style={{borderTop: "1px solid #d1dbe3"}} {...({} as any)}>
                 {replyTo && <div style={{borderBottom: "2px dotted #d1dbe3", padding: "1em"}}>

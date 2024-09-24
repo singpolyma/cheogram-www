@@ -142,8 +142,8 @@ function App() {
     } else if (state.currentUser) {
         return (
             <ChatProvider serviceFactory={serviceFactory(xmppClient)} storage={storage} config={{
-                typingThrottleTime: 250,
-                typingDebounceTime: 900,
+                typingThrottleTime: 500,
+                typingDebounceTime: 30000,
                 debounceTyping: true,
                 autoDraft: AutoDraft.Save | AutoDraft.Restore
             }}>
