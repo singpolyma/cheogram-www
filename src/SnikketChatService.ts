@@ -418,22 +418,9 @@ export class SnikketChatService implements IChatService {
     conversationId,
     userId,
   }: SendTypingServiceParams) {
-    // We send the "typing" signalization using a CustomEvent dispatched to the window object.
-    // It is received in the callback assigned in the constructor
-    // In a real application, instead of dispatching the event here,
-    // you will implement sending signalization to your chat server.
-    const typingEvent = new CustomEvent("chat-protocol", {
-      detail: {
-        type: "typing",
-        isTyping,
-        content,
-        conversationId,
-        userId,
-        sender: this,
-      },
-    });
-
-    window.dispatchEvent(typingEvent);
+    if (!isTyping) return;
+    const chatData = this.storage.getConversation(conversationId)?.[0]?.data;
+    chatData?.chat?.typing(chatData?.currentThread, content);
   }
 
   // You must call doStateUpdate after calling this one or more times
