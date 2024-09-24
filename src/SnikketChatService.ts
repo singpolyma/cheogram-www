@@ -508,27 +508,28 @@ export class SnikketChatService implements IChatService {
     const messageTime = message?.createdTime;
     this.storage.getConversation(conversationId)?.[0]?.data?.chat?.getMessages(messageId, messageTime, (messages) => {
       messages.reverse().forEach((message) => {
-        let status = MessageStatus.DeliveredToCloud;
-        if (message.status === snikket.MessageStatus.MessagePending) status = MessageStatus.Sent;
-        if (message.status === snikket.MessageStatus.MessageDeliveredToServer) status = MessageStatus.DeliveredToCloud;
-        if (message.status === snikket.MessageStatus.MessageDeliveredToDevice) status = MessageStatus.DeliveredToDevice;
-        if (message.status === snikket.MessageStatus.MessageFailedToSend) status = MessageStatus.Pending;
-        this.prependMessage(
-          new ChatMessage({
-            id: message.serverId || message.localId, // Sometimes we don't know the serverId of a sent message
-            status: status,
-            sender: new Sender({ id: message.senderId(), type: SenderType.User }),
-            direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
-            content: { body: message.html() },
-            contentType: MessageContentType.TextHtml,
-            createdTime: new Date(message.timestamp),
-            data: message
-          }),
-          conversationId
-        );
+        this.prependMessage(this.useMessage(message), conversationId);
       });
       this.loadingMessagesFor.delete(conversationId);
       if (messages.length > 0) this.doStateUpdate();
+    });
+  }
+
+  useMessage(message: snikket.ChatMessage) {
+    let status = MessageStatus.DeliveredToCloud;
+    if (message.status === snikket.MessageStatus.MessagePending) status = MessageStatus.Sent;
+    if (message.status === snikket.MessageStatus.MessageDeliveredToServer) status = MessageStatus.DeliveredToCloud;
+    if (message.status === snikket.MessageStatus.MessageDeliveredToDevice) status = MessageStatus.DeliveredToDevice;
+    if (message.status === snikket.MessageStatus.MessageFailedToSend) status = MessageStatus.Pending;
+    return new ChatMessage({
+      id: message.serverId || message.localId, // Sometimes we don't know the serverId of a sent message
+      status: status,
+      sender: new Sender({ id: message.senderId(), type: SenderType.User }),
+      direction: message.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
+      content: { body: message.html() },
+      contentType: MessageContentType.TextHtml,
+      createdTime: new Date(message.timestamp),
+      data: message as any
     });
   }
 

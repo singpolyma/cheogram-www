@@ -14,7 +14,7 @@ import { faPhoneVolume } from "@fortawesome/free-solid-svg-icons/faPhoneVolume";
 import { faPhoneAlt } from "@fortawesome/free-solid-svg-icons/faPhoneAlt";
 import { faVideo } from "@fortawesome/free-solid-svg-icons/faVideo";
 import { faDesktop } from "@fortawesome/free-solid-svg-icons/faDesktop";
-import { fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faRightFromBracket, faPenToSquare, faReply, faFaceSmile } from "@fortawesome/free-solid-svg-icons";
+import { fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faMagnifyingGlassArrowRight, faRightFromBracket, faPenToSquare, faReply, faFaceSmile } from "@fortawesome/free-solid-svg-icons";
 
 import {
     useChat,
@@ -36,7 +36,7 @@ import * as snikket from "snikket-sdk";
 
 DOMPurify.setConfig({FORBID_TAGS: ['style']});
 
-export const Chat = ({user}:{user:User}) => {
+export const Chat = ({persistence}:{persistence:any}) => {
     // Get all chat related values and methods from useChat hook
     const {
         currentMessages, conversations, activeConversation, setActiveConversation,  sendMessage, getUser, currentMessage, setCurrentMessage,
@@ -88,15 +88,13 @@ export const Chat = ({user}:{user:User}) => {
         });
     }, []);
 
-    useEffect(() => {
-        setCurrentUser(user);
-    }, [user, setCurrentUser]);
-
     const scrollRange = useRef({ startIndex: -1, endIndex: -1 });
     const [reactionPopovers, setReactionPopovers] = useState({});
 	const [showSidebar, setShowSidebar] = useState(true);
     const [replyTo, setReplyTo] = useState(null);
     const [editing, setEditing] = useState(null);
+    const [searchMessages, setSearchMessages] = useState(false);
+    const [searchMessageResults, setSearchMessageResults] = useState([]);
     const setNewActiveConversation = (conversationId: string) => {
         if (conversationId !== null) {
            setReactionPopovers({});
@@ -119,8 +117,11 @@ export const Chat = ({user}:{user:User}) => {
             setCurrentMessage("");
             setEditing(null);
         }
+        setSearchMessages(false);
         setReplyTo(null);
         setActiveConversation(conversationId);
+        setSearchMessages(false);
+        setSearchMessageResults([]);
         setShowSidebar(false);
     };
 
@@ -198,11 +199,28 @@ export const Chat = ({user}:{user:User}) => {
 
     useEffect(() => {
         if (search) {
-            snikketService.findAvailableChats(search, (q, chats) => {
-                if (search === q) setAvailableChats({ q: q, chats: chats });
-            });
+            if (searchMessages) {
+                let results = [];
+                persistence.searchMessages(null, null, search, (q, message) => {
+                    if (!searchMessages || q !== search || !message) return false;
+                    const m = snikketService.useMessage(message);
+                    const group = new MessageGroupData({
+                        id: snikketService.storage.groupIdGenerator(),
+                        sender: m.sender,
+                        direction: m.direction,
+                    });
+                    group.addMessage(m);
+                    results = [group, ...results].sort((x, y) => x.messages[0].createdTime.getTime() - y.messages[0].createdTime.getTime());
+                    setSearchMessageResults(results);
+                    return true; // Continue searching
+                });
+            } else {
+                snikketService.findAvailableChats(search, (q, chats) => {
+                    if (search === q) setAvailableChats({ q: q, chats: chats });
+                });
+            }
         }
-    }, [debouncedSearch]);
+    }, [debouncedSearch, searchMessages]);
 
     const oneDtmf = (digit: string) => {
         const audioContext = new AudioContext();
@@ -322,6 +340,8 @@ export const Chat = ({user}:{user:User}) => {
         }
     }
 
+    const displayMessageGroups = searchMessages ? searchMessageResults : currentMessages;
+
     const statusStrings = {
         [MessageStatus.Pending]: "Waiting...",
         [MessageStatus.Sent]: "Sending...",
@@ -337,13 +357,14 @@ export const Chat = ({user}:{user:User}) => {
     }
 
     const avatarClick = (group: MessageGroupData) => {
+        if (!activeConversation) return;
         const user = getUser(group.sender?.id);
-        setCurrentThread({ ...currentThread, [activeConversation?.id]: (group.messages[0]?.data as any)?.threadId });
+        setCurrentThread({ ...currentThread, [activeConversation.id]: (group.messages[0]?.data as any)?.threadId });
         const matchData = currentMessage.match(/^([^:]+):/);
         if (matchData) {
-            setCurrentMessage(matchData[1] + ", <span class='h-card'>" + escapeHtml(user.username) + "</span>: " + currentMessage.replace(/^[^:]+:/, ""));
+            setCurrentMessage(matchData[1] + ", <span class='h-card'>" + escapeHtml(currentUser.username) + "</span>: " + currentMessage.replace(/^[^:]+:/, ""));
         } else {
-            setCurrentMessage("<span class='h-card'>" + escapeHtml(user.username) + "</span>: " + currentMessage);
+            setCurrentMessage("<span class='h-card'>" + escapeHtml(currentUser.username) + "</span>: " + currentMessage);
         }
         (inputRef.current as any)?.focus();
     };
@@ -396,7 +417,7 @@ export const Chat = ({user}:{user:User}) => {
             sendTyping({
                 conversationId: activeConversation?.id,
                 isTyping:true,
-                userId: user.id,
+                userId: currentUser.id,
                 content: textContent, // Note! Most often you don't want to send what the user types, as this can violate his privacy!
                 throttle: true
             });
@@ -411,7 +432,7 @@ export const Chat = ({user}:{user:User}) => {
             id: uuidv7(),
             content: innerText.replace(/\n$/, "").replace(/^\u200b/, "") as unknown as TextContent,
             contentType: MessageContentType.TextPlain,
-            sender: new Sender({ id: user.id, type: SenderType.User }),
+            sender: new Sender({ id: currentUser.id, type: SenderType.User }),
             direction: MessageDirection.Outgoing,
             status: MessageStatus.Sent,
             data: { threadId: currentThread[activeConversation.id], attachments: (attachments[activeConversation?.id] || []).map((x) => x.attachment), replyToMessage: replyTo?.data } as any,
@@ -425,7 +446,7 @@ export const Chat = ({user}:{user:User}) => {
             sendMessage({
                 message,
                 conversationId: activeConversation.id,
-                senderId: user.id,
+                senderId: currentUser.id,
                 generateId: false,
             });
         }
@@ -486,7 +507,7 @@ export const Chat = ({user}:{user:User}) => {
     };
 
     const toggleReaction = (m, reaction) => {
-        if ((m.data.reactions.get(reaction) || []).includes(user.id)) {
+        if ((m.data.reactions.get(reaction) || []).includes(currentUser.id)) {
             activeConversation.data.chat.removeReaction(m.data, reaction);
         } else {
             activeConversation.data.chat.addReaction(m.data, reaction);
@@ -497,9 +518,9 @@ export const Chat = ({user}:{user:User}) => {
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable={false} className={showSidebar ? "active" : ""}>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
-                <Avatar src={user.avatar} status={user.presence.status == UserStatus.Unknown || user.presence.status == UserStatus.Unavailable ? "unavailable" : "available"} />
+                <Avatar src={currentUser.avatar} status={currentUser.presence.status == UserStatus.Unknown || currentUser.presence.status == UserStatus.Unavailable ? "unavailable" : "available"} />
                 <ConversationHeader.Content>
-                    {user.username}
+                    {currentUser.username}
                 </ConversationHeader.Content>
                 <ConversationHeader.Actions>
                     <Button icon={<FontAwesomeIcon icon={faHouse} onClick={e => setNewActiveConversation(null)} />} />
@@ -507,6 +528,11 @@ export const Chat = ({user}:{user:User}) => {
                 </ConversationHeader.Actions>
             </ConversationHeader>
             <Search placeholder="Search..." value={search} onChange={setSearch} onClearClick={() => setSearch("")} />
+            {search && search.length > 0 && <Conversation name={"Search messages for"} info={search}>
+                    <Conversation.Operations visible>
+                        <Button icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />} onClick={e => { setNewActiveConversation(null); setSearchMessages(true); } } />
+                    </Conversation.Operations>
+            </Conversation>}
             {search && search === availableChats.q && availableChats.chats.filter(result => !getConversation(result.chatId)).map(result =>
                 <Conversation key={result.chatId} name={result.fn} info={result.note}>
                     <Conversation.Operations visible>
@@ -550,7 +576,7 @@ export const Chat = ({user}:{user:User}) => {
             {<ConversationHeader>
                 <ConversationHeader.Back onClick={handleBackClick} />
                 {activeConversation && <Avatar src={activeConversationInfo?.photo} />}
-                <ConversationHeader.Content userName={activeConversationInfo?.fn} />
+                <ConversationHeader.Content userName={searchMessages ? "Search Results" : activeConversationInfo?.fn} />
                 {activeConversation && <ConversationHeader.Actions>
                     {activeConversation.data.chat.dtmf() && <Button icon={<FontAwesomeIcon icon={faHashtag} onClick={e => setShowDtmf(true)} />} />}
                     {activeConversation.data.chat.callStatus() === "ongoing" && <Button icon={<FontAwesomeIcon icon={faPhoneSlash} onClick={e => activeConversation.data.chat.hangup()} />} />}
@@ -560,15 +586,15 @@ export const Chat = ({user}:{user:User}) => {
                     {activeConversation.data.chat.callStatus() === "none" && activeConversation.data.chat.canVideoCall() && <Button icon={<FontAwesomeIcon icon={faVideo} onClick={e => activeConversation.data.chat.startCall(true, true) } />} />}
                 </ConversationHeader.Actions>}
             </ConversationHeader>}
-        {!activeConversation && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
-            {activeConversation && <Virtuoso className="cs-message-list" key={`message-list-${activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - currentMessages.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (currentMessages.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : currentMessages.length - 1} data={currentMessages} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
-                    {(activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
+            {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
+            {(activeConversation || searchMessages) && <Virtuoso className="cs-message-list" key={`message-list-${searchMessages ? "search" : activeConversation.id}`} {...({} as any)} as={MessageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+                    {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
-                        {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setCurrentThread({ ...currentThread, [activeConversation.id]: m.data?.threadId})} key={m.id} model={{
+                        {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => activeConversation && setCurrentThread({ ...currentThread, [activeConversation.id]: m.data?.threadId})} key={m.id} model={{
                             direction: m.direction,
                             position: "normal"
                         }}>
-                            <Message.Header {...({} as any)} ref={(el) => toolbarRefs.current[activeConversation.id + m.id] = el}>
+                            { activeConversation && <Message.Header {...({} as any)} ref={(el) => toolbarRefs.current[activeConversation.id + m.id] = el}>
                                 <div className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}>
                                     {m.direction === MessageDirection.Outgoing && <Button icon={<FontAwesomeIcon icon={faPenToSquare} onClick={e => editMessage(m)} />} />}
                                     <Button icon={<FontAwesomeIcon icon={faReply} onClick={e => {setReplyTo(m); setCurrentThread({...currentThread, [activeConversation.id]: m.data?.threadId}); }} />} />
@@ -578,7 +604,7 @@ export const Chat = ({user}:{user:User}) => {
                                         <span><Button icon={<FontAwesomeIcon icon={faFaceSmile} onClick={e => setReactionPopovers({...reactionPopovers, [activeConversation.id + m.id]: !reactionPopovers[activeConversation.id + m.id]})} />} /></span>
                                     </Popover>
                                 </div>
-                            </Message.Header>
+                            </Message.Header> }
                             <Message.CustomContent>
                                 {m.data?.replyToMessage && <blockquote className="u-in-reply-to">
                  {messageContent(
@@ -594,7 +620,7 @@ export const Chat = ({user}:{user:User}) => {
                  }))}
                                 </blockquote>}
                                 {messageContent(m)}
-                                {[...(m.data?.reactions?.entries() || [])].map(([reaction, senders]) => <Button border onClick={e => toggleReaction(m, reaction)} key={m.id + ":reaction:" + reaction} className={senders.includes(user.id) ? "reaction mine" : "reaction"} title={senders.join("\n")}>{reaction + " " + senders.length}</Button>)}
+                                {[...(m.data?.reactions?.entries() || [])].map(([reaction, senders]) => <Button border onClick={e => toggleReaction(m, reaction)} key={m.id + ":reaction:" + reaction} className={senders.includes(currentUser.id) ? "reaction mine" : "reaction"} title={senders.join("\n")}>{reaction + " " + senders.length}</Button>)}
                                 {m.data?.threadId && m.data?.threadIcon && <img src={m.data.threadIcon()} alt="thread indicator" style={{height: "0.75em", float: "right"}} />}
                                 {m.data?.timestamp && <time dateTime={m.data?.timestamp}>{new Date(m.data?.timestamp).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</time>}
                             </Message.CustomContent>
@@ -602,7 +628,7 @@ export const Chat = ({user}:{user:User}) => {
                             {m.data?.versions?.length > 0 && <Message.Footer style={{display: "block"}}>Edited {m.data.versions.length} times</Message.Footer>}
                         </Message>)}
                     </MessageGroup.Messages>
-                    {(activeConversation.participants.length > 1 || g.sender?.id !== activeConversation.id) && g.direction === MessageDirection.Incoming && <MessageGroup.Footer>{getUser(g.sender?.id)?.username}</MessageGroup.Footer>}
+                    {(!activeConversation || activeConversation.participants.length > 1 || g.sender?.id !== activeConversation.id) && g.direction === MessageDirection.Incoming && <MessageGroup.Footer>{getUser(g.sender?.id)?.username}</MessageGroup.Footer>}
                 </MessageGroup>} />}
 
             <div as={MessageInput} style={{borderTop: "1px solid #d1dbe3"}} {...({} as any)}>
@@ -617,7 +643,7 @@ export const Chat = ({user}:{user:User}) => {
                     {editing && <Button onClick={(e) => { setEditing(null); setCurrentMessage(""); clearAttachments(); }}>cancel editing</Button>}
                 </div>
 	            <div style={{display: "flex", flexDirection: "row"}}>
-		            <Button onClick={() => setCurrentThread({ ...currentThread, [activeConversation.id]: uuidv7() })} disabled={!activeConversation} border title="Thread selector" icon={<img src={currentThread[activeConversation?.id] ? snikket.Identicon.svg(currentThread[activeConversation.id]) : "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"} alt="Thread selector" style={{width: "1em"}} />} />
+		            <Button onClick={() => setCurrentThread({ ...currentThread, [activeConversation.id]: uuidv7() })} disabled={!activeConversation} border title="Thread selector" icon={<img src={currentThread[activeConversation?.id] ? snikket.Identicon.svg(currentThread[activeConversation?.id]) : "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"} alt="Thread selector" style={{width: "1em"}} />} />
                     <MessageInput ref={inputRef} value={currentMessage || "\u200b"} onChange={handleChange} sendDisabled={currentMessage.length === 0 && (attachments[activeConversation?.id] || []).length === 0} onSend={handleSend} disabled={!activeConversation} onAttachClick={handleAttach} attachButton={true} placeholder="Send message" style={{flex: 1, borderTop: 0, flexShrink: "initital"}} />
                </div>
             </div>

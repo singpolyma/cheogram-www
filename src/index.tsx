@@ -5,6 +5,8 @@ import App from './App';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import reportWebVitals from './reportWebVitals';
 
+export * from 'core-js/stable';
+
 ReactDOM.render(
   <React.StrictMode>
     <App />

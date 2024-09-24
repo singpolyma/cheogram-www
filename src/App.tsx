@@ -27,6 +27,8 @@ import * as snikket from "snikket-sdk";
 import localForage from "localforage";
 import * as Sentry from "@sentry/browser";
 
+import { stem } from 'porter2'
+
 Sentry.init({
   dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
 
@@ -67,7 +69,8 @@ const serviceFactory = (xmppClient: snikket.Client) => (storage: IStorage, updat
 let persistence = null;
 localForage.config({ name: "snikket" });
 localForage.ready().then(() => {
-    persistence = snikket.persistence.browser("snikket");
+    persistence = snikket.persistence.browser("snikket", null, stem);
+    (window as any).persistence = persistence;
 });
 
 // catch it if we're on login screen or something
@@ -144,7 +147,7 @@ function App() {
                 debounceTyping: true,
                 autoDraft: AutoDraft.Save | AutoDraft.Restore
             }}>
-            <Chat user={state.currentUser}/>
+            <Chat persistence={persistence}/>
             </ChatProvider>
         );
     } else {
