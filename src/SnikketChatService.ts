@@ -200,6 +200,7 @@ export class SnikketChatService implements IChatService {
       // Refresh active conversation after sync is done
       const activeConversation = this.storage.getState().activeConversation;
       if (activeConversation) {
+        activeConversation.data = {...activeConversation.data, loadedToEnd: false };
         try { this.storage.removeMessagesFromConversation(activeConversation.id); } catch (e) { }
         this.loadMessagesBefore(activeConversation.id);
       } else {
@@ -265,7 +266,7 @@ export class SnikketChatService implements IChatService {
           chat.getPhoto((photoUri) => {
             const [conversation, idx] = storage.getConversation(chat.chatId);
             if (conversation.data?.photoUri) URL.revokeObjectURL(conversation.data?.photoUri);
-            conversation.data = { chat: chat, photoUri: photoUri };
+            conversation.data = { ...conversation.data, chat: chat, photoUri: photoUri };
           });
         }
 
@@ -341,15 +342,21 @@ export class SnikketChatService implements IChatService {
         return;
       }
 
-      this.eventHandlers.onMessage(
-        new MessageEvent({
-          message: chatMessage,
-          conversationId: message.chatId()
-        })
-      );
+      const [conversation, idx] = storage.getConversation(message.chatId());
+      if (!conversation || (this.storage.getState().messages[message.chatId()] || []).length < 1 || conversation.data?.loadedToEnd) {
+        this.eventHandlers.onMessage(
+          new MessageEvent({
+            message: chatMessage,
+            conversationId: message.chatId()
+          })
+        );
+      } else if (message.isIncoming()) {
+        // Not loaded to end so not safe to inject new messages
+        // Just increment the unread counter
+        this.storage.setUnread(message.chatId(), conversation.unreadCounter + 1);
+      }
 
       if (message.isIncoming()) {
-        const [conversation, idx] = storage.getConversation(message.chatId());
         if (conversation && (document.hidden || conversation.id !== storage.getState().activeConversation?.id) && (conversation.participants.length < 2 || message.text.indexOf(this.xmppClient.displayName()) >= 0)) {
           new Notification(
             "Message from " + message.chatId(),
@@ -360,6 +367,7 @@ export class SnikketChatService implements IChatService {
               requireInteraction: true,
             }
           ).addEventListener("click", (event: NotificationEvent) => {
+            // TODO: jump to
             this.loadMessagesBefore(message.chatId());
             this.storage.setActiveConversation(message.chatId());
             this.updateState(); // Right away because this is user interaction
@@ -502,10 +510,34 @@ export class SnikketChatService implements IChatService {
     const message = this.storage.getState().messages[conversationId]?.[0]?.messages?.[0];
     const messageId = message?.id;
     const messageTime = message?.createdTime;
-    this.storage.getConversation(conversationId)?.[0]?.data?.chat?.getMessages(messageId, messageTime, (messages) => {
+    const conversationData = this.storage.getConversation(conversationId)?.[0]?.data;
+    conversationData?.chat?.getMessagesBefore(messageId, messageTime, (messages) => {
       messages.reverse().forEach((message) => {
         this.prependMessage(this.useMessage(message), conversationId);
       });
+      if (!messageId && !messageTime) conversationData.loadedToEnd = true;
+      this.loadingMessagesFor.delete(conversationId);
+      if (messages.length > 0) this.doStateUpdate();
+    });
+  }
+
+  loadMessagesAfter(conversationId: string) {
+    if (this.loadingMessagesFor.has(conversationId)) return;
+
+    const conversationMessageGroups = this.storage.getState().messages[conversationId] || [];
+    const conversationMessages = conversationMessageGroups[conversationMessageGroups.length - 1]?.messages || [];
+    const message = conversationMessages[conversationMessages.length - 1];
+    const messageId = message?.id;
+    const messageTime = message?.createdTime;
+    if (!messageId) return; // Can't get after nothing that's just beginning of time
+    const conversationData = this.storage.getConversation(conversationId)?.[0]?.data;
+    if (conversationData.loadedToEnd) return;
+    this.loadingMessagesFor.add(conversationId);
+    conversationData?.chat?.getMessagesAfter(messageId, messageTime, (messages) => {
+      messages.forEach((message) => {
+        this.storage.addMessage(this.useMessage(message), conversationId, false);
+      });
+      if (messages.length === 0) conversationData.loadedToEnd = true;
       this.loadingMessagesFor.delete(conversationId);
       if (messages.length > 0) this.doStateUpdate();
     });
