@@ -92,9 +92,10 @@ export const Chat = ({persistence}:{persistence:any}) => {
         activeConversation?.data?.chat?.setActive(true, activeConversation?.data?.currentThread);
     }, [activeConversation]);
 
+    const messageList = useRef(null);
     const scrollRange = useRef({ startIndex: -1, endIndex: -1 });
     const [reactionPopovers, setReactionPopovers] = useState({});
-	const [showSidebar, setShowSidebar] = useState(true);
+    const [showSidebar, setShowSidebar] = useState(true);
     const [replyTo, setReplyTo] = useState(null);
     const [editing, setEditing] = useState(null);
     const [searchMessages, setSearchMessages] = useState(false);
@@ -133,6 +134,13 @@ export const Chat = ({persistence}:{persistence:any}) => {
         setSearchMessageResults([]);
         setShowSidebar(false);
     };
+
+    let jumpTo = null;
+    if (activeConversation && activeConversation?.data?.jumpToIndex && messageList.current) {
+      jumpTo = activeConversation.data.jumpToIndex;
+      delete activeConversation.data.jumpToIndex;
+      messageList.current.scrollToIndex({ index: jumpTo });
+    }
 
     const inputRef = useRef();
     const [search, setSearch] = useState("");
@@ -611,7 +619,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                 </ConversationHeader.Actions>}
             </ConversationHeader>}
             {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
-            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}`} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={scrollRange.current.startIndex >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : scrollRange.current.startIndex >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
                     {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setSelectedThread(m.data?.threadId)} key={m.id} model={{
@@ -619,7 +627,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                             position: "normal"
                         }}>
                             { activeConversation && <Message.Header {...({} as any)} ref={(el) => toolbarRefs.current[activeConversation.id + m.id] = el}>
-                                <div className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}>
+                                <div className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`} data-id={m.id}>
                                     {m.direction === MessageDirection.Outgoing && <Button icon={<FontAwesomeIcon icon={faPenToSquare} onClick={e => editMessage(m)} />} />}
                                     <Button icon={<FontAwesomeIcon icon={faReply} onClick={e => { setReplyTo(m); setSelectedThread(m.data?.threadId); }} />} />
                                     <Popover isOpen={reactionPopovers[activeConversation.id + m.id]} parentElement={toolbarRefs.current[activeConversation.id + m.id] || window.document.body} onClickOutside={e => setReactionPopovers({...reactionPopovers, [activeConversation.id + m.id]: false})} align="start" positions={["bottom", "top"]} containerStyle={{zIndex: "1000"}} content={

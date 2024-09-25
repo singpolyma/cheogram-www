@@ -543,6 +543,28 @@ export class SnikketChatService implements IChatService {
     });
   }
 
+  loadMessagesAround(conversationId: string, messageId?: string, messageTime?: string) {
+    if (this.loadingMessagesFor.has(conversationId)) return;
+    this.loadingMessagesFor.add(conversationId);
+
+    const conversation = this.storage.getConversation(conversationId)?.[0];
+    conversation.data = {...conversation?.data, loadedToEnd: false };
+    this.storage.removeMessagesFromConversation(conversationId);
+
+    conversation.data?.chat?.getMessagesAround(messageId, messageTime, (messages) => {
+      messages.forEach((message, index) => {
+        this.storage.addMessage(this.useMessage(message), conversationId, false);
+      });
+      this.storage.getState().messages[conversationId].forEach((group, idx) => {
+        const [m, midx] = group.getMessage(messageId);
+        if (m) conversation.data.jumpToIndex = idx;
+      });
+      delete conversation.data.scrollRange;
+      this.loadingMessagesFor.delete(conversationId);
+      this.doStateUpdate();
+    });
+  }
+
   useMessage(message: snikket.ChatMessage) {
     let status = MessageStatus.DeliveredToCloud;
     if (message.status === snikket.MessageStatus.MessagePending) status = MessageStatus.Sent;
