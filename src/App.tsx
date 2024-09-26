@@ -77,7 +77,6 @@ localForage.ready().then(() => {
 if (navigator.serviceWorker) {
     navigator.serviceWorker.addEventListener("message", (event) => {
         if (event.data.event === "notificationclick") {
-            // TODO: do we need to call loadMessageBefore? But if we're on login screen probably it will be blank and load properly?
             storage.setActiveConversation(event.data.data.chatId);
         }
     });

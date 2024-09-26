@@ -83,45 +83,36 @@ export const Chat = ({persistence}:{persistence:any}) => {
 
         navigator.serviceWorker.addEventListener("message", (event) => {
             if (event.data.event === "notificationclick") {
-                setNewActiveConversation(event.data.data.chatId);
+                setActiveConversation(event.data.data.chatId);
             }
         });
     }, []);
 
-    useEffect(() => {
-        activeConversation?.data?.chat?.setActive(true, activeConversation?.data?.currentThread);
-    }, [activeConversation]);
-
     const messageList = useRef(null);
-    const scrollRange = useRef({ startIndex: -1, endIndex: -1 });
+    const previousConversation = useRef(null);
     const [reactionPopovers, setReactionPopovers] = useState({});
     const [showSidebar, setShowSidebar] = useState(true);
     const [replyTo, setReplyTo] = useState(null);
     const [editing, setEditing] = useState(null);
     const [searchMessages, setSearchMessages] = useState(false);
     const [searchMessageResults, setSearchMessageResults] = useState([]);
-    const setNewActiveConversation = (conversationId: string) => {
-        if (activeConversation) {
-            activeConversation.data?.chat?.setActive(false, activeConversation.data?.currentThread);
-        }
 
-        if (conversationId !== null) {
-           setReactionPopovers({});
-           if (activeConversation) {
-               if ((Number.MAX_SAFE_INTEGER - scrollRange.current.endIndex) < 2) {
-                   activeConversation.data.scrollRange = { startIndex: -1, endIndex: -1 };
-                   activeConversation.data = {...activeConversation.data, loadedToEnd: false };
-                   removeMessagesFromConversation(activeConversation.id);
-               } else {
-                   activeConversation.data.scrollRange = {...scrollRange.current};
-               }
-           }
-           const nextConversation = getConversation(conversationId);
-           scrollRange.current = nextConversation?.data?.scrollRange ?? { startIndex: -1, endIndex: -1 };
-           if (scrollRange.current.endIndex < 1) {
-               snikketService.loadMessagesBefore(conversationId);
+    // When conversation has changed
+    useEffect(() => {
+        if (activeConversation && currentMessages.length < 1) {
+            snikketService.loadMessagesBefore(activeConversation.id);
+        }
+        if (previousConversation.current) {
+           const prevData = previousConversation.current.data || {};
+           prevData?.chat?.setActive(false, prevData?.currentThread);
+           if ((Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) < 2)) {
+               delete prevData.scrollRange;
+               prevData.loadedToEnd = false;
+               removeMessagesFromConversation(previousConversation.current.id);
            }
         }
+        activeConversation?.data?.chat?.setActive(true, activeConversation?.data?.currentThread);
+        setReactionPopovers({});
         if (editing) {
             clearAttachments();
             setCurrentMessage("");
@@ -129,11 +120,11 @@ export const Chat = ({persistence}:{persistence:any}) => {
         }
         setSearchMessages(false);
         setReplyTo(null);
-        setActiveConversation(conversationId);
         setSearchMessages(false);
         setSearchMessageResults([]);
         setShowSidebar(false);
-    };
+        previousConversation.current = activeConversation;
+    }, [activeConversation]);
 
     let jumpTo = null;
     if (activeConversation && activeConversation?.data?.jumpToIndex && messageList.current) {
@@ -555,14 +546,14 @@ export const Chat = ({persistence}:{persistence:any}) => {
                     {currentUser.username}
                 </ConversationHeader.Content>
                 <ConversationHeader.Actions>
-                    <Button icon={<FontAwesomeIcon icon={faHouse} onClick={e => setNewActiveConversation(null)} />} />
+                    <Button icon={<FontAwesomeIcon icon={faHouse} onClick={e => setActiveConversation(null)} />} />
                     <Button icon={<FontAwesomeIcon icon={faRightFromBracket} onClick={e => window.location.reload()} />} />
                 </ConversationHeader.Actions>
             </ConversationHeader>
             <Search placeholder="Search..." value={search} onChange={setSearch} onClearClick={() => setSearch("")} />
             {search && search.length > 0 && <Conversation name={"Search messages for"} info={search}>
                     <Conversation.Operations visible>
-                        <Button icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />} onClick={e => { setNewActiveConversation(null); setSearchMessages(true); } } />
+                        <Button icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />} onClick={e => { setActiveConversation(null); setSearchMessages(true); } } />
                     </Conversation.Operations>
             </Conversation>}
             {search && search === availableChats.q && availableChats.chats.filter(result => !getConversation(result.chatId)).map(result =>
@@ -583,7 +574,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                               info={info.info}
                               active={activeConversation?.id === c.id}
                               unreadCnt={c.unreadCounter}
-                              onClick={() => setNewActiveConversation(c.id)}>
+                              onClick={() => setActiveConversation(c.id)}>
                     <Avatar src={info.photo} name={info.fn} />
                     <Conversation.Operations visible>
                         <Button icon={<FontAwesomeIcon icon={faXmark} />} onClick={e => c.data.chat?.close()} />
@@ -619,7 +610,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                 </ConversationHeader.Actions>}
             </ConversationHeader>}
             {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
-            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => scrollRange.current = range} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : scrollRange.current.startIndex >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - scrollRange.current.startIndex)) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => activeConversation.data.scrollRange = {...range} } firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.startIndex || 0))) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
                     {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setSelectedThread(m.data?.threadId)} key={m.id} model={{

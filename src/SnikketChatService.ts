@@ -596,7 +596,6 @@ export class SnikketChatService implements IChatService {
   startChat(availableChat: snikket.AvailableChat) {
     const chat = this.xmppClient.startChat(availableChat);
     chat.bookmark();
-    this.loadMessagesBefore(chat.chatId);
     this.storage.setActiveConversation(chat.chatId);
     this.doStateUpdate();
   }
