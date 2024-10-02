@@ -129,7 +129,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
     let jumpTo = null;
     if (activeConversation && activeConversation?.data?.jumpToIndex && messageList.current) {
       jumpTo = activeConversation.data.jumpToIndex;
-      delete activeConversation.data.jumpToIndex;
+      setTimeout(() => delete activeConversation.data.jumpToIndex, 500);
       messageList.current.scrollToIndex({ index: jumpTo });
     }
 
@@ -610,7 +610,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                 </ConversationHeader.Actions>}
             </ConversationHeader>}
             {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
-            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => activeConversation.data.scrollRange = {...range} } firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.startIndex || 0))) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => { if(activeConversation) activeConversation.data = {...activeConversation?.data, scrollRange: {...range} } } } firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.startIndex || 0))) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
                     {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setSelectedThread(m.data?.threadId)} key={m.id} model={{
@@ -629,6 +629,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                                 </div>
                             </Message.Header> }
                             <Message.CustomContent>
+                                { searchMessages && <Button border onClick={e => snikketService.jumpTo(m.data?.chatId(), m.id, m.data.timestamp)}>jump</Button> }
                                 {m.data?.replyToMessage && <blockquote className="u-in-reply-to">
                  {messageContent(
                              new ChatMessage({

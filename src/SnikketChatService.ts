@@ -367,10 +367,7 @@ export class SnikketChatService implements IChatService {
               requireInteraction: true,
             }
           ).addEventListener("click", (event: NotificationEvent) => {
-            // TODO: jump to
-            this.loadMessagesBefore(message.chatId());
-            this.storage.setActiveConversation(message.chatId());
-            this.updateState(); // Right away because this is user interaction
+            this.jumpTo(message.chatId(), message.serverId || message.localId, message.timestamp);
           });
         }
       } else {
@@ -543,11 +540,12 @@ export class SnikketChatService implements IChatService {
     });
   }
 
-  loadMessagesAround(conversationId: string, messageId?: string, messageTime?: string) {
+  loadMessagesAround(conversationId: string, messageId: string, messageTime: string, callback?: ()=>void) {
     if (this.loadingMessagesFor.has(conversationId)) return;
     this.loadingMessagesFor.add(conversationId);
 
     const conversation = this.storage.getConversation(conversationId)?.[0];
+    if (!conversation) throw "Tried to load messages into a nonexistent conversation " + conversationId;
     conversation.data = {...conversation?.data, loadedToEnd: false };
     this.storage.removeMessagesFromConversation(conversationId);
 
@@ -561,6 +559,13 @@ export class SnikketChatService implements IChatService {
       });
       delete conversation.data.scrollRange;
       this.loadingMessagesFor.delete(conversationId);
+      callback ? callback() : this.doStateUpdate();
+    });
+  }
+
+  jumpTo(conversationId: string, messageId: string, messageTime: string) {
+    this.loadMessagesAround(conversationId, messageId, messageTime, () => {
+      this.storage.setActiveConversation(conversationId);
       this.doStateUpdate();
     });
   }
