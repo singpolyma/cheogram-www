@@ -153,7 +153,7 @@ function App() {
         return (<>
             <section id="login">
                 <h1>Connect</h1>
-                <ul>{accounts.map((account) => <li onClick={() => login(account.accountId)}>{account.fn} ({account.accountId + (account.hasSession ? ", session" : "") + (account.hasToken ? ", token" : "")})</li>)}</ul>
+                <ul>{accounts.map((account) => <li onClick={() => login(account.accountId)}>{account.fn} ({account.accountId + (account.hasSession ? ", session" : "") + (account.hasToken ? ", token" : "")}) <button onClick={e => { e.stopPropagation(); persistence.removeAccount(account.accountId, true); setAccounts(accounts.filter(a => a.accountId != account.accountId)); }}>X</button></li>)}</ul>
                 {accounts.length > 0 && <p>or other</p>}
                 <form action="#" onSubmit={(e) => {e.preventDefault(); login((e.target as any).jid.value); } }>
                     <input name="jid" type="text" placeholder="Jabber ID" />
