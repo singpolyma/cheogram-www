@@ -588,6 +588,22 @@ export class SnikketChatService implements IChatService {
     });
   }
 
+  logout(completely: boolean) {
+    this.xmppClient.logout(completely);
+
+    let unsub = async () => {};
+    if (navigator.serviceWorker) {
+      unsub = async () => {
+        const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+        const sub = await serviceWorkerRegistration.pushManager.getSubscription();
+        if (!sub) return;
+        await sub.unsubscribe();
+      }
+    }
+
+    unsub().then(() => window.location.reload());
+  }
+
   prepareAttachment(file: File) {
     return new Promise((resolve, reject) => {
       this.xmppClient.prepareAttachment(file, (attachment) => attachment ? resolve(attachment) : reject(null));

@@ -5,6 +5,7 @@ import * as DOMPurify from 'dompurify';
 import emojiData from '@emoji-mart/data'
 import Picker from '@emoji-mart/react'
 import { Popover } from 'react-tiny-popover';
+import { confirmDialog } from 'primereact/confirmdialog';
 
 import Modal from 'react-bootstrap/Modal';
 import { Button, AddUserButton, ArrowButton, SendButton, MainContainer, Sidebar, ConversationList, Conversation, Avatar, ChatContainer, ConversationHeader, MessageGroup, Message,MessageList, MessageInput, TypingIndicator, Search, InputToolbox } from "@chatscope/chat-ui-kit-react";
@@ -140,6 +141,16 @@ export const Chat = ({persistence}:{persistence:any}) => {
     const [showDtmf, setShowDtmf] = useState(false);
     const [currentThread, setCurrentThread] = useState({});
     const toolbarRefs = useRef({});
+
+    const logout = () => {
+        confirmDialog({
+            message: "Do you want to also delete all chats and messages from this device?",
+            acceptClassName: 'p-button-danger',
+            defaultFocus: "reject",
+            accept: () => snikketService.logout(true),
+            reject: () => snikketService.logout(false),
+        });
+    };
 
     const setSelectedThread = (threadId: string) => {
         if (!activeConversation || !activeConversation.data) return;
@@ -547,7 +558,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                 </ConversationHeader.Content>
                 <ConversationHeader.Actions>
                     <Button icon={<FontAwesomeIcon icon={faHouse} onClick={e => setActiveConversation(null)} />} />
-                    <Button icon={<FontAwesomeIcon icon={faRightFromBracket} onClick={e => window.location.reload()} />} />
+                    <Button icon={<FontAwesomeIcon icon={faRightFromBracket} onClick={e => logout()} />} />
                 </ConversationHeader.Actions>
             </ConversationHeader>
             <Search placeholder="Search..." value={search} onChange={setSearch} onClearClick={() => setSearch("")} />

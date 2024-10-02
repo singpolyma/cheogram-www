@@ -4,11 +4,14 @@ import './index.css';
 import App from './App';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import reportWebVitals from './reportWebVitals';
+import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
+import 'primereact/resources/themes/md-light-deeppurple/theme.css';
 
 export * from 'core-js/stable';
 
 ReactDOM.render(
   <React.StrictMode>
+    <ConfirmDialog />
     <App />
   </React.StrictMode>,
   document.getElementById('root')
