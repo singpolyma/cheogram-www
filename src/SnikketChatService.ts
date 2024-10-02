@@ -194,7 +194,7 @@ export class SnikketChatService implements IChatService {
           }
           await localForage.setItem("vapid_key", key);
         }
-        this.xmppClient.subscribePush(serviceWorkerRegistration, "push@singpolyma-beefy.lan", keyPair);
+        // this.xmppClient.subscribePush(serviceWorkerRegistration, "push@singpolyma-beefy.lan", keyPair);
       });
 
       // Refresh active conversation after sync is done
