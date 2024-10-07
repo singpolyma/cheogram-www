@@ -82,11 +82,13 @@ export const Chat = ({persistence}:{persistence:any}) => {
             });
         });
 
-        navigator.serviceWorker.addEventListener("message", (event) => {
-            if (event.data.event === "notificationclick") {
-                setActiveConversation(event.data.data.chatId);
-            }
-        });
+        if (navigator.serviceWorker) {
+            navigator.serviceWorker.addEventListener("message", (event) => {
+                if (event.data.event === "notificationclick") {
+                    setActiveConversation(event.data.data.chatId);
+                }
+            });
+        }
     }, []);
 
     const messageList = useRef(null);
