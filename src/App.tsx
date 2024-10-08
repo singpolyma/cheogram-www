@@ -87,6 +87,7 @@ function App() {
     const [xmppClient, setXmppClient] = useState(undefined);
     const [needPassword, setNeedPassword] = useState(false);
     const [accounts, setAccounts] = useState([]);
+    const [connectionFailed, setConnectionFailed] = useState(false);
 
     useEffect(() => { (async () => {
         const keys = await localForage.keys();
@@ -115,6 +116,10 @@ function App() {
         }));
         storage.setCurrentUser(storage.getUser(accountId)[0]);
 
+        newXmppClient.addConnectionFailedListener(() => {
+            setConnectionFailed(true);
+        });
+
         window.addEventListener("visibilitychange", (event) => {
             if (document.visibilityState === "hidden") {
                 newXmppClient.setNotInForeground();
@@ -129,7 +134,9 @@ function App() {
       setNeedPassword(false);
     }
 
-    if (needPassword) {
+    if (connectionFailed) {
+		return <h1>connection failed, is your server up and supported?</h1>;
+    } else if (needPassword) {
         return (<>
             <h1>Login</h1>
             <form action="#" onSubmit={usePassword}>
