@@ -102,7 +102,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
 
     // When conversation has changed
     useEffect(() => {
-        if (activeConversation && currentMessages.length < 1) {
+		if (activeConversation && (currentMessages.length < 1 || activeConversation.data?.loadedToEnd)) {
             snikketService.loadMessagesBefore(activeConversation.id);
         }
         if (previousConversation.current) {
