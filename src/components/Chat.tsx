@@ -544,6 +544,8 @@ export const Chat = ({persistence}:{persistence:any}) => {
         }
     };
 
+    document.querySelectorAll(".cs-message__html-content img").forEach((img:HTMLImageElement) => { if (img.naturalHeight === 0) { img.src = img.src; }});
+
     const renderConversations = search ? conversationSearch.search(search) : conversations.map(c => ({item: c}));
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable={false} className={showSidebar ? "active" : ""}>

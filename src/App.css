@@ -25,6 +25,10 @@ section.cs-message-group {
     white-space: pre-wrap;
 }
 
+.cs-message__html-content img {
+	height: 1em;
+}
+
 .cs-conversation-header__content {
     overflow: hidden;
     text-overflow: ellipsis;
