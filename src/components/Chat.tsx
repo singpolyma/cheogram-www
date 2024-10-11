@@ -30,11 +30,13 @@ import {
 } from "@chatscope/use-chat";
 import {MessageContent, TextContent, User} from "@chatscope/use-chat";
 import {SnikketChatService} from "../SnikketChatService";
+import {AvatarWithPlaceholder} from "./AvatarWithPlaceholder";
 import Fuse from 'fuse.js';
 import { Virtuoso } from 'react-virtuoso'
 
 import * as snikket from "snikket-sdk";
 
+snikket.Config.relativeHashUri = true;
 DOMPurify.setConfig({FORBID_TAGS: ['style']});
 
 export const Chat = ({persistence}:{persistence:any}) => {
@@ -214,15 +216,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
             info = <TypingIndicator content={info}/>;
         }
 
-        var photo = c.data?.photoUri;
-        if (!photo) {
-            photo = 'data:image/svg+xml,<svg%20xmlns="http://www.w3.org/2000/svg"%20version="1.1"%20width="15"%20height="15"%20viewBox="0%200%2015%2015">' +
-			'<rect%20style="fill:%23cccccc;"%20width="15"%20height="15"%20x="0"%20y="0"%20/>' +
-			'<text%20style="fill:%23ffffff;font-size:8px;font-family:sans-serif;"%20text-anchor="middle"%20dominant-baseline="central"%20x="50%25"%20y="50%25">⛄</text>' +
-			'</svg>';
-        }
-
-        return { fn: c.data.chat.getDisplayName(), photo: photo, info: info };
+        return { fn: c.data.chat.getDisplayName(), photo: c.data.chat.getPhoto(), placeholder: c.data.chat.getPlaceholder(), info: info };
     };
 
     const conversationSearch = new Fuse(conversations, {
@@ -554,7 +548,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable={false} className={showSidebar ? "active" : ""}>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
-                <Avatar src={currentUser.avatar} status={currentUser.presence.status == UserStatus.Unknown || currentUser.presence.status == UserStatus.Unavailable ? "unavailable" : "available"} />
+                <AvatarWithPlaceholder as={Avatar} displayName={currentUser.username} placeholderUri={currentUser.data?.placeholderUri} photoUri={currentUser.avatar} status={currentUser.presence.status == UserStatus.Unknown || currentUser.presence.status == UserStatus.Unavailable ? "unavailable" : "available"} />
                 <ConversationHeader.Content>
                     {currentUser.username}
                 </ConversationHeader.Content>
@@ -588,7 +582,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                               active={activeConversation?.id === c.id}
                               unreadCnt={c.unreadCounter}
                               onClick={() => setActiveConversation(c.id)}>
-                    <Avatar src={info.photo} name={info.fn} />
+                    <AvatarWithPlaceholder as={Avatar} photoUri={info.photo} placeholderUri={info.placeholder} displayName={info.fn} />
                     <Conversation.Operations visible>
                         <Button icon={<FontAwesomeIcon icon={faXmark} />} onClick={e => c.data.chat?.close()} />
                     </Conversation.Operations>
@@ -611,7 +605,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
         <ChatContainer className={showSidebar ? "" : "active"}>
             {<ConversationHeader>
                 <ConversationHeader.Back onClick={handleBackClick} />
-                {activeConversation && <Avatar src={activeConversationInfo?.photo} />}
+                {activeConversation && <AvatarWithPlaceholder as={Avatar} photoUri={activeConversationInfo?.photo} placeholderUri={activeConversationInfo?.placeholder} displayName={activeConversationInfo?.fn} />}
                 <ConversationHeader.Content userName={searchMessages ? "Search Results" : activeConversationInfo?.fn} />
                 {activeConversation && <ConversationHeader.Actions>
                     {activeConversation.data.chat.dtmf() && <Button icon={<FontAwesomeIcon icon={faHashtag} onClick={e => setShowDtmf(true)} />} />}
@@ -624,7 +618,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
             </ConversationHeader>}
             {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
             {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => { if(activeConversation) activeConversation.data = {...activeConversation?.data, scrollRange: {...range} } } } firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.startIndex || 0))) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
-                    {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <Avatar src={getUser(g.sender?.id)?.avatar} name={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
+                    {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <AvatarWithPlaceholder as={Avatar} photoUri={getUser(g.sender?.id)?.avatar} placeholderUri={getUser(g.sender?.id)?.data?.placeholderUri} displayName={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setSelectedThread(m.data?.threadId)} key={m.id} model={{
                             direction: m.direction,

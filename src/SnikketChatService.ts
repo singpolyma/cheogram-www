@@ -229,12 +229,10 @@ export class SnikketChatService implements IChatService {
           }));
 
           const [user, userIdx] = storage.getUser(userId);
-          chat.getParticipantDetails(userId, (displayName, photoUri) => {
-            user.username = displayName;
-            if (user.avatar) URL.revokeObjectURL(user.avatar);
-            user.avatar = photoUri;
-            this.doStateUpdate();
-          });
+          const participant = chat.getParticipantDetails(userId);
+          user.username = participant.displayName;
+          user.avatar = participant.photoUri ?? participant.placeholderUri;
+          user.data = participant;
         });
 
         if (chat.uiState == snikket.UiState.Closed) {
@@ -263,11 +261,6 @@ export class SnikketChatService implements IChatService {
             );
           }
           this.storage.setUnread(chat.chatId, chat.unreadCount());
-          chat.getPhoto((photoUri) => {
-            const [conversation, idx] = storage.getConversation(chat.chatId);
-            if (conversation.data?.photoUri) URL.revokeObjectURL(conversation.data?.photoUri);
-            conversation.data = { ...conversation.data, chat: chat, photoUri: photoUri };
-          });
         }
 
         if(this.storage.getState().activeConversation?.id === chat.chatId && (this.storage.getState().messages[chat.chatId]?.[0]?.messages?.length ?? 0) < 1) {
@@ -308,19 +301,18 @@ export class SnikketChatService implements IChatService {
 
       const [user, userIdx] = storage.getUser(chatMessage.sender.id);
       if (!user) {
-        this.storage.getConversation(message.chatId())?.[0]?.data?.chat?.getParticipantDetails(chatMessage.sender.id, (displayName, photoUri) => {
-          storage.addUser(new User({
-            id: chatMessage.sender.id,
-            presence: new Presence({status: UserStatus.Unknown, description: ""}),
-            firstName: "",
-            lastName: "",
-            username: displayName,
-            email: "",
-            avatar: photoUri,
-            bio: ""
-          }));
-          this.doStateUpdate();
-        });
+        const participant = this.storage.getConversation(message.chatId())?.[0]?.data?.chat?.getParticipantDetails(chatMessage.sender.id);
+        storage.addUser(new User({
+          id: chatMessage.sender.id,
+          presence: new Presence({status: UserStatus.Unknown, description: ""}),
+          firstName: "",
+          lastName: "",
+          username: participant.displayName,
+          email: "",
+          avatar: participant.photoUri ?? participant.placeholderUri,
+          bio: "",
+          data: participant
+        }));
       }
 
       var updated = false;
@@ -484,18 +476,18 @@ export class SnikketChatService implements IChatService {
 
     const [user, userIdx] = this.storage.getUser(message.sender.id);
     if (!user) {
-      this.storage.getConversation(conversationId)?.[0]?.data?.chat.getParticipantDetails(message.sender.id, (displayName, photoUri) => {
-        this.storage.addUser(new User({
-          id: message.sender.id,
-          presence: new Presence({status: UserStatus.Unknown, description: ""}),
-          firstName: "",
-          lastName: "",
-          username: displayName,
-          email: "",
-          avatar: photoUri,
-          bio: ""
-        }));
-      });
+      const participant = this.storage.getConversation(conversationId)?.[0]?.data?.chat.getParticipantDetails(message.sender.id);
+      this.storage.addUser(new User({
+        id: message.sender.id,
+        presence: new Presence({status: UserStatus.Unknown, description: ""}),
+        firstName: "",
+        lastName: "",
+        username: participant.displayName,
+        email: "",
+        avatar: participant.photoUri ?? participant.placeholderUri,
+        bio: "",
+        data: participant
+      }));
    }
 
     return message;
