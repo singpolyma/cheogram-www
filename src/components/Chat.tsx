@@ -104,10 +104,10 @@ export const Chat = ({persistence}:{persistence:any}) => {
 
     // When conversation has changed
     useEffect(() => {
-		if (activeConversation && (currentMessages.length < 1 || activeConversation.data?.loadedToEnd)) {
+        if (activeConversation && (currentMessages.length < 1 || activeConversation.data?.loadedToEnd)) {
             snikketService.loadMessagesBefore(activeConversation.id);
         }
-        if (previousConversation.current) {
+        if (previousConversation.current && activeConversation?.id !== previousConversation.current.id) {
            const prevData = previousConversation.current.data || {};
            prevData?.chat?.setActive(false, prevData?.currentThread);
            if ((Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) < 2)) {
