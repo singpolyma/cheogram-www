@@ -344,6 +344,7 @@ export class SnikketChatService implements IChatService {
 
       const [conversation, idx] = storage.getConversation(message.chatId());
       if (!conversation || (this.storage.getState().messages[message.chatId()] || []).length < 1 || conversation.data?.loadedToEnd) {
+        conversation.data = { ...conversation.data, loadedToEnd: true };
         this.eventHandlers.onMessage(
           new MessageEvent({
             message: chatMessage,
