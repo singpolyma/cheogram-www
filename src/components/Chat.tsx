@@ -363,7 +363,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
 
     const activeConversationInfo = activeConversation && conversationInfo(activeConversation);
 
-    if (activeConversation) {
+    if (activeConversation && !document.hidden) {
         const mostRecentMessage = currentMessages.at(-1)?.messages.at(-1)?.data;
         if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
             setTimeout(() => activeConversation.data.chat.markReadUpTo(mostRecentMessage), 0);
