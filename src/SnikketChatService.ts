@@ -103,13 +103,9 @@ export class SnikketChatService implements IChatService {
         }
       );
       this.callNotificationHandled = false;
-      this.callNotification.addEventListener("click", (event: NotificationEvent) => {
+      this.callNotification.addEventListener("click", (event) => {
         this.callNotificationHandled = true;
-        if (!event.action || event.action === "accept") {
-          session.accept();
-        } else if (event.action == "reject") {
-          session.hangup();
-        }
+        session.accept();
       });
       this.callNotification.addEventListener("close", (event) => {
         this.stopCallRinging();
@@ -359,7 +355,7 @@ export class SnikketChatService implements IChatService {
               vibrate: [50, 50, 50],
               requireInteraction: true,
             }
-          ).addEventListener("click", (event: NotificationEvent) => {
+          ).addEventListener("click", (event) => {
             this.jumpTo(message.chatId(), message.serverId || message.localId, message.timestamp);
           });
         }

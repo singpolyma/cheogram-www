@@ -1,4 +1,8 @@
 /* eslint-disable no-restricted-globals */
+// @ts-check
+/// <reference no-default-lib="true"/>
+/// <reference lib="esnext" />
+/// <reference lib="webworker" />
 
 // This service worker can be customized!
 // See https://developers.google.com/web/tools/workbox/modules
@@ -14,10 +18,12 @@ import { registerRoute } from 'workbox-routing';
 import { StaleWhileRevalidate } from 'workbox-strategies';
 import * as snikket from "snikket-sdk";
 
+declare let self: ServiceWorkerGlobalScope
+
 clientsClaim();
 addEventListener('message', (event) => {
   if (event.data === "CLAIM_CLIENTS") {
-    (self as any).clients.claim();
+    self.clients.claim();
   }
 });
 
@@ -28,7 +34,7 @@ persistence.routeHashPathSW();
 // Their URLs are injected into the manifest variable below.
 // This variable must be present somewhere in your service worker file,
 // even if you decide not to use precaching. See https://cra.link/PWA
-precacheAndRoute((self as any).__WB_MANIFEST);
+precacheAndRoute(self.__WB_MANIFEST);
 
 // Set up App Shell-style routing, so that all navigation requests
 // are fulfilled with your index.html shell. Learn more at
@@ -72,33 +78,33 @@ registerRoute(
 
 // Any other custom service worker logic can go here.
 
-self.addEventListener("push", (event) => {
-  const persistence = snikket.persistence.browser("snikket");
+self.addEventListener("push", (event: PushEvent) => {
   const raw = event.data.text();
-  // TODO const notif = snikket.Push.receive(raw, persistence);
-  /* TODO event.waitUntil(self.registration.showNotification(notif.title, {
+  const notif = snikket.Push.receive(raw, persistence);
+  event.waitUntil(self.registration.showNotification(notif.title, {
     lang: notif.lang,
     body: notif.body,
     tag: notif.accountId + ">" + notif.chatId,
     image: notif.imageUri,
     timestamp: notif.timestamp ? new Date(notif.timestamp).getTime() : null,
     data: { ...notif, raw: raw }
-  }));*/
+  }));
 });
 
-self.addEventListener("notificationclick", (event) => {
+self.addEventListener("notificationclick", (event: NotificationEvent) => {
   event.notification.close();
-  /* TODO event.waitUntil(
+  event.waitUntil(
     self.clients
       .matchAll({ type: "window" })
       .then((clientList) => {
         for (const client of clientList) {
-          client.postMessage({  event: "notificationclick", data: event.notification.data });
-          return client.focus();
+          client.postMessage({ event: "notificationclick", data: event.notification.data });
+          client.focus();
+          return;
         }
         return self.clients.openWindow("/").then((client) => {
-          client.postMessage({  event: "notificationclick", data: event.notification.data });
+          client.postMessage({ event: "notificationclick", data: event.notification.data });
         });
       }),
-  );*/
+  );
 });

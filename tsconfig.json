@@ -2,7 +2,6 @@
   "compilerOptions": {
     "target": "es5",
     "lib": [
-      "WebWorker",
       "dom",
       "dom.iterable",
       "esnext"
@@ -23,5 +22,8 @@
   },
   "include": [
     "src"
+  ],
+  "exclude": [
+    "src/service-worker.tsx"
   ]
 }
