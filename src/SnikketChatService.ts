@@ -408,7 +408,7 @@ export class SnikketChatService implements IChatService {
       for (const attachment of data?.attachments || []) {
         msg.addAttachment(attachment);
       }
-      msg.text = message.content;
+      msg.setHtml(message.content.body);
       this.storage.getConversation(conversationId)[0].data.chat.sendMessage(msg);
     } catch (e) { console.error(e); }
 

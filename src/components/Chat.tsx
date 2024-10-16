@@ -28,7 +28,7 @@ import {
     SenderType,
     UserStatus,
 } from "@chatscope/use-chat";
-import {MessageContent, TextContent, User} from "@chatscope/use-chat";
+import {MessageContent, HtmlContent, TextContent, User} from "@chatscope/use-chat";
 import {SnikketChatService} from "../SnikketChatService";
 import {AvatarWithPlaceholder} from "./AvatarWithPlaceholder";
 import Fuse from 'fuse.js';
@@ -480,8 +480,8 @@ export const Chat = ({persistence}:{persistence:any}) => {
 
         const message = new ChatMessage({
             id: uuidv7(),
-            content: innerText.replace(/\n$/, "").replace(/^\u200b/, "") as unknown as TextContent,
-            contentType: MessageContentType.TextPlain,
+            content: { body: innerHTML.replace(/\n$/, "").replace(/^\u200b/, "") },
+            contentType: MessageContentType.TextHtml,
             sender: new Sender({ id: currentUser.id, type: SenderType.User }),
             direction: MessageDirection.Outgoing,
             status: MessageStatus.Sent,
