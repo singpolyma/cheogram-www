@@ -63,7 +63,18 @@ section.cs-message-group.cs-message-group--incoming {
     background: #c1cbd3;
 }
 
-.cs-message__custom-content time {
+.cs-message__custom-content .meta {
+   line-height: 1;
+}
+
+.cs-message__custom-content .meta img.thread {
+	height: 0.75em;
+	float: right;
+	margin-top: 0.25em;
+	margin-left: 0.5em;
+}
+
+.cs-message__custom-content .meta time {
     font-size: 0.8em;
     opacity: 0.6;
 }

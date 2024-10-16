@@ -674,10 +674,10 @@ export const Chat = ({persistence}:{persistence:any}) => {
                                 </blockquote>}
                                 {messageContent(m)}
                                 {[...(m.data?.reactions?.entries() || [])].map(([reaction, senders]) => <Button border onClick={e => toggleReaction(m, reaction)} key={m.id + ":reaction:" + reaction} className={senders.includes(currentUser.id) ? "reaction mine" : "reaction"} title={senders.join("\n")}>{reaction + " " + senders.length}</Button>)}
-											<div>
-                                  {m.data?.threadId && m.data?.threadIcon && <img src={m.data.threadIcon()} alt="thread indicator" style={{height: "0.75em", float: "right"}} />}
-                                  {m.data?.timestamp && <time dateTime={m.data?.timestamp}>{new Date(m.data?.timestamp).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</time>}
-                              </div>
+                                <div className="meta">
+                                    {m.data?.threadId && m.data?.threadIcon && <img src={m.data.threadIcon()} alt="thread indicator" className="thread" />}
+                                    {m.data?.timestamp && <time dateTime={m.data?.timestamp}>{new Date(m.data?.timestamp).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</time>}
+                                </div>
                             </Message.CustomContent>
                             {m.direction === MessageDirection.Outgoing && <Message.Footer style={{display: "block"}}>{statusStrings[m.status]}</Message.Footer>}
                             {m.data?.versions?.length > 0 && <Message.Footer style={{display: "block"}}>Edited {m.data.versions.length} times</Message.Footer>}
