@@ -15,7 +15,7 @@ import { faPhoneVolume } from "@fortawesome/free-solid-svg-icons/faPhoneVolume";
 import { faPhoneAlt } from "@fortawesome/free-solid-svg-icons/faPhoneAlt";
 import { faVideo } from "@fortawesome/free-solid-svg-icons/faVideo";
 import { faDesktop } from "@fortawesome/free-solid-svg-icons/faDesktop";
-import { fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faMagnifyingGlassArrowRight, faRightFromBracket, faPenToSquare, faReply, faFaceSmile } from "@fortawesome/free-solid-svg-icons";
+import { fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faMagnifyingGlassArrowRight, faRightFromBracket, faPenToSquare, faReply, faFaceSmile, faAnglesDown } from "@fortawesome/free-solid-svg-icons";
 
 import {
     useChat,
@@ -139,6 +139,24 @@ export const Chat = ({persistence}:{persistence:any}) => {
       setTimeout(() => delete activeConversation.data.jumpToIndex, 500);
       messageList.current.scrollToIndex({ index: jumpTo });
     }
+
+    const jumpToBottom = () => {
+        if (activeConversation?.data?.loadedToEnd && messageList.current) {
+            messageList.current.scrollToIndex({ index: Number.MAX_SAFE_INTEGER});
+        } else if (activeConversation) {
+            removeMessagesFromConversation(activeConversation.id);
+            snikketService.loadMessagesBefore(activeConversation.id);
+        }
+    };
+
+    const [atBottom, setAtBottom] = useState(true);
+    const onMessagesRangeChanged = (range) => {
+        if (activeConversation) {
+            activeConversation.data = {...activeConversation?.data, scrollRange: {...range} };
+            const stillAtBottom = (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.endIndex || 0) < 2);
+            if (atBottom !== stillAtBottom) setAtBottom(stillAtBottom);
+        }
+    };
 
     const inputRef = useRef();
     const [search, setSearch] = useState("");
@@ -621,7 +639,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                 </ConversationHeader.Actions>}
             </ConversationHeader>}
             {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
-            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={range => { if(activeConversation) activeConversation.data = {...activeConversation?.data, scrollRange: {...range} } } } firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.startIndex || 0))) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
+            {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={onMessagesRangeChanged} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.startIndex || 0))) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
                     {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <AvatarWithPlaceholder as={Avatar} photoUri={getUser(g.sender?.id)?.avatar} placeholderUri={getUser(g.sender?.id)?.data?.placeholderUri} displayName={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setSelectedThread(m.data?.threadId)} key={m.id} model={{
@@ -666,6 +684,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                     {(!activeConversation || activeConversation.participants.length > 1 || g.sender?.id !== activeConversation.id) && g.direction === MessageDirection.Incoming && <MessageGroup.Footer>{getUser(g.sender?.id)?.username}</MessageGroup.Footer>}
                 </MessageGroup>} />
                 {getTypingIndicator()}
+                <Button className={"jump-to-bottom " + (atBottom ? "" : "visible")} icon={<FontAwesomeIcon icon={faAnglesDown} onClick={e => jumpToBottom()} />} />
             </div>}
 
             <div as={MessageInput} style={{borderTop: "1px solid #d1dbe3"}} {...({} as any)}>
