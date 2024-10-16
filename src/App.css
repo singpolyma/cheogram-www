@@ -63,7 +63,7 @@ section.cs-message-group.cs-message-group--incoming {
     background: #c1cbd3;
 }
 
-.cs-message__custom-content > time {
+.cs-message__custom-content time {
     font-size: 0.8em;
     opacity: 0.6;
 }
