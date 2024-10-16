@@ -540,11 +540,28 @@ export const Chat = ({persistence}:{persistence:any}) => {
         setAttachments({ ...attachments, [conversation]: [] });
     }
 
+    const chatMessageFromSnikketMessage = (data) => {
+        if (!data) return null;
+
+        return new ChatMessage({
+            id: data.serverId || data.localId, // Sometimes we don't know the serverId of a sent message
+            status: MessageStatus.DeliveredToDevice,
+            sender: new Sender({ id: data.senderId(), type: SenderType.User }),
+            direction: data.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
+            content: { body: data.html() },
+            contentType: MessageContentType.TextHtml,
+            createdTime: new Date(data.timestamp),
+            data: data
+         });
+    };
+
     const editMessage = (m) => {
         const content = m.contentType === MessageContentType.TextPlain ? escapeHtml(m.content) : m.data?.text;
         setCurrentMessage(content);
         attachments[activeConversation?.id] = (m.data?.attachments || []).map((attachment) => ({ attachment: attachment, uri: attachment.uris[0] }));
         setAttachments(attachments);
+        setReplyTo(chatMessageFromSnikketMessage(m.data?.replyToMessage));
+        setSelectedThread(m.data?.threadId);
         setEditing(m.data?.localId ?? m.id);
     };
 
@@ -660,17 +677,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
                             <Message.CustomContent>
                                 { searchMessages && <Button border onClick={e => snikketService.jumpTo(m.data?.chatId(), m.id, m.data.timestamp)}>jump</Button> }
                                 {m.data?.replyToMessage && <blockquote className="u-in-reply-to">
-                 {messageContent(
-                             new ChatMessage({
-            id: m.data.replyToMessage.serverId || m.data.replyToMessage.localId, // Sometimes we don't know the serverId of a sent message
-            status: MessageStatus.DeliveredToDevice,
-            sender: new Sender({ id: m.data.replyToMessage.senderId(), type: SenderType.User }),
-            direction: m.data.replyToMessage.isIncoming() ? MessageDirection.Incoming : MessageDirection.Outgoing,
-            content: { body: m.data.replyToMessage.html() },
-            contentType: MessageContentType.TextHtml,
-            createdTime: new Date(m.data.replyToMessage.timestamp),
-            data: m.data.replyToMessage
-                 }))}
+                                    {messageContent(chatMessageFromSnikketMessage(m.data.replyToMessage))}
                                 </blockquote>}
                                 {messageContent(m)}
                                 {[...(m.data?.reactions?.entries() || [])].map(([reaction, senders]) => <Button border onClick={e => toggleReaction(m, reaction)} key={m.id + ":reaction:" + reaction} className={senders.includes(currentUser.id) ? "reaction mine" : "reaction"} title={senders.join("\n")}>{reaction + " " + senders.length}</Button>)}

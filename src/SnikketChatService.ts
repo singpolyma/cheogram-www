@@ -384,8 +384,12 @@ export class SnikketChatService implements IChatService {
   }
 
   correctMessage({ editing, message, conversationId }) {
+    const data = message.data as any;
     try {
       var msg = new snikket.ChatMessage();
+      if (data?.replyToMessage) {
+        msg = data.replyToMessage.reply();
+      }
       msg.set_localId(message.id);
       msg.threadId = message.data?.threadId;
       for (const attachment of message.data?.attachments || []) {
