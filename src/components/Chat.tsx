@@ -48,7 +48,9 @@ export const Chat = ({persistence}:{persistence:any}) => {
 
     const totalUnread = conversations.map(c => c.unreadCounter).reduce((x, y) => x + y, 0);
     useEffect(() => {
-        console.log("UNREAD", totalUnread);
+        if ((navigator as any).setAppBadge) {
+            (navigator as any).setAppBadge(totalUnread);
+        }
         const icon = document.querySelector("link[rel*=icon]") as HTMLLinkElement;
         if (totalUnread < 1) {
             icon.href = "/favicon.ico";
