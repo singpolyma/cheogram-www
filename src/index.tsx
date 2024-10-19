@@ -1,20 +1,20 @@
-import React from 'react';
-import ReactDOM from 'react-dom';
-import './index.css';
-import App from './App';
-import * as serviceWorkerRegistration from './serviceWorkerRegistration';
-import reportWebVitals from './reportWebVitals';
-import { ConfirmDialog } from 'primereact/confirmdialog';
-import 'primereact/resources/themes/md-light-deeppurple/theme.css';
+import React from "react";
+import ReactDOM from "react-dom";
+import "./index.css";
+import App from "./App";
+import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
+import reportWebVitals from "./reportWebVitals";
+import { ConfirmDialog } from "primereact/confirmdialog";
+import "primereact/resources/themes/md-light-deeppurple/theme.css";
 
-export * from 'core-js/stable';
+export * from "core-js/stable";
 
 ReactDOM.render(
-  <React.StrictMode>
-    <ConfirmDialog />
-    <App />
-  </React.StrictMode>,
-  document.getElementById('root')
+	<React.StrictMode>
+		<ConfirmDialog />
+		<App />
+	</React.StrictMode>,
+	document.getElementById("root"),
 );
 
 // If you want your app to work offline and load faster, you can change
