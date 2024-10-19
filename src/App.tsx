@@ -185,6 +185,8 @@ function App() {
             </section>
 
             Any and all questions are welcome in the Sopranica discussion room.
+
+            AGPLv3, <a href="https://git.singpolyma.net/snikket-react">source code</a>
         </>);
     }
 }
