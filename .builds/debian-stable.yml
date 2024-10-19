@@ -1,0 +1,21 @@
+image: debian/stable
+packages:
+- npm
+- plzip
+sources:
+- https://git.sr.ht/~singpolyma/snikket-react
+artifacts:
+- snikket-react.tar.lz
+tasks:
+- dependencies: |
+    cd snikket-react
+    env -i npm --dd i
+- build: |
+    cd snikket-react
+    npm run build
+- artifacts: |
+    cd snikket-react
+    tar -cf snikket-react.tar build/
+    mv snikket-react.tar ../
+    cd ../
+    plzip snikket-react.tar

@@ -11,6 +11,7 @@
     "@emoji-mart/react": "^1.1.1",
     "@fortawesome/fontawesome-svg-core": "^6.5.2",
     "@fortawesome/free-solid-svg-icons": "^6.4.2",
+    "@fortawesome/react-fontawesome": "^0.2.2",
     "@sentry/browser": "^8.12.0",
     "@types/node": "^14.14.41",
     "@types/react": "<= 18.2.0",
