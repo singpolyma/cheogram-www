@@ -1,6 +1,7 @@
 {
-  "name": "@chatscope/use-chat-example",
-  "version": "0.2.1",
+  "name": "snikket-react",
+  "version": "0.0.1",
+  "type": "module",
   "private": true,
   "dependencies": {
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
@@ -62,7 +63,10 @@
     "extends": [
       "react-app",
       "react-app/jest"
-    ]
+    ],
+    "rules": {
+      "react-hooks/exhaustive-deps": "off"
+    }
   },
   "browserslist": {
     "production": [

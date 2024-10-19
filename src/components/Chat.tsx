@@ -1,4 +1,4 @@
-import {useMemo, useState, useCallback, useEffect, useRef, Profiler} from "react";
+import { useState, useEffect, useRef } from "react";
 import { useDebounce } from 'usehooks-ts';
 import { uuidv7 } from "uuidv7";
 import * as DOMPurify from 'dompurify';
@@ -8,14 +8,9 @@ import { Popover } from 'react-tiny-popover';
 import { confirmDialog } from 'primereact/confirmdialog';
 
 import Modal from 'react-bootstrap/Modal';
-import { Button, AddUserButton, ArrowButton, SendButton, MainContainer, Sidebar, ConversationList, Conversation, Avatar, ChatContainer, ConversationHeader, MessageGroup, Message,MessageList, MessageInput, TypingIndicator, Search, InputToolbox } from "@chatscope/chat-ui-kit-react";
+import { Button, AddUserButton, ArrowButton, MainContainer, Sidebar, Conversation, Avatar, ChatContainer, ConversationHeader, MessageGroup, Message,MessageList, MessageInput, TypingIndicator, Search } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPhoneSlash, height } from "@fortawesome/free-solid-svg-icons/faPhoneSlash";
-import { faPhoneVolume } from "@fortawesome/free-solid-svg-icons/faPhoneVolume";
-import { faPhoneAlt } from "@fortawesome/free-solid-svg-icons/faPhoneAlt";
-import { faVideo } from "@fortawesome/free-solid-svg-icons/faVideo";
-import { faDesktop } from "@fortawesome/free-solid-svg-icons/faDesktop";
-import { fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faMagnifyingGlassArrowRight, faRightFromBracket, faPenToSquare, faReply, faFaceSmile, faAnglesDown } from "@fortawesome/free-solid-svg-icons";
+import { faPhoneSlash, faPhoneVolume, faPhoneAlt, faVideo, faDesktop, fa0, fa1, fa2, fa3, fa4, fa5, fa6, fa7, fa8, fa9, faStarOfLife, faHashtag, faXmark, faHouse, faMagnifyingGlassArrowRight, faRightFromBracket, faPenToSquare, faReply, faFaceSmile, faAnglesDown } from "@fortawesome/free-solid-svg-icons";
 
 import {
     useChat,
@@ -28,7 +23,6 @@ import {
     SenderType,
     UserStatus,
 } from "@chatscope/use-chat";
-import {MessageContent, HtmlContent, TextContent, User} from "@chatscope/use-chat";
 import {SnikketChatService} from "../SnikketChatService";
 import {AvatarWithPlaceholder} from "./AvatarWithPlaceholder";
 import Fuse from 'fuse.js';
@@ -43,7 +37,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
     // Get all chat related values and methods from useChat hook
     const {
         currentMessages, conversations, activeConversation, setActiveConversation,  sendMessage, getUser, currentMessage, setCurrentMessage,
-        sendTyping, setCurrentUser, service, removeMessagesFromConversation, getConversation, currentUser
+        sendTyping, service, removeMessagesFromConversation, getConversation, currentUser
     } = useChat();
 
     const totalUnread = conversations.map(c => c.unreadCounter).reduce((x, y) => x + y, 0);
@@ -194,6 +188,8 @@ export const Chat = ({persistence}:{persistence:any}) => {
                        return <TypingIndicator content={`${typingUserG.username} is typing`} />
                    }
                }
+
+               return null;
            });
        }
 
@@ -226,10 +222,10 @@ export const Chat = ({persistence}:{persistence:any}) => {
         if (c.data.chat.syncing()) {
             info = "Syncing...";
         }
-        if (c.data.chat.callStatus() == "incoming") {
+        if (c.data.chat.callStatus() === "incoming") {
             info = "📲 " + info;
         }
-        if (c.data.chat.callStatus() == "ongoing") {
+        if (c.data.chat.callStatus() === "ongoing") {
             info = "📞 " + info;
         }
         if (c.typingUsers.items.filter(typingUser => typingUser.isTyping).length > 0) {
@@ -366,7 +362,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
 
     const attachmentContent = (attachment, size?) => {
         if (attachment?.mime?.indexOf("image/") === 0) {
-            return <a href={attachment.uris[0]}><img src={attachment.uris[0]} style={{height: (size || "10em")}} /></a>;
+            return <a href={attachment.uris[0]}><img alt="attachment" src={attachment.uris[0]} style={{height: (size || "10em")}} /></a>;
         } else if (attachment?.mime?.indexOf("audio/") === 0) {
             return <audio src={attachment.uris[0]} controls></audio>;
         } else if (attachment?.mime?.indexOf("video/") === 0) {
@@ -581,13 +577,13 @@ export const Chat = ({persistence}:{persistence:any}) => {
         }
     };
 
-    document.querySelectorAll(".cs-message__html-content img").forEach((img:HTMLImageElement) => { if (img.naturalHeight === 0) { img.src = img.src; }});
+    document.querySelectorAll(".cs-message__html-content img").forEach((img:HTMLImageElement) => { if (img.naturalHeight === 0) { const src = img.src; img.src = src; }});
 
     const renderConversations = search ? conversationSearch.search(search) : conversations.map(c => ({item: c}));
     return (<MainContainer responsive>
         <Sidebar position="left" scrollable={false} className={showSidebar ? "active" : ""}>
             <ConversationHeader style={{backgroundColor:"#fff"}}>
-                <AvatarWithPlaceholder as={Avatar} displayName={currentUser.username} placeholderUri={currentUser.data?.placeholderUri} photoUri={currentUser.avatar} status={currentUser.presence.status == UserStatus.Unknown || currentUser.presence.status == UserStatus.Unavailable ? "unavailable" : "available"} />
+                <AvatarWithPlaceholder as={Avatar} displayName={currentUser.username} placeholderUri={currentUser.data?.placeholderUri} photoUri={currentUser.avatar} status={currentUser.presence.status === UserStatus.Unknown || currentUser.presence.status === UserStatus.Unavailable ? "unavailable" : "available"} />
                 <ConversationHeader.Content>
                     {currentUser.username}
                 </ConversationHeader.Content>
@@ -657,7 +653,7 @@ export const Chat = ({persistence}:{persistence:any}) => {
             </ConversationHeader>}
             {!activeConversation && !searchMessages && <MessageList><MessageList.Content><form onSubmit={ e => { e.preventDefault(); snikketService.xmppClient.setDisplayName((e.target as any).fn.value); } }>Display name: <input key={"nicknameWithDefault" + snikketService.xmppClient.displayName()} type="text" name="fn" autoComplete="nickname" defaultValue={snikketService.xmppClient.displayName()} /><button>Save</button></form></MessageList.Content></MessageList>}
             {(activeConversation || searchMessages) && <div {...({} as any)} as={MessageList} className="cs-message-list"><Virtuoso key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`} ref={messageList} followOutput={true} alignToBottom={true} startReached={onYReachStart} endReached={onYReachEnd} rangeChanged={onMessagesRangeChanged} firstItemIndex={Number.MAX_SAFE_INTEGER - displayMessageGroups.length} initialTopMostItemIndex={jumpTo ? jumpTo : (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0 ? (displayMessageGroups.length - (Number.MAX_SAFE_INTEGER - (activeConversation?.data?.scrollRange?.startIndex || 0))) : displayMessageGroups.length - 1} data={displayMessageGroups} itemContent={(index, g) => <MessageGroup key={g.id} direction={g.direction} sender={g.sender?.id}>
-                    {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction == MessageDirection.Incoming)) && <AvatarWithPlaceholder as={Avatar} photoUri={getUser(g.sender?.id)?.avatar} placeholderUri={getUser(g.sender?.id)?.data?.placeholderUri} displayName={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
+                    {(!activeConversation || activeConversation.participants.length > 1 || (g.sender?.id !== activeConversation.id && g.direction === MessageDirection.Incoming)) && <AvatarWithPlaceholder as={Avatar} photoUri={getUser(g.sender?.id)?.avatar} placeholderUri={getUser(g.sender?.id)?.data?.placeholderUri} displayName={getUser(g.sender?.id)?.username} onClick={() => avatarClick(g)} />}
                     <MessageGroup.Messages>
                         {g.messages.map((m:ChatMessage<MessageContentType, any>) => <Message onClick={() => setSelectedThread(m.data?.threadId)} key={m.id} model={{
                             direction: m.direction,

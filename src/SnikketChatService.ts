@@ -1,27 +1,20 @@
-// This IChatService implementation is only an example and has no real business value.
-// However, this is good start point to make your own implementation.
-// Using this service it's possible to connects two or more chats in the same application for a demonstration purposes
-
-import { HtmlContent, IChatService, MessageStatus } from "@chatscope/use-chat";
+import { IChatService, MessageStatus } from "@chatscope/use-chat";
 import { ChatEventType, MessageContentType, MessageDirection } from "@chatscope/use-chat";
 import {
-  Sender,
-  SenderType,
-  Conversation,
-  UserPresenceChangedEvent,
-  Participant,
-  ConversationRole,
-  TypingUsersList,
+	ConversationId,
   ChatEventHandler,
+  Conversation,
+  ConversationRole,
+  Participant,
+  Presence,
   SendMessageServiceParams,
   SendTypingServiceParams,
+  Sender,
+  SenderType,
   UpdateState,
   User,
-  Presence,
+  UserPresenceChangedEvent,
   UserStatus,
-  MessageContent,
-  TextContent,
-  ConversationId,
 } from "@chatscope/use-chat";
 import { MessageGroup } from "@chatscope/use-chat/dist/MessageGroup";
 import { IStorage } from "@chatscope/use-chat";
@@ -224,14 +217,14 @@ export class SnikketChatService implements IChatService {
             bio: ""
           }));
 
-          const [user, userIdx] = storage.getUser(userId);
+          const [user] = storage.getUser(userId);
           const participant = chat.getParticipantDetails(userId);
           user.username = participant.displayName;
           user.avatar = participant.photoUri ?? participant.placeholderUri;
           user.data = participant;
         });
 
-        if (chat.uiState == snikket.UiState.Closed) {
+        if (chat.uiState === snikket.UiState.Closed) {
           storage.removeConversation(chat.chatId, true);
         } else {
           // Add conversation if not present
@@ -248,7 +241,7 @@ export class SnikketChatService implements IChatService {
               data: { chat: chat }
             })
           )) {
-            const [conversation, idx] = storage.getConversation(chat.chatId);
+            const [conversation] = storage.getConversation(chat.chatId);
             chat.getParticipants().forEach((p) =>
               conversation.addParticipant(new Participant({
                 id: p,
@@ -274,7 +267,7 @@ export class SnikketChatService implements IChatService {
       this.eventHandlers.onUserTyping(new UserTypingEvent({
         userId: userId,
         conversationId: chatId,
-        isTyping: (state == snikket.UserState.Composing),
+        isTyping: (state === snikket.UserState.Composing),
         content: null
       }));
     });
@@ -295,7 +288,7 @@ export class SnikketChatService implements IChatService {
         data: message as any
       });
 
-      const [user, userIdx] = storage.getUser(chatMessage.sender.id);
+      const [user] = storage.getUser(chatMessage.sender.id);
       if (!user) {
         const participant = this.storage.getConversation(message.chatId())?.[0]?.data?.chat?.getParticipantDetails(chatMessage.sender.id);
         storage.addUser(new User({
@@ -330,7 +323,7 @@ export class SnikketChatService implements IChatService {
         return;
       }
 
-      const [conversation, idx] = storage.getConversation(message.chatId());
+      const [conversation] = storage.getConversation(message.chatId());
       if (!conversation || (this.storage.getState().messages[message.chatId()] || []).length < 1 || conversation.data?.loadedToEnd) {
         conversation.data = { ...conversation.data, loadedToEnd: true };
         this.eventHandlers.onMessage(
@@ -400,7 +393,7 @@ export class SnikketChatService implements IChatService {
     } catch (e) { console.error(e); }
   }
 
-  sendMessage<T>({ message, conversationId }: SendMessageServiceParams) {
+  sendMessage({ message, conversationId }: SendMessageServiceParams) {
     const data = message.data as any;
     try {
       var msg = new snikket.ChatMessage();
@@ -474,7 +467,7 @@ export class SnikketChatService implements IChatService {
         ? [group].concat(this.storage.getState().messages[conversationId])
         : [group];
 
-    const [user, userIdx] = this.storage.getUser(message.sender.id);
+    const [user] = this.storage.getUser(message.sender.id);
     if (!user) {
       const participant = this.storage.getConversation(conversationId)?.[0]?.data?.chat.getParticipantDetails(message.sender.id);
       this.storage.addUser(new User({
@@ -538,7 +531,7 @@ export class SnikketChatService implements IChatService {
     this.loadingMessagesFor.add(conversationId);
 
     const conversation = this.storage.getConversation(conversationId)?.[0];
-    if (!conversation) throw "Tried to load messages into a nonexistent conversation " + conversationId;
+    if (!conversation) throw new Error("Tried to load messages into a nonexistent conversation " + conversationId);
     conversation.data = {...conversation?.data, loadedToEnd: false };
     this.storage.removeMessagesFromConversation(conversationId);
 
@@ -547,7 +540,7 @@ export class SnikketChatService implements IChatService {
         this.storage.addMessage(this.useMessage(message), conversationId, false);
       });
       this.storage.getState().messages[conversationId].forEach((group, idx) => {
-        const [m, midx] = group.getMessage(messageId);
+        const [m] = group.getMessage(messageId);
         if (m) conversation.data.jumpToIndex = idx;
       });
       delete conversation.data.scrollRange;
