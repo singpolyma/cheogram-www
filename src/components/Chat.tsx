@@ -637,10 +637,11 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	) => {
 		if (!activeConversation) return;
 
+		const isPlainText = Array.from(content).every((node) => node.nodeName === "#text");
 		const message = new ChatMessage({
 			id: uuidv7(),
-			content: { body: innerHTML.replace(/\n$/, "").replace(/^\u200b/, "") },
-			contentType: MessageContentType.TextHtml,
+			content: { body: (isPlainText ? innerText : innerHTML).replace(/\n$/, "").replace(/^\u200b/, "") },
+			contentType: isPlainText ? MessageContentType.TextPlain : MessageContentType.TextHtml,
 			sender: new Sender({ id: currentUser.id, type: SenderType.User }),
 			direction: MessageDirection.Outgoing,
 			status: MessageStatus.Sent,
@@ -754,7 +755,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				<Message.HtmlContent html={DOMPurify.sanitize(m.content.body)} />
 			),
 			m.contentType === MessageContentType.TextPlain && (
-				<Message.TextContent text={m.content} />
+				<Message.TextContent text={m.content.body} />
 			),
 			m.data?.attachments?.map((attachment) => attachmentContent(attachment)),
 		];
@@ -1306,7 +1307,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								/>
 							)}
 							{replyTo.contentType === MessageContentType.TextPlain && (
-								<Message.TextContent text={replyTo.content} />
+								<Message.TextContent text={replyTo.content.body} />
 							)}
 							{replyTo.data?.attachments?.map((attachment) =>
 								attachmentContent(attachment, "5em"),
