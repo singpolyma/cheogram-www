@@ -1367,6 +1367,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						/>
 						<MessageInput
 							ref={inputRef}
+							fancyScroll={false}
 							value={currentMessage || "\u200b"}
 							onChange={handleChange}
 							sendDisabled={
