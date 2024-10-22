@@ -1101,7 +1101,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 											(Number.MAX_SAFE_INTEGER -
 												(activeConversation?.data?.scrollRange?.startIndex ||
 													0))
-										: displayMessageGroups.length - 1
+										: Number.MAX_SAFE_INTEGER
 							}
 							data={displayMessageGroups}
 							itemContent={(index, g) => (
