@@ -89,7 +89,7 @@ export class SnikketChatService implements IChatService {
 			if (this.audioNotification) this.audioNotification.pause();
 			this.audioNotification = new Audio("/call.opus");
 			this.audioNotification.addEventListener("ended", () =>
-				this.audioNotification.play(),
+				this.audioNotification?.play(),
 			);
 			this.audioNotification.play();
 			this.callNotification = new Notification("Incoming Call", {
