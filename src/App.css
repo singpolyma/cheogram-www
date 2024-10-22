@@ -25,6 +25,13 @@ section.cs-message-group.cs-message-group--incoming {
 	padding-right: 0.5em;
 }
 
+section.cs-message-group .call {
+	/* May be stuck in a group with other messages for now
+	 * fixing that requires changing BasicStorage to not group them
+	*/
+	padding: 0.5em 0;
+}
+
 .cs-conversation__info {
 	min-height: 1.5em;
 }

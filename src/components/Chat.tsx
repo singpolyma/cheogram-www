@@ -25,6 +25,9 @@ import {
 	TypingIndicator,
 	Search,
 } from "@chatscope/chat-ui-kit-react";
+import CallMissed from "@mui/icons-material/CallMissed";
+import CallMade from "@mui/icons-material/CallMade";
+import CallReceived from "@mui/icons-material/CallReceived";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPhoneSlash,
@@ -299,6 +302,23 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 
 	const handleBackClick = () => {
 		setShowSidebar(true);
+	};
+
+	const renderCall = (m) => {
+		const missedCall = m.callStatus() === "retract";
+		const duration = m.callDuration();
+		return (
+			<div className="call">
+				{missedCall && <CallMissed />}
+				{!missedCall && m.isIncoming() && <CallReceived />}
+				{!missedCall && !m.isIncoming() && <CallMade />}
+				{duration && (
+					<time dateTime={"PT0H" + duration.replace(/:/, "M") + "S"}>
+						({duration})
+					</time>
+				)}
+			</div>
+		);
 	};
 
 	const conversationInfo = (c) => {
@@ -1098,176 +1118,189 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									)}
 									<MessageGroup.Messages>
 										{g.messages.map(
-											(m: ChatMessage<MessageContentType, any>) => (
-												<Message
-													onClick={() => setSelectedThread(m.data?.threadId)}
-													key={m.id}
-													model={{
-														direction: m.direction,
-														position: "normal",
-													}}
-												>
-													{activeConversation && (
-														<Message.Header
-															{...({} as any)}
-															ref={(el) =>
-																(toolbarRefs.current[
-																	activeConversation.id + m.id
-																] = el)
-															}
-														>
-															<div
-																className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}
-																data-id={m.id}
+											(m: ChatMessage<MessageContentType, any>) =>
+												m.data?.type === snikket.MessageType.MessageCall ? (
+													renderCall(m.data)
+												) : (
+													<Message
+														onClick={() => setSelectedThread(m.data?.threadId)}
+														key={m.id}
+														model={{
+															direction: m.direction,
+															position: "normal",
+														}}
+													>
+														{activeConversation && (
+															<Message.Header
+																{...({} as any)}
+																ref={(el) =>
+																	(toolbarRefs.current[
+																		activeConversation.id + m.id
+																	] = el)
+																}
 															>
-																{m.direction === MessageDirection.Outgoing && (
-																	<Button
-																		icon={
-																			<FontAwesomeIcon
-																				icon={faPenToSquare}
-																				onClick={(e) => editMessage(m)}
-																			/>
-																		}
-																	/>
-																)}
-																<Button
-																	icon={
-																		<FontAwesomeIcon
-																			icon={faReply}
-																			onClick={(e) => {
-																				setReplyTo(m);
-																				setSelectedThread(m.data?.threadId);
-																			}}
-																		/>
-																	}
-																/>
-																<Popover
-																	isOpen={
-																		reactionPopovers[
-																			activeConversation.id + m.id
-																		]
-																	}
-																	parentElement={
-																		toolbarRefs.current[
-																			activeConversation.id + m.id
-																		] || window.document.body
-																	}
-																	onClickOutside={(e) =>
-																		setReactionPopovers({
-																			...reactionPopovers,
-																			[activeConversation.id + m.id]: false,
-																		})
-																	}
-																	align="start"
-																	positions={["bottom", "top", "left", "right"]}
-																	containerStyle={{ zIndex: "1000" }}
-																	content={
-																		<Picker
-																			data={emojiData}
-																			onEmojiSelect={(emoji) => {
-																				toggleReaction(m, emoji.native);
-																				setReactionPopovers({
-																					...reactionPopovers,
-																					[activeConversation.id + m.id]: false,
-																				});
-																			}}
-																		/>
-																	}
+																<div
+																	className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}
+																	data-id={m.id}
 																>
-																	<span>
+																	{m.direction ===
+																		MessageDirection.Outgoing && (
 																		<Button
 																			icon={
 																				<FontAwesomeIcon
-																					icon={faFaceSmile}
-																					onClick={(e) =>
-																						setReactionPopovers({
-																							...reactionPopovers,
-																							[activeConversation.id + m.id]:
-																								!reactionPopovers[
-																									activeConversation.id + m.id
-																								],
-																						})
-																					}
+																					icon={faPenToSquare}
+																					onClick={(e) => editMessage(m)}
 																				/>
 																			}
 																		/>
-																	</span>
-																</Popover>
-															</div>
-														</Message.Header>
-													)}
-													<Message.CustomContent>
-														{searchMessages && (
-															<Button
-																border
-																onClick={(e) =>
-																	snikketService.jumpTo(
-																		m.data?.chatId(),
-																		m.id,
-																		m.data.timestamp,
-																	)
-																}
-															>
-																jump
-															</Button>
+																	)}
+																	<Button
+																		icon={
+																			<FontAwesomeIcon
+																				icon={faReply}
+																				onClick={(e) => {
+																					setReplyTo(m);
+																					setSelectedThread(m.data?.threadId);
+																				}}
+																			/>
+																		}
+																	/>
+																	<Popover
+																		isOpen={
+																			reactionPopovers[
+																				activeConversation.id + m.id
+																			]
+																		}
+																		parentElement={
+																			toolbarRefs.current[
+																				activeConversation.id + m.id
+																			] || window.document.body
+																		}
+																		onClickOutside={(e) =>
+																			setReactionPopovers({
+																				...reactionPopovers,
+																				[activeConversation.id + m.id]: false,
+																			})
+																		}
+																		align="start"
+																		positions={[
+																			"bottom",
+																			"top",
+																			"left",
+																			"right",
+																		]}
+																		containerStyle={{ zIndex: "1000" }}
+																		content={
+																			<Picker
+																				data={emojiData}
+																				onEmojiSelect={(emoji) => {
+																					toggleReaction(m, emoji.native);
+																					setReactionPopovers({
+																						...reactionPopovers,
+																						[activeConversation.id + m.id]:
+																							false,
+																					});
+																				}}
+																			/>
+																		}
+																	>
+																		<span>
+																			<Button
+																				icon={
+																					<FontAwesomeIcon
+																						icon={faFaceSmile}
+																						onClick={(e) =>
+																							setReactionPopovers({
+																								...reactionPopovers,
+																								[activeConversation.id + m.id]:
+																									!reactionPopovers[
+																										activeConversation.id + m.id
+																									],
+																							})
+																						}
+																					/>
+																				}
+																			/>
+																		</span>
+																	</Popover>
+																</div>
+															</Message.Header>
 														)}
-														{m.data?.replyToMessage && (
-															<blockquote className="u-in-reply-to">
-																{messageContent(
-																	chatMessageFromSnikketMessage(
-																		m.data.replyToMessage,
-																	),
-																)}
-															</blockquote>
-														)}
-														{messageContent(m)}
-														{[...(m.data?.reactions?.entries() || [])].map(
-															([reaction, senders]) => (
+														<Message.CustomContent>
+															{searchMessages && (
 																<Button
 																	border
-																	onClick={(e) => toggleReaction(m, reaction)}
-																	key={m.id + ":reaction:" + reaction}
-																	className={
-																		senders.includes(currentUser.id)
-																			? "reaction mine"
-																			: "reaction"
+																	onClick={(e) =>
+																		snikketService.jumpTo(
+																			m.data?.chatId(),
+																			m.id,
+																			m.data.timestamp,
+																		)
 																	}
-																	title={senders.join("\n")}
 																>
-																	{reaction + " " + senders.length}
+																	jump
 																</Button>
-															),
-														)}
-														<div className="meta">
-															{m.data?.threadId && m.data?.threadIcon && (
-																<img
-																	src={m.data.threadIcon()}
-																	alt="thread indicator"
-																	className="thread"
-																/>
 															)}
-															{m.data?.timestamp && (
-																<time dateTime={m.data?.timestamp}>
-																	{new Date(m.data?.timestamp).toLocaleString(
-																		[],
-																		{ dateStyle: "short", timeStyle: "short" },
+															{m.data?.replyToMessage && (
+																<blockquote className="u-in-reply-to">
+																	{messageContent(
+																		chatMessageFromSnikketMessage(
+																			m.data.replyToMessage,
+																		),
 																	)}
-																</time>
+																</blockquote>
 															)}
-														</div>
-													</Message.CustomContent>
-													{m.direction === MessageDirection.Outgoing && (
-														<Message.Footer style={{ display: "block" }}>
-															{statusStrings[m.status]}
-														</Message.Footer>
-													)}
-													{m.data?.versions?.length > 0 && (
-														<Message.Footer style={{ display: "block" }}>
-															Edited {m.data.versions.length} times
-														</Message.Footer>
-													)}
-												</Message>
-											),
+															{messageContent(m)}
+															{[...(m.data?.reactions?.entries() || [])].map(
+																([reaction, senders]) => (
+																	<Button
+																		border
+																		onClick={(e) => toggleReaction(m, reaction)}
+																		key={m.id + ":reaction:" + reaction}
+																		className={
+																			senders.includes(currentUser.id)
+																				? "reaction mine"
+																				: "reaction"
+																		}
+																		title={senders.join("\n")}
+																	>
+																		{reaction + " " + senders.length}
+																	</Button>
+																),
+															)}
+															<div className="meta">
+																{m.data?.threadId && m.data?.threadIcon && (
+																	<img
+																		src={m.data.threadIcon()}
+																		alt="thread indicator"
+																		className="thread"
+																	/>
+																)}
+																{m.data?.timestamp && (
+																	<time dateTime={m.data?.timestamp}>
+																		{new Date(m.data?.timestamp).toLocaleString(
+																			[],
+																			{
+																				dateStyle: "short",
+																				timeStyle: "short",
+																			},
+																		)}
+																	</time>
+																)}
+															</div>
+														</Message.CustomContent>
+														{m.direction === MessageDirection.Outgoing && (
+															<Message.Footer style={{ display: "block" }}>
+																{statusStrings[m.status]}
+															</Message.Footer>
+														)}
+														{m.data?.versions?.length > 0 && (
+															<Message.Footer style={{ display: "block" }}>
+																Edited {m.data.versions.length - 1} times
+															</Message.Footer>
+														)}
+													</Message>
+												),
 										)}
 									</MessageGroup.Messages>
 									{(!activeConversation ||
