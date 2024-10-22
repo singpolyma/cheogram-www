@@ -657,11 +657,19 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	) => {
 		if (!activeConversation) return;
 
-		const isPlainText = Array.from(content).every((node) => node.nodeName === "#text");
+		const isPlainText = Array.from(content).every(
+			(node) => node.nodeName === "#text",
+		);
 		const message = new ChatMessage({
 			id: uuidv7(),
-			content: { body: (isPlainText ? innerText : innerHTML).replace(/\n$/, "").replace(/^\u200b/, "") },
-			contentType: isPlainText ? MessageContentType.TextPlain : MessageContentType.TextHtml,
+			content: {
+				body: (isPlainText ? innerText : innerHTML)
+					.replace(/\n$/, "")
+					.replace(/^\u200b/, ""),
+			},
+			contentType: isPlainText
+				? MessageContentType.TextPlain
+				: MessageContentType.TextHtml,
 			sender: new Sender({ id: currentUser.id, type: SenderType.User }),
 			direction: MessageDirection.Outgoing,
 			status: MessageStatus.Sent,
