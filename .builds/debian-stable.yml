@@ -9,6 +9,7 @@ artifacts:
 tasks:
 - dependencies: |
     cd snikket-react
+    npm config set registry http://registry.npmjs.org/
     env -i npm --dd i
 - build: |
     cd snikket-react
