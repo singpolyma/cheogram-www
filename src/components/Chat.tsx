@@ -312,11 +312,16 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				{missedCall && <CallMissed />}
 				{!missedCall && m.isIncoming() && <CallReceived />}
 				{!missedCall && !m.isIncoming() && <CallMade />}
-				{duration && (
+				{duration && [
+					"(",
 					<time dateTime={"PT0H" + duration.replace(/:/, "M") + "S"}>
-						({duration})
-					</time>
-				)}
+						{duration}
+					</time>,
+					") · "
+				]}
+				<time dateTime={m.timestamp}>
+					{new Date(m.timestamp).toLocaleString([], { timeStyle: "short" })}
+				</time>
 			</div>
 		);
 	};
