@@ -658,7 +658,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (!activeConversation) return;
 
 		const isPlainText = Array.from(content).every(
-			(node) => node.nodeName === "#text",
+			(node) => node.nodeName === "#text" || node.nodeName === "BR",
 		);
 		const message = new ChatMessage({
 			id: uuidv7(),
