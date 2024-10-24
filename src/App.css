@@ -70,6 +70,10 @@ section.cs-message-group .call {
 	background: #c1cbd3;
 }
 
+.cs-message__custom-content > .cs-button.reaction img {
+	max-height: 1rem;
+}
+
 .cs-message__custom-content .meta {
 	line-height: 1;
 }

@@ -321,6 +321,15 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		);
 	};
 
+	const renderReaction = (reaction) => {
+		const customEmoji = snikket.Hash.fromUri(reaction);
+		if (customEmoji) {
+			return <img alt="" src={customEmoji.toUri()} />;
+		} else {
+			return reaction;
+		}
+	};
+
 	const conversationInfo = (c) => {
 		var info = c.data.chat.preview();
 		if (c.draft) {
@@ -798,7 +807,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	};
 
 	document
-		.querySelectorAll(".cs-message__html-content img")
+		.querySelectorAll(".cs-message__html-content img, .reaction img")
 		.forEach((img: HTMLImageElement) => {
 			if (img.naturalHeight === 0) {
 				const src = img.src;
@@ -1272,7 +1281,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																		}
 																		title={senders.join("\n")}
 																	>
-																		{reaction + " " + senders.length}
+																		{renderReaction(reaction)} {" " + senders.length}
 																	</Button>
 																),
 															)}
