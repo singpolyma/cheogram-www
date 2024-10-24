@@ -317,7 +317,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					<time dateTime={"PT0H" + duration.replace(/:/, "M") + "S"}>
 						{duration}
 					</time>,
-					") · "
+					") · ",
 				]}
 				<time dateTime={m.timestamp}>
 					{new Date(m.timestamp).toLocaleString([], { timeStyle: "short" })}
@@ -1286,7 +1286,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																		}
 																		title={senders.join("\n")}
 																	>
-																		{renderReaction(reaction)} {" " + senders.length}
+																		{renderReaction(reaction)}{" "}
+																		{" " + senders.length}
 																	</Button>
 																),
 															)}
