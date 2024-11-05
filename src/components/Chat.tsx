@@ -1425,6 +1425,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						<MessageInput
 							ref={inputRef}
 							fancyScroll={false}
+							autoFocus={true}
+							key={"MessageInput" + activeConversation?.id}
 							value={currentMessage || "\u200b"}
 							onChange={handleChange}
 							sendDisabled={
