@@ -6,6 +6,7 @@ import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
 import { Popover } from "react-tiny-popover";
 import { confirmDialog } from "primereact/confirmdialog";
+import GitInfo from 'react-git-info/macro';
 
 import Modal from "react-bootstrap/Modal";
 import {
@@ -1090,6 +1091,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								/>
 								<button>Save</button>
 							</form>
+
+							<p>You are running version <a href={"https://git.singpolyma.net/snikket-react/tree/" + GitInfo().commit.hash}>{GitInfo().commit.shortHash}</a></p>
 						</MessageList.Content>
 					</MessageList>
 				)}
