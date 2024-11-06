@@ -1092,7 +1092,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								<button>Save</button>
 							</form>
 
-							<p>You are running version <a href={"https://git.singpolyma.net/snikket-react/tree/" + GitInfo().commit.hash}>{GitInfo().commit.shortHash}</a></p>
+							<p>You are running version <a href={"https://git.singpolyma.net/snikket-react/tree/" + GitInfo().commit.hash}>{GitInfo().commit.shortHash}</a> based on Snikket SDK {snikket.VERSION}</p>
 						</MessageList.Content>
 					</MessageList>
 				)}
