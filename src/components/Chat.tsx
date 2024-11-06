@@ -891,7 +891,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						.map((result) => (
 							<Conversation
 								key={result.chatId}
-								name={result.fn}
+								name={result.displayName}
 								info={result.note}
 							>
 								<Conversation.Operations visible>
