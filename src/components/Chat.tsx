@@ -821,15 +821,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		}
 	};
 
-	document
-		.querySelectorAll(".cs-message__html-content img, .reaction img")
-		.forEach((img: HTMLImageElement) => {
-			if (img.naturalHeight === 0) {
-				const src = img.src;
-				img.src = src;
-			}
-		});
-
 	const renderConversations = search
 		? conversationSearch.search(search)
 		: conversations.map((c) => ({ item: c }));

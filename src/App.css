@@ -58,6 +58,7 @@ div.cs-message__content, div.cs-message-input__content-editor {
 
 .cs-message__html-content img {
 	height: 1em;
+	min-width: 1em;
 }
 
 .cs-conversation-header__content {
