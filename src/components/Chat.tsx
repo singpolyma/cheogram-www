@@ -56,6 +56,8 @@ import {
 	faReply,
 	faFaceSmile,
 	faAnglesDown,
+	faThumbtack,
+	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
 
 import {
@@ -1072,6 +1074,21 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 											}
 										/>
 									)}
+								<Button
+									icon={
+										<FontAwesomeIcon
+											icon={
+												activeConversation.data.chat.uiState ===
+												snikket.UiState.Pinned
+													? faThumbtackSlash
+													: faThumbtack
+											}
+											onClick={(e) =>
+												activeConversation.data.chat.togglePinned()
+											}
+										/>
+									}
+								/>
 							</ConversationHeader.Actions>
 						)}
 					</ConversationHeader>
