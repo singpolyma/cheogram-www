@@ -40,6 +40,10 @@ section.cs-message-group .call {
 	min-height: 1.5em;
 }
 
+div.cs-message__content, div.cs-message-input__content-editor {
+	white-space: normal;
+}
+
 .cs-message__content blockquote {
 	border-left: 1px solid black;
 	padding-left: 0.5em;

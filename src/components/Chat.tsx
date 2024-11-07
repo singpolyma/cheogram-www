@@ -597,6 +597,53 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	};
 
 	const [attachments, setAttachments] = useState({});
+
+	const handleChangeNode = (el: Node) => {
+		const conversation = activeConversation?.id;
+		if (el instanceof HTMLImageElement) {
+			(async function () {
+				let attachment;
+				if (el.src.startsWith("http")) {
+					let mime = "image/*";
+					let size = null;
+					try {
+						// Unfortunately this requires CORS and there is no way to get this data from the HTMLImageElement
+						// We also don't compute hashes, which we could if the fetch works but otherwise can't
+						const response = await fetch(el.src, { method: "HEAD" });
+						mime = response.headers.get("content-type");
+						size = response.headers.get("content-length");
+					} catch (e) {}
+					attachment = new snikket.ChatAttachment(
+						el.src.split("/").pop(),
+						mime,
+						size,
+						[el.src],
+						[],
+					);
+				} else {
+					const response = await fetch(el.src);
+					const blob = await response.blob();
+					const file = new File([blob], "data", { type: blob.type });
+					attachment = await snikketService.prepareAttachment(file);
+				}
+				attachments[conversation] = (attachments[conversation] || []).concat([
+					{ attachment: attachment, uri: el.src },
+				]);
+				setAttachments({ ...attachments });
+			})();
+			return "";
+		} else if (el instanceof HTMLDivElement && (el.className === "cs-message__html-content" || el.attributes.length < 1)) {
+			return Array.from(el.childNodes).map(handleChangeNode).join("") + "<br>";
+		} else if (el instanceof Element) {
+			const outer = el.outerHTML;
+			const startTag = outer.substring(0, outer.indexOf(">")+1);
+			const hasEndTag = outer.endsWith("</" + el.nodeName.toLocaleLowerCase() + ">");
+			return startTag + Array.from(el.childNodes).map(handleChangeNode).join("") + (hasEndTag ? "</" + el.nodeName.toLowerCase() + ">" : "");
+		} else {
+			return el.textContent.replace("\n", "");
+		}
+	};
+
 	const handleChange = (
 		innerHTML: string,
 		textContent: string,
@@ -609,47 +656,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		// because sendTyping method can throttle sending this event
 		// So typing event will not be send to often to the server
 		// NOTE: \u002b is a silly hack to work around https://github.com/chatscope/chat-ui-kit-react/issues/136
-		const conversation = activeConversation?.id;
 		let html = "";
 		content.forEach((el) => {
-			// TODO: This is fine for paste of single image, but paste/drop of more complex
-			// with nested images is possible and this won't handle that
-			if (el instanceof HTMLImageElement) {
-				(async function () {
-					let attachment;
-					if (el.src.startsWith("http")) {
-						let mime = "image/*";
-						let size = null;
-						try {
-							// Unfortunately this requires CORS and there is no way to get this data from the HTMLImageElement
-							// We also don't compute hashes, which we could if the fetch works but otherwise can't
-							const response = await fetch(el.src, { method: "HEAD" });
-							mime = response.headers.get("content-type");
-							size = response.headers.get("content-length");
-						} catch (e) {}
-						attachment = new snikket.ChatAttachment(
-							el.src.split("/").pop(),
-							mime,
-							size,
-							[el.src],
-							[],
-						);
-					} else {
-						const response = await fetch(el.src);
-						const blob = await response.blob();
-						const file = new File([blob], "data", { type: blob.type });
-						attachment = await snikketService.prepareAttachment(file);
-					}
-					attachments[conversation] = (attachments[conversation] || []).concat([
-						{ attachment: attachment, uri: el.src },
-					]);
-					setAttachments({ ...attachments });
-				})();
-			} else if (el instanceof Element) {
-				html += el.outerHTML;
-			} else {
-				html += el.textContent;
-			}
+			html += handleChangeNode(el);
 		});
 		html = html.replace(/^\u200b/, "");
 		setCurrentMessage(html === "<br>" ? "" : html);
