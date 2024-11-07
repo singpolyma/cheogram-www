@@ -6,7 +6,7 @@ import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
 import { Popover } from "react-tiny-popover";
 import { confirmDialog } from "primereact/confirmdialog";
-import GitInfo from 'react-git-info/macro';
+import GitInfo from "react-git-info/macro";
 
 import Modal from "react-bootstrap/Modal";
 import {
@@ -632,13 +632,22 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				setAttachments({ ...attachments });
 			})();
 			return "";
-		} else if (el instanceof HTMLDivElement && (el.className === "cs-message__html-content" || el.attributes.length < 1)) {
+		} else if (
+			el instanceof HTMLDivElement &&
+			(el.className === "cs-message__html-content" || el.attributes.length < 1)
+		) {
 			return Array.from(el.childNodes).map(handleChangeNode).join("") + "<br>";
 		} else if (el instanceof Element) {
 			const outer = el.outerHTML;
-			const startTag = outer.substring(0, outer.indexOf(">")+1);
-			const hasEndTag = outer.endsWith("</" + el.nodeName.toLocaleLowerCase() + ">");
-			return startTag + Array.from(el.childNodes).map(handleChangeNode).join("") + (hasEndTag ? "</" + el.nodeName.toLowerCase() + ">" : "");
+			const startTag = outer.substring(0, outer.indexOf(">") + 1);
+			const hasEndTag = outer.endsWith(
+				"</" + el.nodeName.toLocaleLowerCase() + ">",
+			);
+			return (
+				startTag +
+				Array.from(el.childNodes).map(handleChangeNode).join("") +
+				(hasEndTag ? "</" + el.nodeName.toLowerCase() + ">" : "")
+			);
 		} else {
 			return el.textContent.replace("\n", "");
 		}
@@ -1092,7 +1101,18 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								<button>Save</button>
 							</form>
 
-							<p>You are running version <a href={"https://git.singpolyma.net/snikket-react/tree/" + GitInfo().commit.hash}>{GitInfo().commit.shortHash}</a> based on Snikket SDK {snikket.VERSION}</p>
+							<p>
+								You are running version{" "}
+								<a
+									href={
+										"https://git.singpolyma.net/snikket-react/tree/" +
+										GitInfo().commit.hash
+									}
+								>
+									{GitInfo().commit.shortHash}
+								</a>{" "}
+								based on Snikket SDK {snikket.VERSION}
+							</p>
 						</MessageList.Content>
 					</MessageList>
 				)}

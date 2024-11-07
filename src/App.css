@@ -40,7 +40,8 @@ section.cs-message-group .call {
 	min-height: 1.5em;
 }
 
-div.cs-message__content, div.cs-message-input__content-editor {
+div.cs-message__content,
+div.cs-message-input__content-editor {
 	white-space: normal;
 }
 

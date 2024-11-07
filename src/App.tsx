@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
 import * as snikket from "snikket-sdk";
 import localForage from "localforage";
 import * as Sentry from "@sentry/browser";
-import GitInfo from 'react-git-info/macro';
+import GitInfo from "react-git-info/macro";
 
 import { stem } from "porter2";
 
@@ -273,7 +273,14 @@ function App() {
 				</section>
 				Any and all questions are welcome in the Sopranica discussion room.
 				AGPLv3,{" "}
-				<a href={"https://git.singpolyma.net/snikket-react/tree/" + GitInfo().commit.hash}>source code</a>
+				<a
+					href={
+						"https://git.singpolyma.net/snikket-react/tree/" +
+						GitInfo().commit.hash
+					}
+				>
+					source code
+				</a>
 			</>
 		);
 	}
