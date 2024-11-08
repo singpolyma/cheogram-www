@@ -334,7 +334,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (customEmoji) {
 			return <img alt="" src={customEmoji.toUri()} />;
 		} else {
-			return reaction;
+			return reaction + "\u{fe0f}";
 		}
 	};
 
