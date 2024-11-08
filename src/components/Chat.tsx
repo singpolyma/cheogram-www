@@ -636,7 +636,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			return "";
 		} else if (
 			el instanceof HTMLDivElement &&
-			(el.className === "cs-message__html-content" || el.attributes.length < 1)
+			(el.className.match(/__/) || el.attributes.length < 1)
 		) {
 			return Array.from(el.childNodes).map(handleChangeNode).join("") + "<br>";
 		} else if (el instanceof Element) {
@@ -651,7 +651,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				(hasEndTag ? "</" + el.nodeName.toLowerCase() + ">" : "")
 			);
 		} else {
-			return el.textContent.replace("\n", "");
+			return new XMLSerializer().serializeToString(el).replace("\n", "");
 		}
 	};
 
@@ -693,7 +693,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (!activeConversation) return;
 
 		const isPlainText = Array.from(content).every(
-			(node) => node.nodeName === "#text" || node.nodeName === "BR",
+			(node) => node.nodeName === "#text" || node.nodeName === "BR" || (node instanceof HTMLSpanElement && node.className === "h-card"),
 		);
 		const message = new ChatMessage({
 			id: uuidv7(),
