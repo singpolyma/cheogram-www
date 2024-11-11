@@ -636,9 +636,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			return "";
 		} else if (
 			el instanceof HTMLDivElement &&
-			(el.className.match(/__/) || el.attributes.length < 1)
+			(el.className.match(/__/) || el.attributes.length < 1 || !!(el.style as any).whiteSpaceCollapse)
 		) {
-			return Array.from(el.childNodes).map(handleChangeNode).join("") + "<br>";
+			return "<br>" + Array.from(el.childNodes).map(handleChangeNode).join("").replace("\n", "");
+		} else if (
+			el instanceof HTMLSpanElement &&
+			(el.className.match(/__/) || el.attributes.length < 1 || !!(el.style as any).whiteSpaceCollapse)
+		) {
+			return Array.from(el.childNodes).map(handleChangeNode).join("");
 		} else if (el instanceof Element) {
 			const outer = el.outerHTML;
 			const startTag = outer.substring(0, outer.indexOf(">") + 1);
@@ -651,7 +656,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				(hasEndTag ? "</" + el.nodeName.toLowerCase() + ">" : "")
 			);
 		} else {
-			return new XMLSerializer().serializeToString(el).replace("\n", "");
+			return new XMLSerializer().serializeToString(el);
 		}
 	};
 
@@ -671,7 +676,11 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		content.forEach((el) => {
 			html += handleChangeNode(el);
 		});
-		html = html.replace(/^\u200b/, "");
+		console.log("HTMLa", html);
+		// Unfortunately it seems chrome sticks your cursor at the end due to the following
+		// if you shift+enter in the middle
+		html = html.replace(/^\u200b/, "").replace(/\n/, "<br>");
+		console.log("HTML", html);
 		setCurrentMessage(html === "<br>" ? "" : html);
 		if (activeConversation) {
 			sendTyping({
