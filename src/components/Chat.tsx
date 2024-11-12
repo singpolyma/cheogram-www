@@ -189,6 +189,15 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			true,
 			activeConversation?.data?.currentThread,
 		);
+		if (activeConversation) {
+			activeConversation.data?.notifications?.forEach((notif) =>
+				notif?.close(),
+			);
+			activeConversation.data = {
+				...activeConversation.data,
+				notifications: [],
+			};
+		}
 		setReactionPopovers({});
 		if (editing) {
 			clearAttachments();

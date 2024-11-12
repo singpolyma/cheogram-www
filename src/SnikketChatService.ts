@@ -440,18 +440,24 @@ export class SnikketChatService implements IChatService {
 					(conversation.participants.length < 2 ||
 						message.text.indexOf(this.xmppClient.displayName()) >= 0)
 				) {
-					new Notification("Message from " + message.chatId(), {
+					const notif = new Notification("Message from " + message.chatId(), {
 						body: message.text,
 						tag: message.chatId(),
 						vibrate: [50, 50, 50],
 						requireInteraction: true,
-					}).addEventListener("click", (event) => {
+					});
+					notif.addEventListener("click", (event) => {
 						this.jumpTo(
 							message.chatId(),
 							message.serverId || message.localId,
 							message.timestamp,
 						);
 					});
+					conversation.data = {
+						...conversation.data,
+						notifications: conversation.data?.notifications || [],
+					};
+					conversation.data.notifications.push(notif);
 				}
 			} else {
 				this.storage.setUnread(message.chatId(), 0);
