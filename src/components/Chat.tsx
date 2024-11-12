@@ -189,15 +189,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			true,
 			activeConversation?.data?.currentThread,
 		);
-		if (activeConversation) {
-			activeConversation.data?.notifications?.forEach((notif) =>
-				notif?.close(),
-			);
-			activeConversation.data = {
-				...activeConversation.data,
-				notifications: [],
-			};
-		}
 		setReactionPopovers({});
 		if (editing) {
 			clearAttachments();
@@ -558,10 +549,13 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	if (activeConversation && !document.hidden) {
 		const mostRecentMessage = currentMessages.at(-1)?.messages.at(-1)?.data;
 		if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
-			setTimeout(
-				() => activeConversation.data.chat.markReadUpTo(mostRecentMessage),
-				0,
-			);
+			setTimeout(() => {
+				activeConversation.data.chat.markReadUpTo(mostRecentMessage);
+				activeConversation.data.notifications?.forEach((notif) =>
+					notif.close(),
+				);
+				activeConversation.data.notifications = [];
+			}, 0);
 		}
 	}
 
