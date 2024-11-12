@@ -636,12 +636,22 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			return "";
 		} else if (
 			el instanceof HTMLDivElement &&
-			(el.className.match(/__/) || el.attributes.length < 1 || !!(el.style as any).whiteSpaceCollapse)
+			(el.className.match(/__/) ||
+				el.attributes.length < 1 ||
+				!!(el.style as any).whiteSpaceCollapse)
 		) {
-			return "<br>" + Array.from(el.childNodes).map(handleChangeNode).join("").replace("\n", "");
+			return (
+				"<br>" +
+				Array.from(el.childNodes)
+					.map(handleChangeNode)
+					.join("")
+					.replace("\n", "")
+			);
 		} else if (
 			el instanceof HTMLSpanElement &&
-			(el.className.match(/__/) || el.attributes.length < 1 || !!(el.style as any).whiteSpaceCollapse)
+			(el.className.match(/__/) ||
+				el.attributes.length < 1 ||
+				!!(el.style as any).whiteSpaceCollapse)
 		) {
 			return Array.from(el.childNodes).map(handleChangeNode).join("");
 		} else if (el instanceof Element) {
@@ -702,7 +712,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (!activeConversation) return;
 
 		const isPlainText = Array.from(content).every(
-			(node) => node.nodeName === "#text" || node.nodeName === "BR" || (node instanceof HTMLSpanElement && node.className === "h-card"),
+			(node) =>
+				node.nodeName === "#text" ||
+				node.nodeName === "BR" ||
+				(node instanceof HTMLSpanElement && node.className === "h-card"),
 		);
 		const message = new ChatMessage({
 			id: uuidv7(),
