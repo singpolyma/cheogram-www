@@ -489,7 +489,11 @@ export class SnikketChatService implements IChatService {
 			for (const attachment of message.data?.attachments || []) {
 				msg.addAttachment(attachment);
 			}
-			msg.setHtml(message.content.body);
+			if (message.contentType === MessageContentType.TextHtml) {
+				msg.setHtml(message.content.body);
+			} else {
+				msg.text = message.content.body;
+			}
 			this.storage
 				.getConversation(conversationId)[0]
 				.data.chat.correctMessage(editing, msg);
