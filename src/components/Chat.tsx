@@ -695,11 +695,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		content.forEach((el) => {
 			html += handleChangeNode(el);
 		});
-		console.log("HTMLa", html);
 		// Unfortunately it seems chrome sticks your cursor at the end due to the following
 		// if you shift+enter in the middle
 		html = html.replace(/^\u200b/, "").replace(/\n/, "<br>");
-		console.log("HTML", html);
 		setCurrentMessage(html === "<br>" ? "" : html);
 		if (activeConversation) {
 			sendTyping({
