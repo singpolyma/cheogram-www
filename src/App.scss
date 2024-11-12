@@ -1,5 +1,5 @@
 .cs-message-list {
-	padding-bottom: 1em;
+	padding-bottom: 2em;
 
 	.cs-typing-indicator {
 		width: 100%;
@@ -29,6 +29,10 @@ section.cs-message-group {
 		padding-right: 0.5em;
 	}
 
+	&.cs-message-group--outgoing {
+		margin-left: 0.5em;
+	}
+
 	.call {
 		/* May be stuck in a group with other messages for now
 		 * fixing that requires changing BasicStorage to not group them
@@ -54,6 +58,10 @@ div.cs-message__content {
 	pre {
 		margin: 0;
 		white-space: pre-wrap;
+	}
+
+	img {
+		max-width: 60vw;
 	}
 
 	.cs-message__html-content img {

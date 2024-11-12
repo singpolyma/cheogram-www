@@ -514,7 +514,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					<img
 						alt="attachment"
 						src={attachment.uris[0]}
-						style={{ height: size || "10em" }}
+						style={{ maxHeight: size || "10em" }}
 					/>
 				</a>
 			);
