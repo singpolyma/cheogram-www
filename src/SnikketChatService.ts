@@ -337,7 +337,7 @@ export class SnikketChatService implements IChatService {
 			);
 		});
 
-		this.xmppClient.addChatMessageListener((message) => {
+		this.xmppClient.addChatMessageListener((message, eventType) => {
 			let status = MessageStatus.DeliveredToCloud;
 			if (message.status === snikket.MessageStatus.MessagePending)
 				status = MessageStatus.Sent;
@@ -408,6 +408,7 @@ export class SnikketChatService implements IChatService {
 				this.doStateUpdate();
 				return;
 			}
+			if (eventType != snikket.ChatMessageEvent.DeliveryEvent) return;
 
 			const [conversation] = storage.getConversation(message.chatId());
 			if (
