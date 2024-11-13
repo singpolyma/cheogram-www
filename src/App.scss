@@ -16,27 +16,27 @@
 	.jump-to-bottom.visible {
 		opacity: 1;
 	}
-}
 
-section.cs-message-group {
-	margin-left: 0.5em;
-	margin-right: 0.5em;
-	margin-top: 0;
-	margin-bottom: 0;
-
-	&.cs-message-group--incoming {
-		padding-right: 0.5em;
-	}
-
-	&.cs-message-group--outgoing {
+	section.cs-message-group {
 		margin-left: 0.5em;
-	}
+		margin-right: 0.5em;
+		margin-top: 0;
+		margin-bottom: 0;
 
-	.call {
-		/* May be stuck in a group with other messages for now
-		 * fixing that requires changing BasicStorage to not group them
-		 */
-		padding: 0.5em 0;
+		&.cs-message-group--incoming {
+			padding-right: 0.5em;
+		}
+
+		&.cs-message-group--outgoing {
+			margin-left: 0.5em;
+		}
+
+		.call {
+			/* May be stuck in a group with other messages for now
+			* fixing that requires changing BasicStorage to not group them
+			*/
+			padding: 0.5em 0;
+		}
 	}
 }
 
