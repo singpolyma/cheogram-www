@@ -330,12 +330,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	};
 
 	const renderReaction = (reaction) => {
-		const customEmoji = snikket.Hash.fromUri(reaction);
-		if (customEmoji) {
-			return <img alt="" src={customEmoji.toUri()} />;
-		} else {
-			return reaction + "\u{fe0f}";
-		}
+		return reaction.render(
+			(text) => text,
+			(alt, uri) => <img alt={alt} src={uri} />,
+		);
 	};
 
 	const conversationInfo = (c) => {
@@ -847,9 +845,12 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		];
 	};
 
-	const toggleReaction = (m, reaction) => {
-		if ((m.data.reactions.get(reaction) || []).includes(currentUser.id)) {
-			activeConversation.data.chat.removeReaction(m.data, reaction);
+	const toggleReaction = (m, reaction: snikket.Reaction) => {
+		const myReaction = (m.data.reactions.get(reaction.key) || []).find(
+			(r: snikket.Reaction) => r.senderId === currentUser.id,
+		);
+		if (myReaction) {
+			activeConversation.data.chat.removeReaction(m.data, myReaction);
 		} else {
 			activeConversation.data.chat.addReaction(m.data, reaction);
 		}
@@ -1279,7 +1280,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																			<Picker
 																				data={emojiData}
 																				onEmojiSelect={(emoji) => {
-																					toggleReaction(m, emoji.native);
+																					toggleReaction(
+																						m,
+																						new snikket.Reaction(
+																							currentUser.id,
+																							new Date().toISOString(),
+																							emoji.native,
+																						),
+																					);
 																					setReactionPopovers({
 																						...reactionPopovers,
 																						[activeConversation.id + m.id]:
@@ -1337,20 +1345,44 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 															)}
 															{messageContent(m)}
 															{[...(m.data?.reactions?.entries() || [])].map(
-																([reaction, senders]) => (
+																([key, reactions]) => (
 																	<Button
 																		border
-																		onClick={(e) => toggleReaction(m, reaction)}
-																		key={m.id + ":reaction:" + reaction}
+																		onClick={(e) =>
+																			toggleReaction(
+																				m,
+																				reactions.find(
+																					(r) => r.senderId === currentUser.id,
+																				) || reactions[0],
+																			)
+																		}
+																		key={m.id + ":reaction:" + key}
 																		className={
-																			senders.includes(currentUser.id)
+																			reactions.find(
+																				(r) => r.senderId === currentUser.id,
+																			)
 																				? "reaction mine"
 																				: "reaction"
 																		}
-																		title={senders.join("\n")}
+																		title={reactions
+																			.map(
+																				(r) =>
+																					activeConversation.data.chat.getParticipantDetails(
+																						r.senderId,
+																					).displayName +
+																					" @ " +
+																					new Date(r.timestamp).toLocaleString(
+																						[],
+																						{
+																							dateStyle: "short",
+																							timeStyle: "short",
+																						},
+																					),
+																			)
+																			.join("\n")}
 																	>
-																		{renderReaction(reaction)}{" "}
-																		{" " + senders.length}
+																		{renderReaction(reactions[0])}{" "}
+																		{" " + reactions.length}
 																	</Button>
 																),
 															)}
