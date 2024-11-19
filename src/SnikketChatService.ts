@@ -766,7 +766,7 @@ export class SnikketChatService implements IChatService {
 			};
 		}
 
-		unsub().then(() => window.location.reload());
+		unsub().then(() => setTimeout(() => window.location.reload(), 2000));
 	}
 
 	prepareAttachment(file: File) {
