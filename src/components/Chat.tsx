@@ -1344,7 +1344,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																</blockquote>
 															)}
 															{messageContent(m)}
-															{[...(m.data?.reactions?.entries() || [])].map(
+															{activeConversation && [...(m.data?.reactions?.entries() || [])].map(
 																([key, reactions]) => (
 																	<Button
 																		border
