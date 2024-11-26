@@ -1349,48 +1349,49 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																</blockquote>
 															)}
 															{messageContent(m)}
-															{activeConversation && [...(m.data?.reactions?.entries() || [])].map(
-																([key, reactions]) => (
-																	<Button
-																		border
-																		onClick={(e) =>
-																			toggleReaction(
-																				m,
+															{activeConversation &&
+																[...(m.data?.reactions?.entries() || [])].map(
+																	([key, reactions]) => (
+																		<Button
+																			border
+																			onClick={(e) =>
+																				toggleReaction(
+																					m,
+																					reactions.find(
+																						(r) =>
+																							r.senderId === currentUser.id,
+																					) || reactions[0],
+																				)
+																			}
+																			key={m.id + ":reaction:" + key}
+																			className={
 																				reactions.find(
 																					(r) => r.senderId === currentUser.id,
-																				) || reactions[0],
-																			)
-																		}
-																		key={m.id + ":reaction:" + key}
-																		className={
-																			reactions.find(
-																				(r) => r.senderId === currentUser.id,
-																			)
-																				? "reaction mine"
-																				: "reaction"
-																		}
-																		title={reactions
-																			.map(
-																				(r) =>
-																					activeConversation.data.chat.getParticipantDetails(
-																						r.senderId,
-																					).displayName +
-																					" @ " +
-																					new Date(r.timestamp).toLocaleString(
-																						[],
-																						{
+																				)
+																					? "reaction mine"
+																					: "reaction"
+																			}
+																			title={reactions
+																				.map(
+																					(r) =>
+																						activeConversation.data.chat.getParticipantDetails(
+																							r.senderId,
+																						).displayName +
+																						" @ " +
+																						new Date(
+																							r.timestamp,
+																						).toLocaleString([], {
 																							dateStyle: "short",
 																							timeStyle: "short",
-																						},
-																					),
-																			)
-																			.join("\n")}
-																	>
-																		{renderReaction(reactions[0])}{" "}
-																		{" " + reactions.length}
-																	</Button>
-																),
-															)}
+																						}),
+																				)
+																				.join("\n")}
+																		>
+																			{renderReaction(reactions[0])}{" "}
+																			{" " + reactions.length}
+																		</Button>
+																	),
+																)}
 															<div className="meta">
 																{m.data?.threadId && m.data?.threadIcon && (
 																	<img
