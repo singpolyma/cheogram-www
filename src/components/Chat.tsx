@@ -601,7 +601,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 
 	const [attachments, setAttachments] = useState({});
 
-	const handleChangeNode = (el: Node) => {
+	const handleChangeNode = (el: Node, index: number) => {
 		const conversation = activeConversation?.id;
 		if (el instanceof HTMLImageElement) {
 			(async function () {
@@ -642,7 +642,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				!!(el.style as any).whiteSpaceCollapse)
 		) {
 			return (
-				"<br>" +
+				(index > 0 ? "<br>" : "") +
 				Array.from(el.childNodes)
 					.map(handleChangeNode)
 					.join("")
@@ -684,8 +684,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		// So typing event will not be send to often to the server
 		// NOTE: \u002b is a silly hack to work around https://github.com/chatscope/chat-ui-kit-react/issues/136
 		let html = "";
-		content.forEach((el) => {
-			html += handleChangeNode(el);
+		content.forEach((el, index) => {
+			html += handleChangeNode(el, index);
 		});
 		// Unfortunately it seems chrome sticks your cursor at the end due to the following
 		// if you shift+enter in the middle
@@ -821,9 +821,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const editMessage = (m) => {
 		const content =
 			m.contentType === MessageContentType.TextPlain
-				? escapeHtml(m.content)
-				: m.data?.text;
-		setCurrentMessage(content);
+				? escapeHtml(m.content.body)
+				: DOMPurify.sanitize(m.content.body);
+		handleChange(
+			content,
+			"",
+			"",
+			new DOMParser().parseFromString(content, "text/html").childNodes,
+		);
 		attachments[activeConversation?.id] = (m.data?.attachments || []).map(
 			(attachment) => ({ attachment: attachment, uri: attachment.uris[0] }),
 		);
