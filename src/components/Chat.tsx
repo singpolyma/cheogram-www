@@ -934,17 +934,18 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								key={result.chatId}
 								name={result.displayName}
 								info={result.note}
+								onClick={(e) => snikketService.startChat(result, false)}
 							>
 								<Conversation.Operations visible>
 									{!result.caps.isChannel(result.chatId) && (
 										<AddUserButton
-											onClick={(e) => snikketService.startChat(result)}
+											onClick={(e) => snikketService.startChat(result, true)}
 										/>
 									)}
 									{result.caps.isChannel(result.chatId) && (
 										<ArrowButton
 											direction="right"
-											onClick={(e) => snikketService.startChat(result)}
+											onClick={(e) => snikketService.startChat(result, true)}
 										/>
 									)}
 								</Conversation.Operations>
