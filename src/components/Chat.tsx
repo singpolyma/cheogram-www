@@ -1038,7 +1038,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										}
 									/>
 								)}
-								{activeConversation.data.chat.callStatus() === "ongoing" && (
+								{activeConversation.data.chat.callStatus() !== "none" && (
 									<Button
 										icon={
 											<FontAwesomeIcon
