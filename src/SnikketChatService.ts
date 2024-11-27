@@ -104,21 +104,19 @@ export class SnikketChatService implements IChatService {
 			});
 			this.callNotificationHandled = false;
 			this.callNotification.addEventListener("click", (event) => {
-				this.callNotificationHandled = true;
 				session.accept();
+				this.stopCallRinging();
 			});
 			this.callNotification.addEventListener("close", (event) => {
-				this.stopCallRinging();
 				this.callNotification = null;
 				if (!this.callNotificationHandled) session.hangup();
-				this.doStateUpdate();
+				this.stopCallRinging();
 			});
 			this.doStateUpdate();
 		});
 
 		this.xmppClient.addCallRetractListener((_) => {
 			this.stopCallRinging();
-			this.doStateUpdate();
 		});
 
 		this.xmppClient.addCallRingingListener((_) => {
