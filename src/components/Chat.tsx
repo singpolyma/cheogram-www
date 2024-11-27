@@ -1029,6 +1029,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						/>
 						{activeConversation && (
 							<ConversationHeader.Actions>
+								{!activeConversation.data.chat.isTrusted() && (
+									<AddUserButton
+										onClick={(e) => {
+											activeConversation.data.chat.setTrusted(true);
+											activeConversation.data.chat.bookmark();
+										}}
+									/>
+								)}
 								{activeConversation.data.chat.dtmf() && (
 									<Button
 										icon={
