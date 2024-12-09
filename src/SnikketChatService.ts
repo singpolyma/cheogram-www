@@ -434,6 +434,7 @@ export class SnikketChatService implements IChatService {
 			if (message.isIncoming()) {
 				if (
 					conversation &&
+					message.type !== snikket.MessageType.MessageCall &&
 					(document.hidden ||
 						conversation.id !== storage.getState().activeConversation?.id) &&
 					(conversation.participants.length < 2 ||
