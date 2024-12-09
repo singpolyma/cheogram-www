@@ -86,12 +86,6 @@ export class SnikketChatService implements IChatService {
 		this.xmppClient = xmppClient;
 
 		this.xmppClient.addCallRingListener((session, chatId) => {
-			if (this.audioNotification) this.audioNotification.pause();
-			this.audioNotification = new Audio("/call.opus");
-			this.audioNotification.addEventListener("ended", () =>
-				this.audioNotification?.play(),
-			);
-			this.audioNotification.play();
 			this.callNotification = new Notification("Incoming Call", {
 				body: "From " + chatId,
 				tag: chatId,
@@ -113,6 +107,12 @@ export class SnikketChatService implements IChatService {
 				this.stopCallRinging();
 			});
 			this.doStateUpdate();
+			if (this.audioNotification) this.audioNotification.pause();
+			this.audioNotification = new Audio("/call.opus");
+			this.audioNotification.addEventListener("ended", () =>
+				this.audioNotification?.play(),
+			);
+			this.audioNotification.play();
 		});
 
 		this.xmppClient.addCallRetractListener((_) => {
