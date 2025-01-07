@@ -865,7 +865,12 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	};
 
 	const renderConversations = search
-		? conversationSearch.search(search)
+		? (search === availableChats.q
+				? availableChats.chats.filter(
+						(result) => !getConversation(result.chatId),
+					)
+				: []
+			).concat(conversationSearch.search(search))
 		: conversations.map((c) => ({ item: c }));
 	return (
 		<MainContainer responsive>
@@ -928,36 +933,37 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						</Conversation.Operations>
 					</Conversation>
 				)}
-				{search &&
-					search === availableChats.q &&
-					availableChats.chats
-						.filter((result) => !getConversation(result.chatId))
-						.map((result) => (
-							<Conversation
-								key={result.chatId}
-								name={result.displayName}
-								info={result.note}
-								onClick={(e) => snikketService.startChat(result, false)}
-							>
-								<Conversation.Operations visible>
-									{!result.caps.isChannel(result.chatId) && (
-										<AddUserButton
-											onClick={(e) => snikketService.startChat(result, true)}
-										/>
-									)}
-									{result.caps.isChannel(result.chatId) && (
-										<ArrowButton
-											direction="right"
-											onClick={(e) => snikketService.startChat(result, true)}
-										/>
-									)}
-								</Conversation.Operations>
-							</Conversation>
-						))}
 				<Virtuoso
 					totalCount={renderConversations.length}
 					itemContent={(index) => {
-						const c = renderConversations[index].item;
+						const result = renderConversations[index];
+						if (!result.item) {
+							return (
+								<Conversation
+									key={result.chatId}
+									name={result.displayName}
+									info={result.note}
+									onClick={() => snikketService.startChat(result, false)}
+								>
+									<Conversation.Operations visible>
+										{!result.caps.isChannel(result.chatId) && (
+											<AddUserButton
+												onClick={() => snikketService.startChat(result, true)}
+											/>
+										)}
+										{result.caps.isChannel(result.chatId) && (
+											<ArrowButton
+												direction="right"
+												onClick={() => snikketService.startChat(result, true)}
+											/>
+										)}
+									</Conversation.Operations>
+								</Conversation>
+							);
+						}
+
+						const c = result.item;
+
 						// Helper for getting the data of the first participant
 						const info = conversationInfo(c);
 
