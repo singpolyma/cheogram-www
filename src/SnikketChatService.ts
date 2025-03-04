@@ -815,10 +815,23 @@ export class SnikketChatService implements IChatService {
 	}
 
 	jumpTo(conversationId: string, messageId: string, messageTime: string) {
-		this.loadMessagesAround(conversationId, messageId, messageTime, () => {
+		const conversation = this.storage.getConversation(conversationId)?.[0];
+		if (!conversation) {
+			setTimeout(
+				() => this.jumpTo(conversationId, messageId, messageTime),
+				500,
+			);
+			return;
+		}
+		if (!messageId && !messageTime) {
 			this.storage.setActiveConversation(conversationId);
 			this.doStateUpdate();
-		});
+		} else {
+			this.loadMessagesAround(conversationId, messageId, messageTime, () => {
+				this.storage.setActiveConversation(conversationId);
+				this.doStateUpdate();
+			});
+		}
 	}
 
 	useMessage(message: snikket.ChatMessage) {
