@@ -1633,6 +1633,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							disabled={!activeConversation}
 							border
 							title="Thread selector"
+							style={{ fontSize: "1rem" }}
 							icon={
 								<img
 									src={
@@ -1643,7 +1644,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 											: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"
 									}
 									alt="Thread selector"
-									style={{ width: "1em" }}
+									style={{ width: "1em", height: "1em" }}
 								/>
 							}
 						/>
