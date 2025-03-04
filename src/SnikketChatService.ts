@@ -805,6 +805,15 @@ export class SnikketChatService implements IChatService {
 		});
 	}
 
+	acceptCall(conversationId: string) {
+		const conversation = this.storage.getConversation(conversationId)?.[0];
+		if (!conversation) {
+			setTimeout(() => this.acceptCall(conversationId), 500);
+			return;
+		}
+		conversation.data.chat.acceptCall();
+	}
+
 	jumpTo(conversationId: string, messageId: string, messageTime: string) {
 		this.loadMessagesAround(conversationId, messageId, messageTime, () => {
 			this.storage.setActiveConversation(conversationId);
