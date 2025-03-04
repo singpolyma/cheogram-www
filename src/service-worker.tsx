@@ -83,14 +83,36 @@ self.addEventListener("push", (event: PushEvent) => {
 	const raw = event.data.text();
 	const notif = snikket.Push.receive(raw, persistence);
 	event.waitUntil(
-		self.registration.showNotification(notif.title, {
-			lang: notif.lang,
-			body: notif.body,
-			tag: notif.accountId + ">" + notif.chatId,
-			image: notif.imageUri,
-			timestamp: notif.timestamp ? new Date(notif.timestamp).getTime() : null,
-			data: { ...notif, raw: raw },
-		}),
+		(async () => {
+			const tag =
+				notif.accountId +
+				">" +
+				notif.chatId +
+				(notif.type === snikket.MessageType.MessageCall ? ">call" : "");
+			if (notif.type === snikket.MessageType.MessageCall) {
+				const notifs = await self.registration.getNotifications({ tag: tag });
+				if (notifs.length > 0) return; // Already notified
+				// We could check session id here, but we only do call control per chat right now in UI anyway
+				// NOTE: if you fail to notify 3 push in a row on iOS they de-register you
+			}
+			await self.registration.showNotification(notif.title, {
+				lang: notif.lang,
+				body:
+					notif.type === snikket.MessageType.MessageCall &&
+					notif.callStatus === "propose"
+						? "From " + notif.chatId
+						: notif.body,
+				tag: tag,
+				image: notif.imageUri,
+				timestamp: notif.timestamp ? new Date(notif.timestamp).getTime() : null,
+				vibrate:
+					notif.type === snikket.MessageType.MessageCall
+						? [50, 100, 50, 100]
+						: [50, 50, 50],
+				requireInteraction: true,
+				data: { ...notif, raw: raw },
+			});
+		})(),
 	);
 });
 
@@ -99,19 +121,51 @@ self.addEventListener("notificationclick", (event: NotificationEvent) => {
 	event.waitUntil(
 		self.clients.matchAll({ type: "window" }).then((clientList) => {
 			for (const client of clientList) {
-				client.postMessage({
-					event: "notificationclick",
-					data: event.notification.data,
-				});
-				client.focus();
+				setTimeout(
+					// on iOS PWA this may be not quite loaded yet
+					() =>
+						client.postMessage({
+							event: "notificationclick",
+							data: event.notification.data,
+						}),
+					500,
+				);
+				try {
+					client.focus();
+				} catch (e) {}
 				return;
 			}
 			return self.clients.openWindow("/").then((client) => {
-				client.postMessage({
-					event: "notificationclick",
-					data: event.notification.data,
-				});
+				setTimeout(
+					// Wait for client to register event handler
+					() =>
+						client.postMessage({
+							event: "notificationclick",
+							data: event.notification.data,
+						}),
+					500,
+				);
 			});
+		}),
+	);
+});
+
+self.addEventListener("notificationclose", (event: NotificationEvent) => {
+	event.notification.close();
+	event.waitUntil(
+		self.clients.matchAll({ type: "window" }).then((clientList) => {
+			for (const client of clientList) {
+				setTimeout(
+					// on iOS PWA this may be not quite loaded yet
+					() =>
+						client.postMessage({
+							event: "notificationclose",
+							data: event.notification.data,
+						}),
+					500,
+				);
+				return;
+			}
 		}),
 	);
 });
