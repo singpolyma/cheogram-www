@@ -183,7 +183,13 @@ function App() {
 						value={state.currentUser.id}
 						disabled
 					/>
-					<input name="password" type="password" placeholder="Password" />
+					<input
+						name="password"
+						type="password"
+						placeholder="Password"
+						autoFocus={true}
+						autoComplete="current-password"
+					/>
 					<button>Continue</button>
 				</form>
 			</>
