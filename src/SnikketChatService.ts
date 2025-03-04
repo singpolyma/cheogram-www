@@ -655,6 +655,7 @@ export class SnikketChatService implements IChatService {
 			const firstGroup = groups[0];
 
 			if (
+				firstGroup?.messages?.length < 5 &&
 				firstGroup?.sender?.id === message.sender.id &&
 				(firstGroup?.messages?.[0] as any)?.data?.threadId ===
 					message.data?.threadId
