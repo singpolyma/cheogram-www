@@ -716,9 +716,10 @@ export class SnikketChatService implements IChatService {
 		const messageTime = message?.createdTime;
 		const conversationData =
 			this.storage.getConversation(conversationId)?.[0]?.data;
-		conversationData?.chat?.getMessagesBefore(
+		const chat: snikket.Chat = conversationData?.chat;
+		chat?.getMessagesBefore(
 			messageId,
-			messageTime,
+			messageTime?.toISOString(),
 			(messages) => {
 				messages.reverse().forEach((message) => {
 					this.prependMessage(this.useMessage(message), conversationId);
@@ -742,13 +743,13 @@ export class SnikketChatService implements IChatService {
 		const messageId = message?.id;
 		const messageTime = message?.createdTime;
 		if (!messageId) return; // Can't get after nothing that's just beginning of time
-		const conversationData =
-			this.storage.getConversation(conversationId)?.[0]?.data;
-		if (conversationData.loadedToEnd) return;
+		const conversation = this.storage.getConversation(conversationId)?.[0];
+		if (conversation?.data?.loadedToEnd) return;
 		this.loadingMessagesFor.add(conversationId);
-		conversationData?.chat?.getMessagesAfter(
+		const chat: snikket.Chat = conversation?.data?.chat;
+		chat?.getMessagesAfter(
 			messageId,
-			messageTime,
+			messageTime?.toISOString(),
 			(messages) => {
 				messages.forEach((message) => {
 					this.storage.addMessage(
@@ -757,7 +758,8 @@ export class SnikketChatService implements IChatService {
 						false,
 					);
 				});
-				if (messages.length === 0) conversationData.loadedToEnd = true;
+				if (messages.length === 0 && conversation?.data)
+					conversation.data.loadedToEnd = true;
 				this.loadingMessagesFor.delete(conversationId);
 				if (messages.length > 0) this.doStateUpdate();
 			},
