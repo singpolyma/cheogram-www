@@ -754,7 +754,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		});
 		// Unfortunately it seems chrome sticks your cursor at the end due to the following
 		// if you shift+enter in the middle
-		html = html.replace(/^\u200b/, "").replace(/\n/, "<br>");
+		html = html.replace(/^\u200b|\u200b$/, "").replace(/\n/, "<br>");
 		setCurrentMessage(html === "<br>" ? "" : html);
 		if (activeConversation) {
 			sendTyping({
@@ -786,7 +786,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			content: {
 				body: (isPlainText ? innerText : innerHTML)
 					.replace(/\n$/, "")
-					.replace(/^\u200b/, ""),
+					.replace(/^\u200b|\u200b$/, ""),
 			},
 			contentType: isPlainText
 				? MessageContentType.TextPlain
