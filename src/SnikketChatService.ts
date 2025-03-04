@@ -772,40 +772,37 @@ export class SnikketChatService implements IChatService {
 		messageTime: string,
 		callback?: () => void,
 	) {
-		if (this.loadingMessagesFor.has(conversationId)) return;
+		if (this.loadingMessagesFor.has(conversationId)) {
+			return;
+		}
 		this.loadingMessagesFor.add(conversationId);
 
 		const conversation = this.storage.getConversation(conversationId)?.[0];
-		if (!conversation)
+		if (!conversation) {
+			this.loadingMessagesFor.delete(conversationId);
 			throw new Error(
 				"Tried to load messages into a nonexistent conversation " +
 					conversationId,
 			);
+		}
 		conversation.data = { ...conversation?.data, loadedToEnd: false };
 		this.storage.removeMessagesFromConversation(conversationId);
 
-		conversation.data?.chat?.getMessagesAround(
-			messageId,
-			messageTime,
-			(messages) => {
-				messages.forEach((message, index) => {
-					this.storage.addMessage(
-						this.useMessage(message),
-						conversationId,
-						false,
-					);
+		const chat: snikket.Chat = conversation.data?.chat;
+		chat?.getMessagesAround(messageId, messageTime, (messages) => {
+			messages.reverse().forEach((message) => {
+				this.prependMessage(this.useMessage(message), conversationId);
+			});
+			this.loadingMessagesFor.delete(conversationId);
+			this.storage
+				.getState()
+				.messages[conversationId]?.forEach((group, idx) => {
+					const [m] = group.getMessage(messageId);
+					if (m) conversation.data.jumpToIndex = idx;
 				});
-				this.storage
-					.getState()
-					.messages[conversationId].forEach((group, idx) => {
-						const [m] = group.getMessage(messageId);
-						if (m) conversation.data.jumpToIndex = idx;
-					});
-				delete conversation.data.scrollRange;
-				this.loadingMessagesFor.delete(conversationId);
-				callback ? callback() : this.doStateUpdate();
-			},
-		);
+			delete conversation.data.scrollRange;
+			callback ? callback() : this.doStateUpdate();
+		});
 	}
 
 	jumpTo(conversationId: string, messageId: string, messageTime: string) {
