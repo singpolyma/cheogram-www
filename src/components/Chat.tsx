@@ -79,6 +79,16 @@ import { Virtuoso } from "react-virtuoso";
 
 import * as snikket from "snikket-sdk";
 
+declare global {
+	// Support for `Array.prototype.findLast` ships with v5.0: https://github.com/microsoft/TypeScript/issues/48829
+	interface Array<T> {
+		findLast(
+			predicate: (element: T, index: number, array: T[]) => unknown,
+			thisArg?: any,
+		): T | undefined;
+	}
+}
+
 snikket.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
 
@@ -147,6 +157,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 
 	const messageList = useRef(null);
 	const previousConversation = useRef(null);
+	const currentlyShowing = useRef([]);
 	const [reactionPopovers, setReactionPopovers] = useState({});
 	const [showSidebar, setShowSidebar] = useState(true);
 	const [replyTo, setReplyTo] = useState(null);
@@ -154,6 +165,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const [searchMessages, setSearchMessages] = useState(false);
 	const [searchMessageResults, setSearchMessageResults] = useState([]);
 	const [editChatName, setEditChatName] = useState(false);
+	const [readUpTo, setReadUpTo] = useState(undefined);
 
 	// When conversation has changed
 	useEffect(() => {
@@ -179,6 +191,12 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				removeMessagesFromConversation(previousConversation.current.id);
 			}
 		}
+		const upTo = activeConversation?.data?.chat?.readUpTo();
+		setReadUpTo(
+			upTo !== activeConversation?.data?.chat?.lastMessageId()
+				? upTo
+				: undefined,
+		);
 		activeConversation?.data?.chat?.setActive(
 			true,
 			activeConversation?.data?.currentThread,
@@ -238,6 +256,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				2;
 			if (atBottom !== stillAtBottom) setAtBottom(stillAtBottom);
 		}
+	};
+
+	const onItemsRendered = (items) => {
+		currentlyShowing.current = items;
 	};
 
 	const inputRef = useRef();
@@ -547,7 +569,12 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		activeConversation && conversationInfo(activeConversation);
 
 	if (activeConversation && !document.hidden) {
-		const mostRecentMessage = currentMessages.at(-1)?.messages.at(-1)?.data;
+		const showingMessages = currentlyShowing.current.findLast((g) =>
+			g.data?.messages?.findLast((m) => m.data.serverId),
+		)?.data?.messages;
+		const mostRecentMessage = showingMessages
+			? showingMessages.findLast((m) => m.data.serverId)?.data
+			: null;
 		if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
 			setTimeout(() => {
 				activeConversation.data.chat.markReadUpTo(mostRecentMessage);
