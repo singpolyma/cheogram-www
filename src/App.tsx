@@ -77,15 +77,6 @@ localForage.ready().then(() => {
 	(window as any).mediaStore = mediaStore;
 });
 
-// catch it if we're on login screen or something
-if (navigator.serviceWorker) {
-	navigator.serviceWorker.addEventListener("message", (event) => {
-		if (event.data.event === "notificationclick") {
-			storage.setActiveConversation(event.data.data.chatId);
-		}
-	});
-}
-
 function App() {
 	const state = storage.getState();
 	const [xmppClient, setXmppClient] = useState(undefined);
@@ -130,13 +121,54 @@ function App() {
 		})();
 	}, []);
 
-	function login(accountId) {
+	useEffect(() => {
+		if (!navigator.serviceWorker) return;
+		const handler = (event) => {
+			if (event.data.event === "notificationclick") {
+				console.log("NOTIF", event.data.data, xmppClient);
+				if (xmppClient && event.data.data.accountId !== xmppClient.accountId())
+					return;
+				if (!xmppClient) login(event.data.data.accountId);
+				storage.setActiveConversation(event.data.data.chatId);
+				if (event.data.data.type === snikket.MessageType.MessageCall) {
+					services[event.data.data.accountId]?.stopCallRinging();
+					if (event.data.data.callStatus === "propose") {
+						setTimeout(
+							() =>
+								services[event.data.data.accountId]?.acceptCall(
+									event.data.data.chatId,
+								),
+							100,
+						);
+					}
+					services[event.data.data.accountId]?.doStateUpdate();
+				} else {
+					services[event.data.data.accountId]?.jumpTo(
+						event.data.data.chatId,
+						event.data.data.messageId,
+						event.data.data.timestamp,
+					);
+				}
+			}
+			if (event.data.event === "notificationclose") {
+				console.log("NOTIFCLOSE", event.data.data);
+				if (event.data.data.type === snikket.MessageType.MessageCall) {
+					services[event.data.data.accountId]?.stopCallRinging();
+				}
+			}
+		};
+		navigator.serviceWorker.addEventListener("message", handler);
+
+		return () =>
+			navigator.serviceWorker.removeEventListener("message", handler);
+	}, [xmppClient]);
+
+	function login(accountId: string) {
 		setLoading(navigator.onLine);
 		const newXmppClient = new snikket.Client(accountId, persistence);
 		newXmppClient.addPasswordNeededListener((_) => {
 			setNeedPassword(true);
 		});
-		setXmppClient(newXmppClient);
 		storage.addUser(
 			new User({
 				id: accountId,
@@ -169,6 +201,7 @@ function App() {
 				newXmppClient.setInForeground();
 			}
 		});
+		setXmppClient(newXmppClient);
 	}
 
 	function usePassword(e) {

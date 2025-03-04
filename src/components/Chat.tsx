@@ -143,14 +143,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				);
 			});
 		});
-
-		if (navigator.serviceWorker) {
-			navigator.serviceWorker.addEventListener("message", (event) => {
-				if (event.data.event === "notificationclick") {
-					setActiveConversation(event.data.data.chatId);
-				}
-			});
-		}
 	}, []);
 
 	const messageList = useRef(null);
