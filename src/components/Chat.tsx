@@ -182,6 +182,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			activeConversation?.id !== previousConversation.current.id
 		) {
 			const prevData = previousConversation.current.data || {};
+			delete prevData.jumpToIndex;
 			prevData?.chat?.setActive(false, prevData?.currentThread);
 			if (
 				Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) <
@@ -225,14 +226,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	}, [activeConversation]);
 
 	let jumpTo = null;
-	if (
-		activeConversation &&
-		activeConversation?.data?.jumpToIndex &&
-		messageList.current
-	) {
+	if (activeConversation && activeConversation?.data?.jumpToIndex) {
 		jumpTo = activeConversation.data.jumpToIndex;
-		setTimeout(() => delete activeConversation.data.jumpToIndex, 500);
-		messageList.current.scrollToIndex({ index: jumpTo });
+		// messageList?.current?.scrollToIndex({ index: jumpTo });
 	}
 
 	const jumpToBottom = () => {
