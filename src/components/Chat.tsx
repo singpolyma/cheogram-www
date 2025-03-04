@@ -420,23 +420,28 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (search) {
 			if (searchMessages) {
 				let results = [];
-				persistence.searchMessages(null, null, search, (q, message) => {
-					if (!searchMessages || q !== search || !message) return false;
-					const m = snikketService.useMessage(message);
-					const group = new MessageGroupData({
-						id: snikketService.storage.groupIdGenerator(),
-						sender: m.sender,
-						direction: m.direction,
-					});
-					group.addMessage(m);
-					results = [group, ...results].sort(
-						(x, y) =>
-							x.messages[0].createdTime.getTime() -
-							y.messages[0].createdTime.getTime(),
-					);
-					setSearchMessageResults(results);
-					return true; // Continue searching
-				});
+				persistence.searchMessages(
+					snikketService.accountId(),
+					null,
+					search,
+					(q, message) => {
+						if (!searchMessages || q !== search || !message) return false;
+						const m = snikketService.useMessage(message);
+						const group = new MessageGroupData({
+							id: snikketService.storage.groupIdGenerator(),
+							sender: m.sender,
+							direction: m.direction,
+						});
+						group.addMessage(m);
+						results = [group, ...results].sort(
+							(x, y) =>
+								x.messages[0].createdTime.getTime() -
+								y.messages[0].createdTime.getTime(),
+						);
+						setSearchMessageResults(results);
+						return true; // Continue searching
+					},
+				);
 			} else {
 				snikketService.findAvailableChats(search, (q, chats) => {
 					if (search === q) setAvailableChats({ q: q, chats: chats });
@@ -1063,12 +1068,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									placeholderUri={info.placeholder}
 									displayName={info.fn}
 								/>
-								<Conversation.Operations visible>
-									<Button
-										icon={<FontAwesomeIcon icon={faXmark} />}
-										onClick={(e) => c.data.chat?.close()}
-									/>
-								</Conversation.Operations>
 							</Conversation>
 						);
 					}}
@@ -1193,7 +1192,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 												icon={faPhoneVolume}
 												onClick={(e) => {
 													activeConversation.data.chat.acceptCall();
-													snikketService.stopCallRinging();
+													snikketService.stopCallRinging(activeConversation.id);
 												}}
 											/>
 										}
@@ -1240,6 +1239,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										/>
 									}
 								/>
+								<Button
+									icon={<FontAwesomeIcon icon={faXmark} />}
+									onClick={(e) => activeConversation.data.chat.close()}
+								/>
 							</ConversationHeader.Actions>
 						)}
 					</ConversationHeader>
@@ -1281,286 +1284,337 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								</a>{" "}
 								based on Snikket SDK {snikket.VERSION}
 							</p>
+							{(window as any).mylog.map((l) => (
+								<p>{l}</p>
+							))}
 						</MessageList.Content>
 					</MessageList>
 				)}
 				{(activeConversation || searchMessages) && (
 					<div {...({} as any)} as={MessageList} className="cs-message-list">
-						<Virtuoso
-							key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`}
-							ref={messageList}
-							followOutput={true}
-							alignToBottom={true}
-							startReached={onYReachStart}
-							endReached={onYReachEnd}
-							rangeChanged={onMessagesRangeChanged}
-							firstItemIndex={
-								Number.MAX_SAFE_INTEGER - displayMessageGroups.length
-							}
-							initialTopMostItemIndex={
-								jumpTo
-									? jumpTo
-									: (activeConversation?.data?.scrollRange?.startIndex || -1) >=
-										  0
-										? displayMessageGroups.length -
-											(Number.MAX_SAFE_INTEGER -
-												(activeConversation?.data?.scrollRange?.startIndex ||
-													0))
-										: Number.MAX_SAFE_INTEGER
-							}
-							data={displayMessageGroups}
-							itemContent={(index, g) => (
-								<MessageGroup
-									key={g.id}
-									direction={g.direction}
-									sender={g.sender?.id}
-								>
-									{(!activeConversation ||
-										activeConversation.participants.length > 1 ||
-										(g.sender?.id !== activeConversation.id &&
-											g.direction === MessageDirection.Incoming)) && (
-										<AvatarWithPlaceholder
-											as={Avatar}
-											photoUri={getUser(g.sender?.id)?.avatar}
-											placeholderUri={
-												getUser(g.sender?.id)?.data?.placeholderUri
-											}
-											displayName={getUser(g.sender?.id)?.username}
-											onClick={() => avatarClick(g)}
-										/>
-									)}
-									<MessageGroup.Messages>
-										{g.messages.map(
-											(m: ChatMessage<MessageContentType, any>) =>
-												m.data?.type === snikket.MessageType.MessageCall ? (
-													renderCall(m.data)
-												) : (
-													<Message
-														onClick={() => setSelectedThread(m.data?.threadId)}
-														key={m.id}
-														model={{
-															direction: m.direction,
-															position: "normal",
-														}}
-														className={m.id === readUpTo ? "read-up-to" : m.id}
-													>
-														{activeConversation && (
-															<Message.Header
-																{...({} as any)}
-																ref={(el) =>
-																	(toolbarRefs.current[
-																		activeConversation.id + m.id
-																	] = el)
-																}
-															>
-																<div
-																	className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}
-																	data-id={m.id}
+						{displayMessageGroups.length > 0 && (
+							<Virtuoso
+								key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`}
+								ref={messageList}
+								followOutput={true}
+								alignToBottom={true}
+								startReached={onYReachStart}
+								endReached={onYReachEnd}
+								rangeChanged={onMessagesRangeChanged}
+								itemsRendered={onItemsRendered}
+								firstItemIndex={
+									Number.MAX_SAFE_INTEGER - displayMessageGroups.length
+								}
+								initialTopMostItemIndex={
+									jumpTo
+										? jumpTo
+										: (activeConversation?.data?.scrollRange?.startIndex ||
+													-1) >= 0
+											? displayMessageGroups.length -
+												(Number.MAX_SAFE_INTEGER -
+													(activeConversation?.data?.scrollRange?.startIndex ||
+														0))
+											: { index: "LAST" }
+								}
+								data={displayMessageGroups}
+								itemContent={(index, g) => (
+									<MessageGroup
+										key={g.id}
+										direction={g.direction}
+										sender={g.sender?.id}
+									>
+										{(!activeConversation ||
+											activeConversation.participants.length > 1 ||
+											(g.sender?.id !== activeConversation.id &&
+												g.direction === MessageDirection.Incoming)) && (
+											<AvatarWithPlaceholder
+												as={Avatar}
+												photoUri={getUser(g.sender?.id)?.avatar}
+												placeholderUri={
+													getUser(g.sender?.id)?.data?.placeholderUri
+												}
+												displayName={getUser(g.sender?.id)?.username}
+												onClick={() => avatarClick(g)}
+											/>
+										)}
+										<MessageGroup.Messages>
+											{g.messages.map(
+												(m: ChatMessage<MessageContentType, any>) =>
+													m.data?.type === snikket.MessageType.MessageCall ? (
+														renderCall(m.data)
+													) : (
+														<Message
+															onClick={() =>
+																setSelectedThread(m.data?.threadId)
+															}
+															key={m.id}
+															model={{
+																direction: m.direction,
+																position: "normal",
+															}}
+															className={
+																m.id === readUpTo ? "read-up-to" : m.id
+															}
+														>
+															{activeConversation && (
+																<Message.Header
+																	{...({} as any)}
+																	ref={(el) =>
+																		(toolbarRefs.current[
+																			activeConversation.id + m.id
+																		] = el)
+																	}
 																>
-																	{m.direction ===
-																		MessageDirection.Outgoing && (
-																		<Button
-																			icon={
-																				<FontAwesomeIcon
-																					icon={faPenToSquare}
-																					onClick={(e) => editMessage(m)}
-																				/>
-																			}
-																		/>
-																	)}
-																	<Button
-																		icon={
-																			<FontAwesomeIcon
-																				icon={faReply}
-																				onClick={(e) => {
-																					setReplyTo(m);
-																					setSelectedThread(m.data?.threadId);
-																				}}
-																			/>
-																		}
-																	/>
-																	<Popover
-																		isOpen={
-																			reactionPopovers[
-																				activeConversation.id + m.id
-																			]
-																		}
-																		parentElement={
-																			toolbarRefs.current[
-																				activeConversation.id + m.id
-																			] || window.document.body
-																		}
-																		onClickOutside={(e) =>
-																			setReactionPopovers({
-																				...reactionPopovers,
-																				[activeConversation.id + m.id]: false,
-																			})
-																		}
-																		align="start"
-																		positions={[
-																			"bottom",
-																			"top",
-																			"left",
-																			"right",
-																		]}
-																		containerStyle={{ zIndex: "1000" }}
-																		content={
-																			<Picker
-																				data={emojiData}
-																				onEmojiSelect={(emoji) => {
-																					toggleReaction(
-																						m,
-																						new snikket.Reaction(
-																							currentUser.id,
-																							new Date().toISOString(),
-																							emoji.native,
-																						),
-																					);
-																					setReactionPopovers({
-																						...reactionPopovers,
-																						[activeConversation.id + m.id]:
-																							false,
-																					});
-																				}}
-																			/>
-																		}
+																	<div
+																		className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}
+																		data-id={m.id}
 																	>
-																		<span>
+																		{m.direction ===
+																			MessageDirection.Outgoing && (
 																			<Button
 																				icon={
 																					<FontAwesomeIcon
-																						icon={faFaceSmile}
-																						onClick={(e) =>
-																							setReactionPopovers({
-																								...reactionPopovers,
-																								[activeConversation.id + m.id]:
-																									!reactionPopovers[
-																										activeConversation.id + m.id
-																									],
-																							})
-																						}
+																						icon={faPenToSquare}
+																						onClick={(e) => editMessage(m)}
 																					/>
 																				}
 																			/>
-																		</span>
-																	</Popover>
-																</div>
-															</Message.Header>
-														)}
-														<Message.CustomContent>
-															{searchMessages && (
-																<Button
-																	border
-																	onClick={(e) =>
-																		snikketService.jumpTo(
-																			m.data?.chatId(),
-																			m.id,
-																			m.data.timestamp,
-																		)
-																	}
-																>
-																	jump
-																</Button>
-															)}
-															{m.data?.replyToMessage && (
-																<blockquote className="u-in-reply-to">
-																	{messageContent(
-																		chatMessageFromSnikketMessage(
-																			m.data.replyToMessage,
-																		),
-																	)}
-																</blockquote>
-															)}
-															{messageContent(m)}
-															{activeConversation &&
-																[...(m.data?.reactions?.entries() || [])].map(
-																	([key, reactions]) => (
+																		)}
 																		<Button
-																			border
-																			onClick={(e) =>
-																				toggleReaction(
-																					m,
+																			icon={
+																				<FontAwesomeIcon
+																					icon={faReply}
+																					onClick={(e) => {
+																						setReplyTo(m);
+																						setSelectedThread(m.data?.threadId);
+																					}}
+																				/>
+																			}
+																		/>
+																		<Popover
+																			isOpen={
+																				reactionPopovers[
+																					activeConversation.id + m.id
+																				]
+																			}
+																			parentElement={
+																				toolbarRefs.current[
+																					activeConversation.id + m.id
+																				] || window.document.body
+																			}
+																			onClickOutside={(e) =>
+																				setReactionPopovers({
+																					...reactionPopovers,
+																					[activeConversation.id + m.id]: false,
+																				})
+																			}
+																			align="start"
+																			positions={[
+																				"bottom",
+																				"top",
+																				"left",
+																				"right",
+																			]}
+																			containerStyle={{ zIndex: "1000" }}
+																			content={
+																				<Picker
+																					data={emojiData}
+																					maxFrequentRows={1}
+																					onEmojiSelect={(emoji) => {
+																						toggleReaction(
+																							m,
+																							new snikket.Reaction(
+																								currentUser.id,
+																								new Date().toISOString(),
+																								emoji.native,
+																							),
+																						);
+																						setReactionPopovers({
+																							...reactionPopovers,
+																							[activeConversation.id + m.id]:
+																								false,
+																						});
+																					}}
+																				/>
+																			}
+																		>
+																			<span>
+																				<Button
+																					icon={
+																						<FontAwesomeIcon
+																							icon={faFaceSmile}
+																							onClick={(e) =>
+																								setReactionPopovers({
+																									...reactionPopovers,
+																									[activeConversation.id +
+																									m.id]:
+																										!reactionPopovers[
+																											activeConversation.id +
+																												m.id
+																										],
+																								})
+																							}
+																						/>
+																					}
+																				/>
+																			</span>
+																		</Popover>
+																		{canShare(m) && (
+																			<Button
+																				icon={
+																					<FontAwesomeIcon
+																						icon={faShareNodes}
+																						onClick={() => {
+																							share(m);
+																						}}
+																					/>
+																				}
+																			/>
+																		)}
+																	</div>
+																</Message.Header>
+															)}
+															<Message.CustomContent>
+																{searchMessages && (
+																	<Button
+																		border
+																		onClick={(e) =>
+																			snikketService.jumpTo(
+																				m.data?.chatId(),
+																				m.id,
+																				m.data.timestamp,
+																			)
+																		}
+																	>
+																		jump
+																	</Button>
+																)}
+																{m.data?.replyToMessage && (
+																	<>
+																		<Button
+																			icon={
+																				<FontAwesomeIcon
+																					icon={faReply}
+																					onClick={(e) => {
+																						setReplyTo(m);
+																						setSelectedThread(m.data?.threadId);
+																					}}
+																				/>
+																			}
+																			onClick={() =>
+																				snikketService.jumpTo(
+																					activeConversation.id,
+																					m.data.replyToMessage.serverId,
+																					m.data.replyToMessage.timestamp,
+																				)
+																			}
+																		>
+																			{
+																				getUser(
+																					m.data.replyToMessage.senderId(),
+																				)?.username
+																			}
+																		</Button>
+																		<blockquote className="u-in-reply-to">
+																			{messageContent(
+																				chatMessageFromSnikketMessage(
+																					m.data.replyToMessage,
+																				),
+																			)}
+																		</blockquote>
+																	</>
+																)}
+																{messageContent(m)}
+																{activeConversation &&
+																	[...(m.data?.reactions?.entries() || [])].map(
+																		([key, reactions]) => (
+																			<Button
+																				border
+																				onClick={(e) =>
+																					toggleReaction(
+																						m,
+																						reactions.find(
+																							(r) =>
+																								r.senderId === currentUser.id,
+																						) || reactions[0],
+																					)
+																				}
+																				key={m.id + ":reaction:" + key}
+																				className={
 																					reactions.find(
 																						(r) =>
 																							r.senderId === currentUser.id,
-																					) || reactions[0],
-																				)
-																			}
-																			key={m.id + ":reaction:" + key}
-																			className={
-																				reactions.find(
-																					(r) => r.senderId === currentUser.id,
-																				)
-																					? "reaction mine"
-																					: "reaction"
-																			}
-																			title={reactions
-																				.map(
-																					(r) =>
-																						activeConversation.data.chat.getParticipantDetails(
-																							r.senderId,
-																						).displayName +
-																						" @ " +
-																						new Date(
-																							r.timestamp,
-																						).toLocaleString([], {
-																							dateStyle: "short",
-																							timeStyle: "short",
-																						}),
-																				)
-																				.join("\n")}
-																		>
-																			{renderReaction(reactions[0])}{" "}
-																			{" " + reactions.length}
-																		</Button>
-																	),
-																)}
-															<div className="meta">
-																{m.data?.threadId && m.data?.threadIcon && (
-																	<img
-																		src={m.data.threadIcon()}
-																		alt="thread indicator"
-																		className="thread"
-																	/>
-																)}
-																{m.data?.timestamp && (
-																	<time dateTime={m.data?.timestamp}>
-																		{new Date(m.data?.timestamp).toLocaleString(
-																			[],
-																			{
+																					)
+																						? "reaction mine"
+																						: "reaction"
+																				}
+																				title={reactions
+																					.map(
+																						(r) =>
+																							activeConversation.data.chat.getParticipantDetails(
+																								r.senderId,
+																							).displayName +
+																							" @ " +
+																							new Date(
+																								r.timestamp,
+																							).toLocaleString([], {
+																								dateStyle: "short",
+																								timeStyle: "short",
+																							}),
+																					)
+																					.join("\n")}
+																			>
+																				{renderReaction(reactions[0])}{" "}
+																				{" " + reactions.length}
+																			</Button>
+																		),
+																	)}
+																<div className="meta">
+																	{m.data?.threadId && m.data?.threadIcon && (
+																		<img
+																			src={m.data.threadIcon()}
+																			alt="thread indicator"
+																			className="thread"
+																		/>
+																	)}
+																	{m.data?.timestamp && (
+																		<time dateTime={m.data?.timestamp}>
+																			{new Date(
+																				m.data?.timestamp,
+																			).toLocaleString([], {
 																				dateStyle: "short",
 																				timeStyle: "short",
-																			},
-																		)}
-																	</time>
-																)}
-															</div>
-														</Message.CustomContent>
-														{m.direction === MessageDirection.Outgoing && (
-															<Message.Footer style={{ display: "block" }}>
-																{statusStrings[m.status]}
-															</Message.Footer>
-														)}
-														{m.data?.versions?.length > 0 && (
-															<Message.Footer style={{ display: "block" }}>
-																Edited {m.data.versions.length - 1} times
-															</Message.Footer>
-														)}
-													</Message>
-												),
-										)}
-									</MessageGroup.Messages>
-									{(!activeConversation ||
-										activeConversation.participants.length > 1 ||
-										g.sender?.id !== activeConversation.id) &&
-										g.direction === MessageDirection.Incoming && (
-											<MessageGroup.Footer>
-												{getUser(g.sender?.id)?.username}
-											</MessageGroup.Footer>
-										)}
-								</MessageGroup>
-							)}
-						/>
+																			})}
+																		</time>
+																	)}
+																</div>
+															</Message.CustomContent>
+															{m.direction === MessageDirection.Outgoing && (
+																<Message.Footer style={{ display: "block" }}>
+																	{statusStrings[m.status]}
+																</Message.Footer>
+															)}
+															{m.data?.versions?.length > 0 && (
+																<Message.Footer style={{ display: "block" }}>
+																	Edited {m.data.versions.length - 1} times
+																</Message.Footer>
+															)}
+														</Message>
+													),
+											)}
+										</MessageGroup.Messages>
+										{(!activeConversation ||
+											activeConversation.participants.length > 1 ||
+											g.sender?.id !== activeConversation.id) &&
+											g.direction === MessageDirection.Incoming && (
+												<MessageGroup.Footer>
+													{getUser(g.sender?.id)?.username}
+												</MessageGroup.Footer>
+											)}
+									</MessageGroup>
+								)}
+							/>
+						)}
 						{getTypingIndicator()}
 						<Button
 							className={"jump-to-bottom " + (atBottom ? "" : "visible")}
