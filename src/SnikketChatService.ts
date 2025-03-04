@@ -133,10 +133,12 @@ export class SnikketChatService implements IChatService {
 				}),
 			);
 
-			Notification.requestPermission();
-			if (!navigator.serviceWorker) return; // If no service worker support, don't bother with push
+			(async () => {
+				if (Notification.requestPermission)
+					await Notification.requestPermission();
+				if (!navigator.serviceWorker || !Notification?.permission) return; // If no service worker support, don't bother with push
 
-			navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
+				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
 				// public key can be computed from private key, but then we need code to do that, so we store both
 				let key = (await localForage.getItem("vapid_key")) as {
 					publicKey: ArrayBuffer;
@@ -185,8 +187,12 @@ export class SnikketChatService implements IChatService {
 					};
 					await localForage.setItem("vapid_key", key);
 				}
-				// this.xmppClient.subscribePush(serviceWorkerRegistration, "push@singpolyma-beefy.lan", keyPair);
-			});
+				this.xmppClient.subscribePush(
+					serviceWorkerRegistration,
+					"webpush@bots.cheogram.com",
+					keyPair,
+				);
+			})();
 
 			// Refresh active conversation after sync is done
 			const activeConversation = this.storage.getState().activeConversation;
