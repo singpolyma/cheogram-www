@@ -387,7 +387,7 @@ export class SnikketChatService implements IChatService {
 				this.doStateUpdate();
 				return;
 			}
-			if (eventType != snikket.ChatMessageEvent.DeliveryEvent) return;
+			if (eventType !== snikket.ChatMessageEvent.DeliveryEvent) return;
 
 			const [conversation] = storage.getConversation(message.chatId());
 			if (
