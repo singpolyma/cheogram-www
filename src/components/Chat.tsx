@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useDebounce } from "usehooks-ts";
 import { uuidv7 } from "uuidv7";
-import * as DOMPurify from "dompurify";
+import DOMPurify from "dompurify";
 import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
 import { Popover } from "react-tiny-popover";
