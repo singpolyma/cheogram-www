@@ -608,6 +608,16 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					notif.close(),
 				);
 				activeConversation.data.notifications = [];
+				if (navigator.serviceWorker) {
+					navigator.serviceWorker.ready.then(
+						async (serviceWorkerRegistration) => {
+							const notifs = await serviceWorkerRegistration.getNotifications({
+								tag: snikketService.accountId() + ">" + activeConversation.id,
+							});
+							notifs.forEach((notif) => notif.close());
+						},
+					);
+				}
 			}, 0);
 		}
 	}
