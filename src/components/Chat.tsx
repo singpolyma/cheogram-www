@@ -555,7 +555,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						alt="attachment"
 						crossOrigin="anonymous"
 						src={attachment.uris[0]}
-						style={{ maxHeight: size || "10em" }}
+						style={{ height: size || "15em", objectFit: "scale-down" }}
 					/>
 				</a>
 			);
@@ -572,7 +572,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				<video
 					crossOrigin="anonymous"
 					src={attachment.uris[0]}
-					style={{ maxHeight: size || "50vh" }}
+					style={{ height: size || "15em", objectFit: "scale-down" }}
 					controls
 				></video>
 			);
