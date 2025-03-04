@@ -93,6 +93,19 @@ function App() {
 	const [accounts, setAccounts] = useState([]);
 	const [connectionFailed, setConnectionFailed] = useState(false);
 
+	const goOPFS = async () => {
+		const idbp = persistence;
+		(window as any).persistence = persistence = new snikket.persistence.Sqlite(
+			"snikket.sqlite3",
+			mediaStore,
+		);
+		mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
+		const result = await persistence.db.exec(
+			"SELECT account_id as accountId, display_name AS fn, token IS NOT NULL AS hasToken, sm_state IS NOT NULL AS hasSession FROM accounts",
+		);
+		setAccounts(result.array);
+	};
+
 	useEffect(() => {
 		(async () => {
 			const keys = await localForage.keys();
@@ -246,6 +259,9 @@ function App() {
 						<input name="jid" type="text" placeholder="Jabber ID" />
 						<button>Continue</button>
 					</form>
+					<button type="button" onClick={() => goOPFS()}>
+						Use OPFS
+					</button>
 				</section>
 				<h1>Snikket SDK Demo App</h1>
 				<p>
