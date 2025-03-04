@@ -345,6 +345,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	};
 
 	const handleBackClick = () => {
+		setActiveConversation(null);
 		setShowSidebar(true);
 	};
 
@@ -934,6 +935,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								? "unavailable"
 								: "available"
 						}
+						onClick={() => {
+							setShowSidebar(false);
+							setActiveConversation(null);
+						}}
 					/>
 					<ConversationHeader.Content>
 						{currentUser.username}
@@ -943,7 +948,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							icon={
 								<FontAwesomeIcon
 									icon={faHouse}
-									onClick={(e) => setActiveConversation(null)}
+									onClick={() => {
+										setShowSidebar(false);
+										setActiveConversation(null);
+									}}
 								/>
 							}
 						/>
@@ -970,6 +978,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />}
 								onClick={(e) => {
 									setActiveConversation(null);
+									setShowSidebar(false);
 									setSearchMessages(true);
 								}}
 							/>
@@ -1017,7 +1026,17 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								info={info.info}
 								active={activeConversation?.id === c.id}
 								unreadCnt={c.unreadCounter}
-								onClick={() => setActiveConversation(c.id)}
+								onClick={() =>
+									activeConversation?.id === c.id
+										? setShowSidebar(false)
+										: getConversation(c.id)?.data?.scrollRange?.startIndex
+											? setActiveConversation(c.id)
+											: snikketService.jumpTo(
+													c.id,
+													c.data?.chat?.readUpTo(),
+													null,
+												)
+								}
 							>
 								<AvatarWithPlaceholder
 									as={Avatar}
