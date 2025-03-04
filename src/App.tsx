@@ -67,10 +67,12 @@ const serviceFactory =
 	};
 
 let persistence = null;
+let mediaStore = snikket.persistence.MediaStoreCache("snikket");
 localForage.config({ name: "snikket" });
 localForage.ready().then(() => {
-	persistence = snikket.persistence.browser("snikket", null, stem);
+	persistence = snikket.persistence.IDB("snikket", mediaStore, null, stem);
 	(window as any).persistence = persistence;
+	(window as any).mediaStore = mediaStore;
 });
 
 // catch it if we're on login screen or something
