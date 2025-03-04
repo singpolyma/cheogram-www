@@ -27,17 +27,29 @@
 	}
 
 	section.cs-message-group {
-		margin-left: 0.5em;
-		margin-right: 0.5em;
-		margin-top: 0;
-		margin-bottom: 0;
+		margin: 0;
+		padding-left: 0.5em;
+		padding-right: 0.5em;
+		padding-top: 0.5em;
+
+		* { margin-top: 0; margin-bottom: 0; }
+
+		.cs-message:not(:only-child) {
+			margin: 0;
+			padding-top: 0.2em;
+		}
 
 		&.cs-message-group--incoming {
 			padding-right: 0.5em;
 		}
 
 		&.cs-message-group--outgoing {
-			margin-left: 0.5em;
+			padding-left: 0.5em;
+		}
+
+		.cs-message-group__footer {
+			margin: 0;
+			padding-top: 0.2em;
 		}
 
 		.call {
