@@ -486,6 +486,10 @@ export class SnikketChatService implements IChatService {
 		}
 	}
 
+	accountId() {
+		return this.xmppClient.accountId();
+	}
+
 	doStateUpdate() {
 		if (this.stateTimeout) clearTimeout(this.stateTimeout);
 		this.stateTimeout = setTimeout(this.updateState, 100);
