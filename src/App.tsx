@@ -242,7 +242,7 @@ function App() {
 				config={{
 					typingThrottleTime: 500,
 					typingDebounceTime: 30000,
-					debounceTyping: true
+					debounceTyping: true,
 				}}
 			>
 				{loading ? (
