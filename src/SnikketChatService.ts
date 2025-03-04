@@ -889,9 +889,10 @@ export class SnikketChatService implements IChatService {
 		evtType: T,
 		eventHandler: ChatEventHandler<T, H>,
 	) {
-		const key = `on${evtType.charAt(0).toUpperCase()}${evtType.substring(1)}`;
+		// Just use the old one on race condition, better than dropping events
+		/*const key = `on${evtType.charAt(0).toUpperCase()}${evtType.substring(1)}`;
 		if (key in this.eventHandlers) {
 			this.eventHandlers[key] = () => {};
-		}
+		}*/
 	}
 }
