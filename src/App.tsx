@@ -92,6 +92,7 @@ function App() {
 	const [needPassword, setNeedPassword] = useState(false);
 	const [accounts, setAccounts] = useState([]);
 	const [connectionFailed, setConnectionFailed] = useState(false);
+	const [loading, setLoading] = useState(navigator.onLine);
 
 	const goOPFS = async () => {
 		const idbp = persistence;
@@ -108,6 +109,7 @@ function App() {
 
 	useEffect(() => {
 		(async () => {
+			if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
 			const keys = await localForage.keys();
 			const accounts = keys
 				.filter((k) => k.startsWith("login:clientId:"))
@@ -129,6 +131,7 @@ function App() {
 	}, []);
 
 	function login(accountId) {
+		setLoading(navigator.onLine);
 		const newXmppClient = new snikket.Client(accountId, persistence);
 		newXmppClient.addPasswordNeededListener((_) => {
 			setNeedPassword(true);
@@ -150,6 +153,10 @@ function App() {
 			}),
 		);
 		storage.setCurrentUser(storage.getUser(accountId)[0]);
+
+		newXmppClient.addStatusOnlineListener(() => {
+			setTimeout(() => setLoading(false), 1000);
+		});
 
 		newXmppClient.addConnectionFailedListener(() => {
 			setConnectionFailed(true);
@@ -205,8 +212,46 @@ function App() {
 					debounceTyping: true
 				}}
 			>
-				<Chat persistence={persistence} />
+				{loading ? (
+					<div>
+						<div className="fullscreen lds-spinner">
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+							<div></div>
+						</div>
+					</div>
+				) : (
+					<Chat persistence={persistence} />
+				)}
 			</ChatProvider>
+		);
+	} else if (loading) {
+		return (
+			<div>
+				<div className="fullscreen lds-spinner">
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+					<div></div>
+				</div>
+			</div>
 		);
 	} else if (!pwa && navigator.userAgent.match(/(iPad|iPhone|iPod)/g)) {
 		return (
