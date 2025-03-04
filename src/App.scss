@@ -58,6 +58,18 @@
 			*/
 			padding: 0.5em 0;
 		}
+
+		.read-up-to .cs-message__content {
+			background-color: #96d3da;
+		}
+
+		button.cs-button:has(~ .u-in-reply-to) {
+			padding: 0;
+		}
+
+		.cs-message--outgoing .cs-message__content button.cs-button {
+			color: #c6e3fa;
+		}
 	}
 }
 

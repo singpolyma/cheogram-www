@@ -1261,6 +1261,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 															direction: m.direction,
 															position: "normal",
 														}}
+														className={m.id === readUpTo ? "read-up-to" : m.id}
 													>
 														{activeConversation && (
 															<Message.Header
