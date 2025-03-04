@@ -39,6 +39,8 @@ Sentry.init({
 
 (window as any).snikket = snikket;
 
+const pwa = window.matchMedia("(display-mode: standalone)").matches;
+
 // sendMessage and addMessage methods can automagically generate id for messages and groups
 // This allows you to omit doing this manually, but you need to provide a message generator
 // The message id generator is a function that receives message and returns id for this message
@@ -186,6 +188,25 @@ function App() {
 			>
 				<Chat persistence={persistence} />
 			</ChatProvider>
+		);
+	} else if (!pwa && navigator.userAgent.match(/(iPad|iPhone|iPod)/g)) {
+		return (
+			<section id="ios">
+				<h1>Snikket SDK Demo App</h1>
+				<p>
+					This is an early prototype demo. It works best if you install it to
+					your homescreen:
+				</p>
+				<img
+					src="/safari_toolbar.webp"
+					alt="Select share from Safari toolbar"
+				/>
+				<img
+					src="/safari_menu.webp"
+					alt="Select add to Home Screen from Safari menu"
+				/>
+				<img src="/safari_add.webp" alt="Select add button in top right" />
+			</section>
 		);
 	} else {
 		return (
