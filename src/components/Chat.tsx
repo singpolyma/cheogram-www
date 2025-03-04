@@ -57,6 +57,7 @@ import {
 	faReply,
 	faFaceSmile,
 	faAnglesDown,
+	faShareNodes,
 	faThumbtack,
 	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
@@ -279,6 +280,26 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			accept: () => snikketService.logout(true),
 			reject: () => snikketService.logout(false),
 		});
+	};
+
+	const shareData = (m) => {
+		const data: ShareData = { text: m.data?.text };
+		if (m.data?.attachments?.length === 1) {
+			data.url = m.data.attachments[0].uris[0];
+		} else if (m.data?.attachments?.length > 1) {
+			for (const attach of m.data.attachments) {
+				data.text += "\n" + attach.uris[0];
+			}
+		}
+		return data;
+	};
+
+	const canShare = (m) => {
+		return navigator.canShare && navigator.canShare(shareData(m));
+	};
+
+	const share = (m) => {
+		navigator.share(shareData(m));
 	};
 
 	const setSelectedThread = (threadId: string) => {
