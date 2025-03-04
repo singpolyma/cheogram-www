@@ -86,37 +86,12 @@ export class SnikketChatService implements IChatService {
 		this.xmppClient = xmppClient;
 
 		this.xmppClient.addCallRingListener((session, chatId) => {
-			this.callNotification = new Notification("Incoming Call", {
-				body: "From " + chatId,
-				tag: chatId,
-				vibrate: [100, 50, 100, 50, 100],
-				requireInteraction: true,
-				/*actions: [
-            { action: "accept", title: "Accept" },
-            { action: "reject", title: "Reject" }
-          ] TODO: not supported in firefox and chrome only allows from service worker */
-			});
-			this.callNotificationHandled = false;
-			this.callNotification.addEventListener("click", (event) => {
-				session.accept();
-				this.stopCallRinging();
-			});
-			this.callNotification.addEventListener("close", (event) => {
-				this.callNotification = null;
-				if (!this.callNotificationHandled) session.hangup();
-				this.stopCallRinging();
-			});
-			this.doStateUpdate();
-			if (this.audioNotification) this.audioNotification.pause();
-			this.audioNotification = new Audio("/call.opus");
-			this.audioNotification.addEventListener("ended", () =>
-				this.audioNotification?.play(),
-			);
-			this.audioNotification.play();
+			// Give time for push to probably come in first
+			setTimeout(() => this.showCallNotification(session, chatId), 500);
 		});
 
-		this.xmppClient.addCallRetractListener((_) => {
-			this.stopCallRinging();
+		this.xmppClient.addCallRetractListener((chatId: string) => {
+			this.stopCallRinging(chatId);
 		});
 
 		this.xmppClient.addCallRingingListener((_) => {
@@ -440,24 +415,7 @@ export class SnikketChatService implements IChatService {
 					(conversation.participants.length < 2 ||
 						message.text.indexOf(this.xmppClient.displayName()) >= 0)
 				) {
-					const notif = new Notification("Message from " + message.chatId(), {
-						body: message.text,
-						tag: message.chatId(),
-						vibrate: [50, 50, 50],
-						requireInteraction: true,
-					});
-					notif.addEventListener("click", (event) => {
-						this.jumpTo(
-							message.chatId(),
-							message.serverId || message.localId,
-							message.timestamp,
-						);
-					});
-					conversation.data = {
-						...conversation.data,
-						notifications: conversation.data?.notifications || [],
-					};
-					conversation.data.notifications.push(notif);
+					this.showNotification(conversation, message);
 				}
 			} else {
 				this.storage.setUnread(message.chatId(), 0);
@@ -470,16 +428,133 @@ export class SnikketChatService implements IChatService {
 		this.updateState = update;
 	}
 
+	async showNotification(
+		conversation: Conversation,
+		message: snikket.ChatMessage,
+	) {
+		if (!Notification?.permission) return;
+
+		const tag = this.xmppClient.accountId() + ">" + message.chatId();
+		if (navigator.serviceWorker) {
+			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+			const notifs = await serviceWorkerRegistration.getNotifications({
+				tag: tag,
+			});
+			for (const notif of notifs) {
+				if (notif.data.messageId === (message.serverId || message.localId))
+					return;
+			}
+		}
+
+		const title = "Message from " + message.chatId();
+		const options = {
+			body: message.text,
+			tag: tag,
+			timestamp: new Date(message.timestamp).getTime(),
+			vibrate: [50, 50, 50],
+			requireInteraction: true,
+			data: {
+				accountId: this.xmppClient.accountId(),
+				chatId: message.chatId(),
+				messageId: message.serverId || message.localId,
+				timestamp: message.timestamp,
+			},
+		};
+		if (navigator.serviceWorker) {
+			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+			await serviceWorkerRegistration.showNotification(title, options);
+		} else {
+			const notif = new Notification(title, options);
+			notif.addEventListener("click", (event) => {
+				this.jumpTo(
+					message.chatId(),
+					message.serverId || message.localId,
+					message.timestamp,
+				);
+			});
+			conversation.data = {
+				...conversation.data,
+				notifications: conversation.data?.notifications || [],
+			};
+			conversation.data.notifications.push(notif);
+		}
+	}
+
 	doStateUpdate() {
 		if (this.stateTimeout) clearTimeout(this.stateTimeout);
 		this.stateTimeout = setTimeout(this.updateState, 100);
 	}
 
-	stopCallRinging() {
+	async showCallNotification(session: snikket.jingle.Session, chatId: string) {
+		if (!Notification?.permission) return;
+
+		const tag = this.xmppClient.accountId() + ">" + chatId + ">call";
+		if (navigator.serviceWorker) {
+			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+			const notifs = await serviceWorkerRegistration.getNotifications({
+				tag: tag,
+			});
+			if (notifs.length > 0) return; // Already notified, probably from push
+			// We could check session id here, but we only do call control per chat right now in UI anyway
+		}
+		const title = "Incoming Call";
+		const options = {
+			body: "From " + chatId,
+			tag: tag,
+			vibrate: [50, 100, 50, 100],
+			requireInteraction: true,
+			data: {
+				accountId: this.xmppClient.accountId(),
+				chatId: chatId,
+				type: snikket.MessageType.MessageCall,
+				callStatus: "propose",
+			},
+		};
+		if (navigator.serviceWorker) {
+			navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
+				serviceWorkerRegistration.showNotification(title, options);
+			});
+		} else {
+			this.callNotificationHandled = false;
+			this.callNotification = new Notification(title, options);
+
+			this.callNotification.addEventListener("click", (event) => {
+				session.accept();
+				this.stopCallRinging(chatId);
+			});
+			this.callNotification.addEventListener("close", (event) => {
+				this.callNotification = null;
+				if (!this.callNotificationHandled) session.hangup();
+				this.stopCallRinging(chatId);
+			});
+		}
+
+		this.doStateUpdate();
+		this.startCallRinging();
+	}
+
+	startCallRinging() {
+		if (this.audioNotification) this.audioNotification.pause();
+		this.audioNotification = new Audio("/call.opus");
+		this.audioNotification.addEventListener("ended", () =>
+			this.audioNotification?.play(),
+		);
+		this.audioNotification.play();
+	}
+
+	stopCallRinging(chatId: string) {
 		this.callNotificationHandled = true;
 		if (this.audioNotification) this.audioNotification.pause();
 		this.audioNotification = null;
 		if (this.callNotification) this.callNotification.close();
+		if (navigator.serviceWorker) {
+			navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
+				const notifs = await serviceWorkerRegistration.getNotifications({
+					tag: this.accountId() + ">" + chatId + ">call",
+				});
+				notifs.forEach((notif) => notif.close());
+			});
+		}
 		this.doStateUpdate();
 	}
 
