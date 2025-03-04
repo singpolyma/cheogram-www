@@ -917,7 +917,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 
 	const toggleReaction = (m, reaction: snikket.Reaction) => {
 		const myReaction = (m.data.reactions.get(reaction.key) || []).find(
-			(r: snikket.Reaction) => r.senderId === currentUser.id,
+			(r: snikket.Reaction) =>
+				activeConversation.data.chat.getParticipantDetails(r.senderId).isSelf,
 		);
 		if (myReaction) {
 			activeConversation.data.chat.removeReaction(m.data, myReaction);
