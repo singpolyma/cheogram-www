@@ -374,7 +374,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const renderReaction = (reaction) => {
 		return reaction.render(
 			(text) => text,
-			(alt, uri) => <img alt={alt} src={uri} />,
+			(alt, uri) => <img crossOrigin="anonymous" alt={alt} src={uri} />,
 		);
 	};
 
@@ -553,16 +553,24 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				<a href={attachment.uris[0]}>
 					<img
 						alt="attachment"
+						crossOrigin="anonymous"
 						src={attachment.uris[0]}
 						style={{ maxHeight: size || "10em" }}
 					/>
 				</a>
 			);
 		} else if (attachment?.mime?.indexOf("audio/") === 0) {
-			return <audio src={attachment.uris[0]} controls></audio>;
+			return (
+				<audio
+					crossOrigin="anonymous"
+					src={attachment.uris[0]}
+					controls
+				></audio>
+			);
 		} else if (attachment?.mime?.indexOf("video/") === 0) {
 			return (
 				<video
+					crossOrigin="anonymous"
 					src={attachment.uris[0]}
 					style={{ maxHeight: size || "50vh" }}
 					controls
@@ -1577,6 +1585,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					)}
 					{(attachments[activeConversation?.id] || []).map((attachment) => (
 						<img
+							crossOrigin="anonymous"
 							key={attachment.attachment.uri}
 							src={attachment.uri}
 							alt={attachment.attachment.name}
