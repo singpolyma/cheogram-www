@@ -15,13 +15,11 @@ import {
 import { SnikketChatService } from "./SnikketChatService";
 import { Chat } from "./components/Chat";
 import { nanoid } from "nanoid";
-import { AutoDraft } from "@chatscope/use-chat/dist/enums/AutoDraft";
 import { useEffect, useState } from "react";
 import * as snikket from "snikket-sdk";
 import localForage from "localforage";
 import * as Sentry from "@sentry/browser";
 import GitInfo from "react-git-info/macro";
-
 import { stem } from "porter2";
 
 Sentry.init({
@@ -181,8 +179,7 @@ function App() {
 				config={{
 					typingThrottleTime: 500,
 					typingDebounceTime: 30000,
-					debounceTyping: true,
-					autoDraft: AutoDraft.Save | AutoDraft.Restore,
+					debounceTyping: true
 				}}
 			>
 				<Chat persistence={persistence} />

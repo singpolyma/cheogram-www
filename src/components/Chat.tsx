@@ -201,7 +201,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		setReplyTo(null);
 		setSearchMessages(false);
 		setSearchMessageResults([]);
-		setShowSidebar(false);
+		if (previousConversation.current) {
+			previousConversation.current.draft = currentMessage;
+		}
+		setCurrentMessage(activeConversation?.draft || "");
+		if (activeConversation) {
+			setShowSidebar(false);
+			activeConversation.draft = "";
+		}
 		setEditChatName(false);
 		previousConversation.current = activeConversation;
 	}, [activeConversation]);
