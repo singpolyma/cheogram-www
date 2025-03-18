@@ -333,7 +333,7 @@ export class SnikketChatService implements IChatService {
 						? uuidv7()
 						: message.localId,
 				status: status,
-				sender: new Sender({ id: message.senderId(), type: SenderType.User }),
+				sender: new Sender({ id: message.senderId, type: SenderType.User }),
 				direction: message.isIncoming()
 					? MessageDirection.Incoming
 					: MessageDirection.Outgoing,
@@ -571,11 +571,8 @@ export class SnikketChatService implements IChatService {
 	correctMessage({ editing, message, conversationId }) {
 		const data = message.data as any;
 		try {
-			var msg = new snikket.ChatMessage();
-			if (data?.replyToMessage) {
-				msg = data.replyToMessage.reply();
-			}
-			msg.set_localId(message.id);
+			const msg = data?.replyToMessage ? data.replyToMessage.reply() : new snikket.ChatMessageBuilder();
+			msg.localId = message.id;
 			msg.threadId = message.data?.threadId;
 			for (const attachment of message.data?.attachments || []) {
 				msg.addAttachment(attachment);
@@ -596,11 +593,8 @@ export class SnikketChatService implements IChatService {
 	sendMessage({ message, conversationId }: SendMessageServiceParams) {
 		const data = message.data as any;
 		try {
-			var msg = new snikket.ChatMessage();
-			if (data?.replyToMessage) {
-				msg = data.replyToMessage.reply();
-			}
-			msg.set_localId(message.id);
+			const msg = data?.replyToMessage ? data.replyToMessage.reply() : new snikket.ChatMessageBuilder();
+			msg.localId = message.id;
 			msg.threadId = data?.threadId || msg.threadId;
 			for (const attachment of data?.attachments || []) {
 				msg.addAttachment(attachment);
@@ -847,7 +841,7 @@ export class SnikketChatService implements IChatService {
 		return new ChatMessage({
 			id: message.serverId || message.localId, // Sometimes we don't know the serverId of a sent message
 			status: status,
-			sender: new Sender({ id: message.senderId(), type: SenderType.User }),
+			sender: new Sender({ id: message.senderId, type: SenderType.User }),
 			direction: message.isIncoming()
 				? MessageDirection.Incoming
 				: MessageDirection.Outgoing,

@@ -877,7 +877,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		return new ChatMessage({
 			id: data.serverId || data.localId, // Sometimes we don't know the serverId of a sent message
 			status: MessageStatus.DeliveredToDevice,
-			sender: new Sender({ id: data.senderId(), type: SenderType.User }),
+			sender: new Sender({ id: data.senderId, type: SenderType.User }),
 			direction: data.isIncoming()
 				? MessageDirection.Incoming
 				: MessageDirection.Outgoing,
@@ -1511,7 +1511,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																		>
 																			{
 																				getUser(
-																					m.data.replyToMessage.senderId(),
+																					m.data.replyToMessage.senderId,
 																				)?.username
 																			}
 																		</Button>
