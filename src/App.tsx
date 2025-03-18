@@ -40,6 +40,8 @@ Sentry.init({
 (window as any).snikket = snikket;
 
 const pwa = window.matchMedia("(display-mode: standalone)").matches;
+const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
+const webkit = navigator.userAgent.match(/AppleWebKit/);
 
 // sendMessage and addMessage methods can automagically generate id for messages and groups
 // This allows you to omit doing this manually, but you need to provide a message generator
@@ -68,11 +70,22 @@ const serviceFactory =
 		}
 	};
 
+let opfs = false;
 let persistence = null;
 let mediaStore = snikket.persistence.MediaStoreCache("snikket");
 localForage.config({ name: "snikket" });
 localForage.ready().then(() => {
-	persistence = snikket.persistence.IDB("snikket", mediaStore, null, stem);
+	const idbp = snikket.persistence.IDB("snikket", mediaStore, null, stem);
+	if (navigator.storage?.getDirectory && (webkit || ios)) {
+		persistence = new snikket.persistence.Sqlite(
+			"snikket.sqlite3",
+			mediaStore,
+		);
+		mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
+		opfs = true;
+	} else {
+		persistence = idbp;
+	}
 	(window as any).persistence = persistence;
 	(window as any).mediaStore = mediaStore;
 });
@@ -85,39 +98,33 @@ function App() {
 	const [connectionFailed, setConnectionFailed] = useState(false);
 	const [loading, setLoading] = useState(navigator.onLine);
 
-	const goOPFS = async () => {
-		const idbp = persistence;
-		(window as any).persistence = persistence = new snikket.persistence.Sqlite(
-			"snikket.sqlite3",
-			mediaStore,
-		);
-		mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
-		const result = await persistence.db.exec(
-			"SELECT account_id as accountId, display_name AS fn, token IS NOT NULL AS hasToken, sm_state IS NOT NULL AS hasSession FROM accounts",
-		);
-		setAccounts(result.array);
-	};
-
 	useEffect(() => {
 		(async () => {
 			if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
-			const keys = await localForage.keys();
-			const accounts = keys
-				.filter((k) => k.startsWith("login:clientId:"))
-				.map((k) => k.substring(15));
-			setAccounts(
-				await Promise.all(
-					accounts.map(async (account) => {
-						const fn = await localForage.getItem(`fn:${account}`);
-						return {
-							accountId: account,
-							fn: fn,
-							hasToken: keys.includes(`login:token:${account}`),
-							hasSession: keys.includes(`sm:${account}`),
-						};
-					}),
-				),
-			);
+			if (opfs) {
+				const result = await persistence.db.exec(
+					"SELECT account_id as accountId, display_name AS fn, token IS NOT NULL AS hasToken, sm_state IS NOT NULL AS hasSession FROM accounts",
+				);
+				setAccounts(result.array);
+			} else {
+				const keys = await localForage.keys();
+				const accounts = keys
+					.filter((k) => k.startsWith("login:clientId:"))
+					.map((k) => k.substring(15));
+				setAccounts(
+					await Promise.all(
+						accounts.map(async (account) => {
+							const fn = await localForage.getItem(`fn:${account}`);
+							return {
+								accountId: account,
+								fn: fn,
+								hasToken: keys.includes(`login:token:${account}`),
+								hasSession: keys.includes(`sm:${account}`),
+							};
+						}),
+					),
+				);
+			}
 		})();
 	}, []);
 
@@ -286,7 +293,7 @@ function App() {
 				</div>
 			</div>
 		);
-	} else if (!pwa && navigator.userAgent.match(/(iPad|iPhone|iPod)/g)) {
+	} else if (!pwa && ios) {
 		return (
 			<section id="ios">
 				<h1>Snikket SDK Demo App</h1>
@@ -343,9 +350,6 @@ function App() {
 						<input name="jid" type="text" placeholder="Jabber ID" />
 						<button>Continue</button>
 					</form>
-					<button type="button" onClick={() => goOPFS()}>
-						Use OPFS
-					</button>
 				</section>
 				<h1>Snikket SDK Demo App</h1>
 				<p>
