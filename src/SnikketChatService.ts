@@ -747,11 +747,13 @@ export class SnikketChatService implements IChatService {
 			messageTime?.toISOString(),
 			(messages) => {
 				messages.forEach((message) => {
-					this.storage.addMessage(
-						this.useMessage(message),
-						conversationId,
-						false,
-					);
+					if (message.versions.length < 1) {
+						this.storage.addMessage(
+							this.useMessage(message),
+							conversationId,
+							false,
+						);
+					}
 				});
 				if (messages.length === 0 && conversation?.data)
 					conversation.data.loadedToEnd = true;
