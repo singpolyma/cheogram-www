@@ -734,7 +734,8 @@ export class SnikketChatService implements IChatService {
 			conversationMessageGroups[conversationMessageGroups.length - 1]
 				?.messages || [];
 		const message = conversationMessages[conversationMessages.length - 1];
-		const messageId = message?.id;
+		const messageData = message?.data || { versions: [] };
+		const messageId = messageData.versions.length > 0 ? messageData.versions[0].serverId : message?.id;
 		const messageTime = message?.createdTime;
 		if (!messageId) return; // Can't get after nothing that's just beginning of time
 		const conversation = this.storage.getConversation(conversationId)?.[0];
