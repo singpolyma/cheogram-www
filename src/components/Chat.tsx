@@ -803,13 +803,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				node.nodeName === "BR" ||
 				(node instanceof HTMLSpanElement && node.className === "h-card"),
 		);
+
+		const body = (isPlainText ? innerText : innerHTML)
+			.replace(/\n$/, "")
+			.replace(/^\u200b|\u200b$/, "");
+		if (body.length < 1) return;
 		const message = new ChatMessage({
 			id: uuidv7(),
-			content: {
-				body: (isPlainText ? innerText : innerHTML)
-					.replace(/\n$/, "")
-					.replace(/^\u200b|\u200b$/, ""),
-			},
+			content: { body: body },
 			contentType: isPlainText
 				? MessageContentType.TextPlain
 				: MessageContentType.TextHtml,
@@ -1730,6 +1731,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								currentMessage.length === 0 &&
 								(attachments[activeConversation?.id] || []).length === 0
 							}
+							sendOnReturnDisabled={avgkeytime < 25}
 							onSend={handleSend}
 							disabled={!activeConversation}
 							onAttachClick={handleAttach}
