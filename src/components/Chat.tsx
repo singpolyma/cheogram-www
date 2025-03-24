@@ -624,21 +624,20 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			? showingMessages.findLast((m) => m.data.serverId)?.data
 			: null;
 		if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
-			setTimeout(() => {
+			setTimeout(async () => {
 				activeConversation.data.chat.markReadUpTo(mostRecentMessage);
 				activeConversation.data.notifications?.forEach((notif) =>
 					notif.close(),
 				);
 				activeConversation.data.notifications = [];
 				if (navigator.serviceWorker) {
-					navigator.serviceWorker.ready.then(
-						async (serviceWorkerRegistration) => {
-							const notifs = await serviceWorkerRegistration.getNotifications({
-								tag: snikketService.accountId() + ">" + activeConversation.id,
-							});
-							notifs.forEach((notif) => notif.close());
-						},
-					);
+					const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+					if (serviceWorkerRegistration.getNotifications) {
+						const notifs = await serviceWorkerRegistration.getNotifications({
+							tag: snikketService.accountId() + ">" + activeConversation.id,
+						});
+						notifs.forEach((notif) => notif.close());
+					}
 				}
 			}, 0);
 		}
