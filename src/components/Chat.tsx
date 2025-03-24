@@ -93,6 +93,10 @@ declare global {
 snikket.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
 
+let keydowntime = null;
+let avgkeytime = 100;
+let avgkeycount = 0;
+
 export const Chat = ({ persistence }: { persistence: any }) => {
 	// Get all chat related values and methods from useChat hook
 	const {
@@ -154,6 +158,19 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				);
 			});
 		});
+
+		// https://lyosha.me/blog/2016/02/12/detecting-virtual-keyboards/
+		document.body.addEventListener(
+			"keydown",
+			() => (keydowntime = new Date().getTime()),
+		);
+		document.body.addEventListener(
+			"keyup",
+			() =>
+				(avgkeytime =
+					(avgkeytime * avgkeycount + (new Date().getTime() - keydowntime)) /
+					++avgkeycount),
+		);
 	}, []);
 
 	const messageList = useRef(null);
