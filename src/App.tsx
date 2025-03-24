@@ -41,7 +41,7 @@ Sentry.init({
 
 const pwa = window.matchMedia("(display-mode: standalone)").matches;
 const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
-const webkit = navigator.userAgent.match(/AppleWebKit/);
+const webkit = navigator.userAgent.match(/AppleWebKit/) && !navigator.userAgent.match(/Chrom/);
 
 // sendMessage and addMessage methods can automagically generate id for messages and groups
 // This allows you to omit doing this manually, but you need to provide a message generator
