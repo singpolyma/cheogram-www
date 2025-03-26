@@ -191,6 +191,7 @@ export class SnikketChatService implements IChatService {
 					serviceWorkerRegistration,
 					"webpush@bots.cheogram.com",
 					keyPair,
+					144,
 				);
 			})();
 
