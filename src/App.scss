@@ -168,6 +168,16 @@ section.cs-message {
 	}
 }
 
+.cs-main-container--responsive {
+	> .cs-sidebar.cs-sidebar--right {
+		display: none;
+
+		&.active {
+			display: block;
+		}
+	}
+}
+
 @mixin toolbar {
 	display: block;
 	text-align: right;
@@ -190,7 +200,8 @@ section.cs-message {
 			display: flex;
 		}
 
-		> .cs-sidebar.cs-sidebar--left.active {
+		> .cs-sidebar--left.cs-sidebar.active,
+		.cs-sidebar--right.cs-sidebar.active {
 			display: block;
 			flex-basis: 100%;
 			max-width: 100%;

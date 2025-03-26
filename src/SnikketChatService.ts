@@ -418,8 +418,13 @@ export class SnikketChatService implements IChatService {
 					message.type !== snikket.MessageType.MessageCall &&
 					(document.hidden ||
 						conversation.id !== storage.getState().activeConversation?.id) &&
-					(conversation.participants.length < 2 ||
-						message.text.indexOf(this.xmppClient.displayName()) >= 0)
+					(!conversation.data?.chat?.notificationsFiltered() ||
+						(conversation.data?.chat?.notifyMention() &&
+							message.text.indexOf(this.xmppClient.displayName()) >= 0) ||
+						(conversation.data?.chat?.notifyReply() &&
+							conversation.data?.chat?.getParticipantDetails(
+								message.replyToMessage.senderId,
+							)?.isSelf))
 				) {
 					this.showNotification(conversation, message);
 				}

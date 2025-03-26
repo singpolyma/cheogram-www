@@ -60,6 +60,7 @@ import {
 	faShareNodes,
 	faThumbtack,
 	faThumbtackSlash,
+	faEllipsisVertical,
 } from "@fortawesome/free-solid-svg-icons";
 
 import {
@@ -178,6 +179,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const currentlyShowing = useRef([]);
 	const [reactionPopovers, setReactionPopovers] = useState({});
 	const [showSidebar, setShowSidebar] = useState(true);
+	const [showRightSidebar, setShowRightSidebar] = useState(false);
 	const [replyTo, setReplyTo] = useState(null);
 	const [editing, setEditing] = useState(null);
 	const [searchMessages, setSearchMessages] = useState(false);
@@ -417,11 +419,23 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			info = <TypingIndicator content={info} />;
 		}
 
+		let notificationSettings: "all" | "mute" | "mention" | "reply" = "all";
+		if (c.data.chat.notificationsFiltered()) {
+			if (c.data.chat.notifyReply()) {
+				notificationSettings = "reply";
+			} else if (c.data.chat.notifyMention()) {
+				notificationSettings = "mention";
+			} else {
+				notificationSettings = "mute";
+			}
+		}
+
 		return {
 			fn: c.data.chat.getDisplayName(),
 			photo: c.data.chat.getPhoto(),
 			placeholder: c.data.chat.getPlaceholder(),
-			info: info,
+			info,
+			notificationSettings,
 		};
 	};
 
@@ -1260,6 +1274,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									icon={<FontAwesomeIcon icon={faXmark} />}
 									onClick={(e) => activeConversation.data.chat.close()}
 								/>
+								<Button
+									icon={<FontAwesomeIcon icon={faEllipsisVertical} />}
+									onClick={(e) => setShowRightSidebar(!showRightSidebar)}
+								/>
 							</ConversationHeader.Actions>
 						)}
 					</ConversationHeader>
@@ -1741,6 +1759,117 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					</div>
 				</div>
 			</ChatContainer>
+
+			{activeConversation && (
+				<Sidebar position="right" className={showRightSidebar ? "active" : ""}>
+					<Button
+						icon={<FontAwesomeIcon icon={faXmark} />}
+						onClick={() => setShowRightSidebar(false)}
+					/>
+					<code>{activeConversation.id}</code>
+					<label>
+						Notifications
+						<select
+							onChange={(e) => {
+								if (e.target.value === "all") {
+									activeConversation.data.chat.setNotifications(
+										false,
+										true,
+										true,
+									);
+								} else if (e.target.value === "mute") {
+									activeConversation.data.chat.setNotifications(
+										true,
+										false,
+										false,
+									);
+								} else if (e.target.value === "mention") {
+									activeConversation.data.chat.setNotifications(
+										true,
+										true,
+										false,
+									);
+								} else if (e.target.value === "reply") {
+									activeConversation.data.chat.setNotifications(
+										true,
+										true,
+										true,
+									);
+								}
+							}}
+						>
+							<option
+								value="all"
+								selected={activeConversationInfo.notificationSettings === "all"}
+							>
+								All Messages
+							</option>
+							<option
+								value="mention"
+								selected={
+									activeConversationInfo.notificationSettings === "mention"
+								}
+							>
+								Mentions Only
+							</option>
+							<option
+								value="reply"
+								selected={
+									activeConversationInfo.notificationSettings === "reply"
+								}
+							>
+								Mentions and Replies Only
+							</option>
+							<option
+								value="mute"
+								selected={
+									activeConversationInfo.notificationSettings === "mute"
+								}
+							>
+								Mute
+							</option>
+						</select>
+					</label>
+
+					{activeConversation.data.chat.isBlocked && (
+						<Button onClick={() => activeConversation.data.chat.unblock(true)}>
+							Unblock
+						</Button>
+					)}
+					{!activeConversation.data.chat.isBlocked && (
+						<Button
+							onClick={() => activeConversation.data.chat.block(null, true)}
+						>
+							Block
+						</Button>
+					)}
+					{!activeConversation.data.chat.isBlocked && (
+						<Button
+							onClick={() =>
+								activeConversation.data.chat.block(
+									currentMessages
+										.findLast(() => true)
+										?.messages?.findLast(() => true)?.data,
+									true,
+								)
+							}
+						>
+							Report Spam
+						</Button>
+					)}
+
+					<ul>
+						{activeConversation.participants.map((p) => (
+							<li>
+								{
+									activeConversation.data.chat.getParticipantDetails(p.id)
+										.displayName
+								}
+							</li>
+						))}
+					</ul>
+				</Sidebar>
+			)}
 
 			{audioTracks.map((data) => (
 				<audio
