@@ -85,9 +85,9 @@ export class SnikketChatService implements IChatService {
 	constructor(xmppClient: any, storage: IStorage, update: UpdateState) {
 		this.xmppClient = xmppClient;
 
-		this.xmppClient.addCallRingListener((session, chatId) => {
+		this.xmppClient.addCallRingListener((session) => {
 			// Give time for push to probably come in first
-			setTimeout(() => this.showCallNotification(session, chatId), 500);
+			setTimeout(() => this.showCallNotification(session), 500);
 		});
 
 		this.xmppClient.addCallRetractListener((chatId: string) => {
@@ -501,10 +501,10 @@ export class SnikketChatService implements IChatService {
 		this.stateTimeout = setTimeout(this.updateState, 100);
 	}
 
-	async showCallNotification(session: snikket.jingle.Session, chatId: string) {
+	async showCallNotification(session: snikket.jingle.Session) {
 		if (!Notification?.permission) return;
 
-		const tag = this.xmppClient.accountId() + ">" + chatId + ">call";
+		const tag = this.xmppClient.accountId() + ">" + session.get_chatId() + ">call";
 		if (navigator.serviceWorker) {
 			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
 			const notifs = await serviceWorkerRegistration.getNotifications({
@@ -515,13 +515,13 @@ export class SnikketChatService implements IChatService {
 		}
 		const title = "Incoming Call";
 		const options = {
-			body: "From " + chatId,
+			body: "From " + session.get_chatId(),
 			tag: tag,
 			vibrate: [50, 100, 50, 100],
 			requireInteraction: true,
 			data: {
 				accountId: this.xmppClient.accountId(),
-				chatId: chatId,
+				chatId: session.get_chatId(),
 				type: snikket.MessageType.MessageCall,
 				callStatus: "propose",
 			},
@@ -536,12 +536,12 @@ export class SnikketChatService implements IChatService {
 
 			this.callNotification.addEventListener("click", (event) => {
 				session.accept();
-				this.stopCallRinging(chatId);
+				this.stopCallRinging(session.get_chatId());
 			});
 			this.callNotification.addEventListener("close", (event) => {
 				this.callNotification = null;
 				if (!this.callNotificationHandled) session.hangup();
-				this.stopCallRinging(chatId);
+				this.stopCallRinging(session.get_chatId());
 			});
 		}
 
@@ -720,7 +720,7 @@ export class SnikketChatService implements IChatService {
 		chat?.getMessagesBefore(
 			messageId,
 			messageTime?.toISOString(),
-			(messages) => {
+		)?.then((messages) => {
 				messages.reverse().forEach((message) => {
 					this.prependMessage(this.useMessage(message), conversationId);
 				});
@@ -751,7 +751,7 @@ export class SnikketChatService implements IChatService {
 		chat?.getMessagesAfter(
 			messageId,
 			messageTime?.toISOString(),
-			(messages) => {
+		)?.then((messages) => {
 				messages.forEach((message) => {
 					if (message.versions.length < 1) {
 						this.storage.addMessage(
@@ -792,7 +792,7 @@ export class SnikketChatService implements IChatService {
 		this.storage.removeMessagesFromConversation(conversationId);
 
 		const chat: snikket.Chat = conversation.data?.chat;
-		chat?.getMessagesAround(messageId, messageTime, (messages) => {
+		chat?.getMessagesAround(messageId, messageTime)?.then((messages) => {
 			messages.reverse().forEach((message) => {
 				this.prependMessage(this.useMessage(message), conversationId);
 			});

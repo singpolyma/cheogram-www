@@ -1458,9 +1458,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																					onEmojiSelect={(emoji) => {
 																						toggleReaction(
 																							m,
-																							new snikket.Reaction(
-																								currentUser.id,
-																								new Date().toISOString(),
+																							snikket.Reaction.unicode(
 																								emoji.native,
 																							),
 																						);
