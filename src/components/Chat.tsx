@@ -98,6 +98,11 @@ let keydowntime = null;
 let avgkeytime = 100;
 let avgkeycount = 0;
 
+function shortDateTimeOnlyToday(date: Date) {
+	const today = new Date().toLocaleString([], { dateStyle: "short" }) === date.toLocaleString([], { dateStyle: "short"});
+	return date.toLocaleString([], { dateStyle: today ? undefined : "short", timeStyle: "short" });
+}
+
 export const Chat = ({ persistence }: { persistence: any }) => {
 	// Get all chat related values and methods from useChat hook
 	const {
@@ -1587,12 +1592,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																								r.senderId,
 																							).displayName +
 																							" @ " +
-																							new Date(
+																							shortDateTimeOnlyToday(new Date(
 																								r.timestamp,
-																							).toLocaleString([], {
-																								dateStyle: "short",
-																								timeStyle: "short",
-																							}),
+																							)),
 																					)
 																					.join("\n")}
 																			>
@@ -1611,12 +1613,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																	)}
 																	{m.data?.timestamp && (
 																		<time dateTime={m.data?.timestamp}>
-																			{new Date(
+																			{shortDateTimeOnlyToday(new Date(
 																				m.data?.timestamp,
-																			).toLocaleString([], {
-																				dateStyle: "short",
-																				timeStyle: "short",
-																			})}
+																			))}
 																		</time>
 																	)}
 																</div>
