@@ -1000,7 +1000,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						}}
 					/>
 					<ConversationHeader.Content>
-						{currentUser.username}
+						<h1>Messages</h1>
 					</ConversationHeader.Content>
 					<ConversationHeader.Actions>
 						<Button
@@ -1025,7 +1025,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					</ConversationHeader.Actions>
 				</ConversationHeader>
 				<Search
-					placeholder="Search..."
+					placeholder="Search by name, ID"
 					value={search}
 					onChange={setSearch}
 					onClearClick={() => setSearch("")}
@@ -1144,6 +1144,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								photoUri={activeConversationInfo?.photo}
 								placeholderUri={activeConversationInfo?.placeholder}
 								displayName={activeConversationInfo?.fn}
+								onClick={() => setShowRightSidebar(!showRightSidebar)}
 							/>
 						)}
 						<ConversationHeader.Content
@@ -1260,25 +1261,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										/>
 									)}
 								<Button
-									icon={
-										<FontAwesomeIcon
-											icon={
-												activeConversation.data.chat.uiState ===
-												snikket.UiState.Pinned
-													? faThumbtackSlash
-													: faThumbtack
-											}
-											onClick={(e) =>
-												activeConversation.data.chat.togglePinned()
-											}
-										/>
-									}
-								/>
-								<Button
-									icon={<FontAwesomeIcon icon={faXmark} />}
-									onClick={(e) => activeConversation.data.chat.close()}
-								/>
-								<Button
+									style={{ marginLeft: "0.5em" }}
 									icon={<FontAwesomeIcon icon={faEllipsisVertical} />}
 									onClick={(e) => setShowRightSidebar(!showRightSidebar)}
 								/>
@@ -1761,7 +1744,26 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						icon={<FontAwesomeIcon icon={faXmark} />}
 						onClick={() => setShowRightSidebar(false)}
 					/>
-					<code>{activeConversation.id}</code>
+					<p><code>{activeConversation.id}</code></p>
+					<Button
+						icon={
+							<FontAwesomeIcon
+								icon={
+								activeConversation.data.chat.uiState ===
+									snikket.UiState.Pinned
+								? faThumbtackSlash
+								: faThumbtack
+								}
+								onClick={(e) =>
+									activeConversation.data.chat.togglePinned()
+								}
+							/>
+						}
+					/>
+					<Button
+						onClick={(e) => activeConversation.data.chat.close()}
+					>Archive chat</Button>
+
 					<label>
 						Notifications
 						<select
