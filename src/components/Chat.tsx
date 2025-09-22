@@ -825,7 +825,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		const body = (isPlainText ? innerText : innerHTML)
 			.replace(/\n$/, "")
 			.replace(/^\u200b|\u200b$/, "");
-		if (body.length < 1) return;
+		const attaches = attachments[activeConversation?.id] || [];
+		if (body.length < 1 && attaches.length < 1) return;
 		const message = new ChatMessage({
 			id: uuidv7(),
 			content: { body: body },
@@ -837,9 +838,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			status: MessageStatus.Sent,
 			data: {
 				threadId: currentThread[activeConversation.id],
-				attachments: (attachments[activeConversation?.id] || []).map(
-					(x) => x.attachment,
-				),
+				attachments: attaches.map((x) => x.attachment),
 				replyToMessage: replyTo?.data,
 			} as any,
 		});
