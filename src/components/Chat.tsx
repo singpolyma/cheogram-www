@@ -1304,7 +1304,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								>
 									{GitInfo().commit.shortHash}
 								</a>{" "}
-								based on Snikket SDK {snikket.VERSION}
+								based on Borogove {snikket.VERSION}
 							</p>
 							{(window as any).mylog.map((l) => (
 								<p>{l}</p>
