@@ -1543,9 +1543,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																			}
 																		>
 																			{
-																				getUser(
-																					m.data.replyToMessage.senderId,
-																				)?.username
+																				getUser(m.data.replyToMessage.senderId)
+																					?.username
 																			}
 																		</Button>
 																		<blockquote className="u-in-reply-to">

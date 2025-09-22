@@ -504,7 +504,8 @@ export class SnikketChatService implements IChatService {
 	async showCallNotification(session: snikket.jingle.Session) {
 		if (!Notification?.permission) return;
 
-		const tag = this.xmppClient.accountId() + ">" + session.get_chatId() + ">call";
+		const tag =
+			this.xmppClient.accountId() + ">" + session.get_chatId() + ">call";
 		if (navigator.serviceWorker) {
 			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
 			const notifs = await serviceWorkerRegistration.getNotifications({
@@ -577,7 +578,9 @@ export class SnikketChatService implements IChatService {
 	correctMessage({ editing, message, conversationId }) {
 		const data = message.data as any;
 		try {
-			const msg = data?.replyToMessage ? data.replyToMessage.reply() : new snikket.ChatMessageBuilder();
+			const msg = data?.replyToMessage
+				? data.replyToMessage.reply()
+				: new snikket.ChatMessageBuilder();
 			msg.localId = message.id;
 			msg.threadId = message.data?.threadId;
 			for (const attachment of message.data?.attachments || []) {
@@ -599,7 +602,9 @@ export class SnikketChatService implements IChatService {
 	sendMessage({ message, conversationId }: SendMessageServiceParams) {
 		const data = message.data as any;
 		try {
-			const msg = data?.replyToMessage ? data.replyToMessage.reply() : new snikket.ChatMessageBuilder();
+			const msg = data?.replyToMessage
+				? data.replyToMessage.reply()
+				: new snikket.ChatMessageBuilder();
 			msg.localId = message.id;
 			msg.threadId = data?.threadId || msg.threadId;
 			for (const attachment of data?.attachments || []) {
@@ -717,18 +722,16 @@ export class SnikketChatService implements IChatService {
 		const conversationData =
 			this.storage.getConversation(conversationId)?.[0]?.data;
 		const chat: snikket.Chat = conversationData?.chat;
-		chat?.getMessagesBefore(
-			messageId,
-			messageTime?.toISOString(),
-		)?.then((messages) => {
+		chat
+			?.getMessagesBefore(messageId, messageTime?.toISOString())
+			?.then((messages) => {
 				messages.reverse().forEach((message) => {
 					this.prependMessage(this.useMessage(message), conversationId);
 				});
 				if (!messageId && !messageTime) conversationData.loadedToEnd = true;
 				this.loadingMessagesFor.delete(conversationId);
 				if (messages.length > 0) this.doStateUpdate();
-			},
-		);
+			});
 	}
 
 	loadMessagesAfter(conversationId: string) {
@@ -741,17 +744,19 @@ export class SnikketChatService implements IChatService {
 				?.messages || [];
 		const message = conversationMessages[conversationMessages.length - 1];
 		const messageData = message?.data || { versions: [] };
-		const messageId = messageData.versions.length > 0 ? messageData.versions[0].serverId : message?.id;
+		const messageId =
+			(messageData?.versions || []).length > 0
+				? messageData.versions[0].serverId
+				: message?.id;
 		const messageTime = message?.createdTime;
 		if (!messageId) return; // Can't get after nothing that's just beginning of time
 		const conversation = this.storage.getConversation(conversationId)?.[0];
 		if (conversation?.data?.loadedToEnd) return;
 		this.loadingMessagesFor.add(conversationId);
 		const chat: snikket.Chat = conversation?.data?.chat;
-		chat?.getMessagesAfter(
-			messageId,
-			messageTime?.toISOString(),
-		)?.then((messages) => {
+		chat
+			?.getMessagesAfter(messageId, messageTime?.toISOString())
+			?.then((messages) => {
 				messages.forEach((message) => {
 					if (message.versions.length < 1) {
 						this.storage.addMessage(
@@ -765,8 +770,7 @@ export class SnikketChatService implements IChatService {
 					conversation.data.loadedToEnd = true;
 				this.loadingMessagesFor.delete(conversationId);
 				if (messages.length > 0) this.doStateUpdate();
-			},
-		);
+			});
 	}
 
 	loadMessagesAround(
@@ -879,11 +883,7 @@ export class SnikketChatService implements IChatService {
 	}
 
 	prepareAttachment(file: File) {
-		return new Promise((resolve, reject) => {
-			this.xmppClient.prepareAttachment(file, (attachment) =>
-				attachment ? resolve(attachment) : reject(null),
-			);
-		});
+		return this.xmppClient.prepareAttachment(file);
 	}
 
 	findAvailableChats(

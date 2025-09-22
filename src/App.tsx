@@ -74,21 +74,6 @@ let opfs = false;
 let persistence = null;
 let mediaStore = snikket.persistence.MediaStoreCache("snikket");
 localForage.config({ name: "snikket" });
-localForage.ready().then(() => {
-	const idbp = snikket.persistence.IDB("snikket", mediaStore, null, stem);
-	if (navigator.storage?.getDirectory && (webkit || ios)) {
-		persistence = new snikket.persistence.Sqlite(
-			"snikket.sqlite3",
-			mediaStore,
-		);
-		mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
-		opfs = true;
-	} else {
-		persistence = idbp;
-	}
-	(window as any).persistence = persistence;
-	(window as any).mediaStore = mediaStore;
-});
 
 function App() {
 	const state = storage.getState();
@@ -99,33 +84,39 @@ function App() {
 	const [loading, setLoading] = useState(navigator.onLine);
 
 	useEffect(() => {
-		(async () => {
-			if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
-			if (opfs) {
-				const result = await persistence.db.exec(
-					"SELECT account_id as accountId, display_name AS fn, token IS NOT NULL AS hasToken, sm_state IS NOT NULL AS hasSession FROM accounts",
+		localForage.ready().then(() => {
+			const idbp = snikket.persistence.IDB("snikket", mediaStore, null, stem);
+			if (navigator.storage?.getDirectory && (webkit || ios)) {
+				persistence = new snikket.persistence.Sqlite(
+					"snikket.sqlite3",
+					mediaStore,
 				);
-				setAccounts(result.array);
+				mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
+				opfs = true;
 			} else {
-				const keys = await localForage.keys();
-				const accounts = keys
-					.filter((k) => k.startsWith("login:clientId:"))
-					.map((k) => k.substring(15));
+				persistence = idbp;
+			}
+			(window as any).persistence = persistence;
+			(window as any).mediaStore = mediaStore;
+
+			setTimeout(async () => {
+				const accountIds = await persistence.listAccounts();
+				const accountDetails = await Promise.all(
+					accountIds.map(persistence.getLogin),
+				);
 				setAccounts(
 					await Promise.all(
-						accounts.map(async (account) => {
-							const fn = await localForage.getItem(`fn:${account}`);
-							return {
-								accountId: account,
-								fn: fn,
-								hasToken: keys.includes(`login:token:${account}`),
-								hasSession: keys.includes(`sm:${account}`),
-							};
-						}),
+						accountDetails.map(async (details, idx) => ({
+							accountId: accountIds[idx],
+							fn: details.displayName,
+							hasToken: !!details.token,
+							hasSession: !!(await persistence.getStreamManagement()),
+						})),
 					),
 				);
-			}
-		})();
+				if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
+			}, 100);
+		});
 	}, []);
 
 	useEffect(() => {
