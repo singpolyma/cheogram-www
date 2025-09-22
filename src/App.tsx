@@ -342,11 +342,11 @@ function App() {
 						<button>Continue</button>
 					</form>
 				</section>
-				<h1>Snikket SDK Demo App</h1>
+				<h1>Borogove Demo App</h1>
 				<p>
 					This is a demo of the current prototype of{" "}
-					<a href="https://snikket.org/blog/state-of-snikket-2023-the-apps/#the-future-of-building-snikket-apps">
-						Snikket SDK
+					<a href="https://borogove.dev">
+						Borogove
 					</a>
 					. The UI is mostly slapped together in order to be able to demonstrate
 					all of the capabilities of the SDK. While it is a working client, it
@@ -374,10 +374,7 @@ function App() {
 				</section>
 				<section>
 					<h1>Is this going to become Snikket Web and/or Cheogram Web?</h1>
-					<p>
-						Maybe, but that is not the primary focus at this time, the primary
-						focus is on SDK developement.
-					</p>
+					<p>Probably, once it's ready for alpha.</p>
 				</section>
 				<section>
 					<h1>Why release this now?</h1>

@@ -1,6 +1,6 @@
-# Snikket SDK Demo App
+# Borogove Demo App
 
-This is a demo of the current prototype of [Snikket SDK](https://github.com/snikket-im/snikket-sdk/).  The UI is mostly slapped together in order to be able to demonstrate all of the capabilities of the SDK.  While it is a working client, it is under heavy development with most focus on the SDK and not the app itself.
+This is a demo of the current prototype of [Borogove](https://borogove.dev).  The UI is mostly slapped together in order to be able to demonstrate all of the capabilities of the SDK.  While it is a working client, it is under heavy development with most focus on the SDK and not the app itself.
 
 ## Is this safe?
 
