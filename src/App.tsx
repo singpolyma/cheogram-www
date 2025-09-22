@@ -1,6 +1,5 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.scss";
-import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import {
 	BasicStorage,
 	ChatMessage,
