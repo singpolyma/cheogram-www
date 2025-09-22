@@ -407,10 +407,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (c.data.chat.syncing()) {
 			info = "Syncing...";
 		}
-		if (c.data.chat.callStatus() === "incoming") {
+		if (c.data.chat.callStatus() === snikket.CallStatus.Incoming) {
 			info = "📲 " + info;
 		}
-		if (c.data.chat.callStatus() === "ongoing") {
+		if (c.data.chat.callStatus() === snikket.CallStatus.Ongoing) {
 			info = "📞 " + info;
 		}
 		if (
@@ -538,7 +538,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (
 			!activeConversation ||
 			!activeConversation.data ||
-			activeConversation.data.chat.callStatus() !== "outgoing"
+			activeConversation.data.chat.callStatus() !== snikket.CallStatus.Outgoing
 		) {
 			setPlayingRingback(false);
 			return;
@@ -621,7 +621,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		!playingRingback &&
 		activeConversation &&
 		activeConversation.data &&
-		activeConversation.data.chat.callStatus() === "outgoing"
+		activeConversation.data.chat.callStatus() === snikket.CallStatus.Outgoing
 	) {
 		setPlayingRingback(true);
 		playRingback();
@@ -1190,7 +1190,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										}
 									/>
 								)}
-								{activeConversation.data.chat.callStatus() !== "none" && (
+								{activeConversation.data.chat.callStatus() !== snikket.CallStatus.NoCall && (
 									<Button
 										icon={
 											<FontAwesomeIcon
@@ -1200,7 +1200,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										}
 									/>
 								)}
-								{activeConversation.data.chat.callStatus() === "ongoing" && (
+								{activeConversation.data.chat.callStatus() === snikket.CallStatus.Ongoing && (
 									<Button
 										icon={
 											<FontAwesomeIcon
@@ -1216,7 +1216,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										}
 									/>
 								)}
-								{activeConversation.data.chat.callStatus() === "incoming" && (
+								{activeConversation.data.chat.callStatus() === snikket.CallStatus.Incoming && (
 									<Button
 										icon={
 											<FontAwesomeIcon
@@ -1229,7 +1229,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										}
 									/>
 								)}
-								{activeConversation.data.chat.callStatus() === "none" &&
+								{activeConversation.data.chat.callStatus() === snikket.CallStatus.NoCall &&
 									activeConversation.data.chat.canAudioCall() && (
 										<Button
 											icon={
@@ -1242,7 +1242,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 											}
 										/>
 									)}
-								{activeConversation.data.chat.callStatus() === "none" &&
+								{activeConversation.data.chat.callStatus() === snikket.CallStatus.NoCall &&
 									activeConversation.data.chat.canVideoCall() && (
 										<Button
 											icon={
