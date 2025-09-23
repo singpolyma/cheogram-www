@@ -14,6 +14,7 @@ export const AvatarWithPlaceholder = ({
 	status?: string;
 	onClick?: any;
 	as?: any;
+	style?: any;
 }) => {
 	return (
 		<Avatar {...rest}>

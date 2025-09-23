@@ -8,7 +8,8 @@ import { Popover } from "react-tiny-popover";
 import { confirmDialog } from "primereact/confirmdialog";
 import GitInfo from "react-git-info/macro";
 
-import Modal from "react-bootstrap/Modal";
+import Paper from "@mui/material/Paper";
+import Draggable from "react-draggable";
 import {
 	Button,
 	AddUserButton,
@@ -29,14 +30,16 @@ import {
 import CallMissed from "@mui/icons-material/CallMissed";
 import CallMade from "@mui/icons-material/CallMade";
 import CallReceived from "@mui/icons-material/CallReceived";
+import Dialpad from "@mui/icons-material/Dialpad";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPencil,
 	faPhoneSlash,
 	faPhoneVolume,
-	faPhoneAlt,
+	faPhone,
 	faVideo,
 	faDesktop,
+	faGripVertical,
 	fa0,
 	fa1,
 	fa2,
@@ -402,6 +405,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		);
 	};
 
+	const ongoingCall = conversations.find(
+		(c) => c.data.chat.callStatus() == snikket.CallStatus.Ongoing,
+	);
 	const conversationInfo = (c) => {
 		var info = c.data.chat.preview();
 		if (c.draft) {
@@ -529,7 +535,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		oscillator1.start();
 		oscillator2.start();
 
-		activeConversation.data.chat.dtmf().insertDTMF(digit, duration);
+		ongoingCall.data.chat.dtmf().insertDTMF(digit, duration);
 
 		setTimeout(() => {
 			oscillator1.stop();
@@ -1109,31 +1115,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				/>
 			</Sidebar>
 
-			{activeConversation &&
-				activeConversation.data.chat.videoTracks().length > 0 && (
-					<div className="container">
-						<div className="row">
-							{activeConversation &&
-								activeConversation.data.chat.videoTracks().map((track) => (
-									<div className="col">
-										<div className="embed-responsive embed-responsive-4by3">
-											<video
-												className="embed-responsive-item"
-												key={track.id}
-												ref={(video) => {
-													if (video) {
-														video.srcObject = new MediaStream([track]);
-														video.play();
-													}
-												}}
-											></video>
-										</div>
-									</div>
-								))}
-						</div>
-					</div>
-				)}
-
 			<ChatContainer className={showSidebar ? "" : "active"}>
 				{
 					<ConversationHeader>
@@ -1185,43 +1166,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										}}
 									/>
 								)}
-								{activeConversation.data.chat.dtmf() && (
-									<Button
-										icon={
-											<FontAwesomeIcon
-												icon={faHashtag}
-												onClick={(e) => setShowDtmf(true)}
-											/>
-										}
-									/>
-								)}
-								{activeConversation.data.chat.callStatus() !== snikket.CallStatus.NoCall && (
-									<Button
-										icon={
-											<FontAwesomeIcon
-												icon={faPhoneSlash}
-												onClick={(e) => activeConversation.data.chat.hangup()}
-											/>
-										}
-									/>
-								)}
-								{activeConversation.data.chat.callStatus() === snikket.CallStatus.Ongoing && (
-									<Button
-										icon={
-											<FontAwesomeIcon
-												icon={faDesktop}
-												onClick={(e) =>
-													navigator.mediaDevices
-														.getDisplayMedia()
-														.then((stream) =>
-															activeConversation.data.chat.addMedia([stream]),
-														)
-												}
-											/>
-										}
-									/>
-								)}
-								{activeConversation.data.chat.callStatus() === snikket.CallStatus.Incoming && (
+								{activeConversation.data.chat.callStatus() ===
+									snikket.CallStatus.Incoming && (
 									<Button
 										icon={
 											<FontAwesomeIcon
@@ -1880,90 +1826,155 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				></audio>
 			))}
 
-			<Modal
-				size="sm"
-				aria-labelledby="contained-modal-title-vcenter"
-				centered
-				show={showDtmf}
-				onHide={() => setShowDtmf(false)}
-			>
-				<Modal.Body>
-					<div>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa1} onClick={(e) => oneDtmf("1")} />
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa2} onClick={(e) => oneDtmf("2")} />
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa3} onClick={(e) => oneDtmf("3")} />
-							}
-						/>
-					</div>
-					<div>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa4} onClick={(e) => oneDtmf("4")} />
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa5} onClick={(e) => oneDtmf("5")} />
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa6} onClick={(e) => oneDtmf("6")} />
-							}
-						/>
-					</div>
-					<div>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa7} onClick={(e) => oneDtmf("7")} />
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa8} onClick={(e) => oneDtmf("8")} />
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa9} onClick={(e) => oneDtmf("9")} />
-							}
-						/>
-					</div>
-					<div>
-						<Button
-							icon={
-								<FontAwesomeIcon
-									icon={faStarOfLife}
-									onClick={(e) => oneDtmf("*")}
+			{ongoingCall && (
+				<Draggable>
+					<div
+						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
+					>
+						<Paper
+							elevation={4}
+							sx={{
+								transform: "translateX(-50%)",
+								border: "1px solid red",
+								padding: "0.5em 1em",
+								borderRadius: "1em",
+							}}
+						>
+							{ongoingCall.data.chat.videoTracks().length > 0 && (
+								<div className="container">
+									<div className="row">
+										{ongoingCall.data.chat.videoTracks().map((track) => (
+											<div className="col">
+												<div className="embed-responsive embed-responsive-4by3">
+													<video
+														className="embed-responsive-item"
+														key={track.id}
+														ref={(video) => {
+															if (video) {
+																video.srcObject = new MediaStream([track]);
+																video.play();
+															}
+														}}
+													></video>
+												</div>
+											</div>
+										))}
+									</div>
+								</div>
+							)}
+
+							<div
+								style={{
+									display: showDtmf ? "block" : "none",
+									textAlign: "center",
+								}}
+							>
+								<div>
+									<Button
+										icon={<FontAwesomeIcon icon={fa1} />}
+										onClick={(e) => oneDtmf("1")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={fa2} />}
+										onClick={(e) => oneDtmf("2")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={fa3} />}
+										onClick={(e) => oneDtmf("3")}
+									/>
+								</div>
+								<div>
+									<Button
+										icon={<FontAwesomeIcon icon={fa4} />}
+										onClick={(e) => oneDtmf("4")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={fa5} />}
+										onClick={(e) => oneDtmf("5")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={fa6} />}
+										onClick={(e) => oneDtmf("6")}
+									/>
+								</div>
+								<div>
+									<Button
+										icon={<FontAwesomeIcon icon={fa7} />}
+										onClick={(e) => oneDtmf("7")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={fa8} />}
+										onClick={(e) => oneDtmf("8")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={fa9} />}
+										onClick={(e) => oneDtmf("9")}
+									/>
+								</div>
+								<div>
+									<Button
+										icon={<FontAwesomeIcon icon={faStarOfLife} />}
+										onClick={(e) => oneDtmf("*")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={fa0} />}
+										onClick={(e) => oneDtmf("0")}
+									/>
+									<Button
+										icon={<FontAwesomeIcon icon={faHashtag} />}
+										onClick={(e) => oneDtmf("#")}
+									/>
+								</div>
+							</div>
+							<FontAwesomeIcon
+								icon={faGripVertical}
+								style={{ marginRight: "1em" }}
+							/>
+							<AvatarWithPlaceholder
+								photoUri={ongoingCall.data.chat.getPhoto()}
+								placeholderUri={ongoingCall.data.chat.getPlaceholder()}
+								displayName={ongoingCall.data.chat.getDisplayName()}
+								style={{ display: "inline-block", marginRight: "1em" }}
+								onClick={() =>
+									snikketService.jumpTo(ongoingCall.id, null, null)
+								}
+							/>
+							<span style={{ paddingRight: "5em" }}>On call…</span>
+
+							{ongoingCall.data.chat.dtmf() && (
+								<Button
+									icon={<Dialpad />}
+									onClick={() => setShowDtmf(!showDtmf)}
 								/>
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon icon={fa0} onClick={(e) => oneDtmf("0")} />
-							}
-						/>
-						<Button
-							icon={
-								<FontAwesomeIcon
-									icon={faHashtag}
-									onClick={(e) => oneDtmf("#")}
-								/>
-							}
-						/>
+							)}
+
+							<Button
+								icon={<FontAwesomeIcon icon={faDesktop} />}
+								onClick={() =>
+									navigator.mediaDevices
+										.getDisplayMedia()
+										.then((stream) =>
+											activeConversation.data.chat.addMedia([stream]),
+										)
+								}
+							/>
+
+							<Button
+								icon={<FontAwesomeIcon icon={faPhone} />}
+								onClick={() => ongoingCall.data.chat.hangup()}
+								style={{
+									background: "red",
+									borderRadius: "100%",
+									color: "white",
+									width: "2.3em",
+									height: "2.3em",
+									marginLeft: "1em",
+								}}
+							/>
+						</Paper>
 					</div>
-				</Modal.Body>
-			</Modal>
+				</Draggable>
+			)}
 		</MainContainer>
 	);
 };
