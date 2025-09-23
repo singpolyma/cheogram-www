@@ -1207,7 +1207,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										/>
 									)}
 								<Button
-									style={{ marginLeft: "0.5em" }}
 									icon={<FontAwesomeIcon icon={faEllipsisVertical} />}
 									onClick={(e) => setShowRightSidebar(!showRightSidebar)}
 								/>

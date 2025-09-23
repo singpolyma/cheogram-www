@@ -158,7 +158,10 @@ div.cs-message__content {
 	.cs-conversation-header__user-name {
 		font-weight: 500;
 	}
+}
 
+.cs-conversation-header__actions .cs-button:not(:first-child) {
+	margin-left: 0.5em;
 }
 
 .cs-sidebar {
