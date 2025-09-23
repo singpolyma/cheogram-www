@@ -39,6 +39,7 @@ import {
 	faPhone,
 	faVideo,
 	faDesktop,
+	faGripHorizontal,
 	faGripVertical,
 	fa0,
 	fa1,
@@ -405,9 +406,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		);
 	};
 
-	const ongoingCall = conversations.find(
-		(c) => c.data.chat.callStatus() == snikket.CallStatus.Ongoing,
-	);
 	const conversationInfo = (c) => {
 		var info = c.data.chat.preview();
 		if (c.draft) {
@@ -492,6 +490,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		}
 	}, [debouncedSearch, searchMessages]);
 
+	const ringbackTimer = useRef(null);
+	const ongoingCall = conversations.find(
+		(c) => c.data.chat.callStatus() === snikket.CallStatus.Ongoing,
+	);
+	const outgoingCall = conversations.find(
+		(c) => c.data.chat.callStatus() === snikket.CallStatus.Outgoing,
+	);
+
 	const oneDtmf = (digit: string) => {
 		const audioContext = new AudioContext();
 		const duration = 500; // Duration in milliseconds
@@ -544,14 +550,12 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		}, duration);
 	};
 
-	const [playingRingback, setPlayingRingback] = useState(false);
 	const playRingback = () => {
 		if (
-			!activeConversation ||
-			!activeConversation.data ||
-			activeConversation.data.chat.callStatus() !== snikket.CallStatus.Outgoing
+			!outgoingCall ||
+			outgoingCall.data.chat.callStatus() !== snikket.CallStatus.Outgoing
 		) {
-			setPlayingRingback(false);
+			ringbackTimer.current = null;
 			return;
 		}
 
@@ -589,10 +593,14 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			audioContext.close();
 		}, duration);
 
-		setTimeout(() => {
+		ringbackTimer.current = setTimeout(() => {
 			playRingback();
 		}, duration * 1.5);
 	};
+
+	if (outgoingCall && !ringbackTimer.current) {
+		playRingback();
+	}
 
 	const attachmentContent = (attachment, size?) => {
 		if (attachment?.mime?.indexOf("image/") === 0) {
@@ -627,16 +635,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			return <a href={attachment.uris[0]}>attachment</a>;
 		}
 	};
-
-	if (
-		!playingRingback &&
-		activeConversation &&
-		activeConversation.data &&
-		activeConversation.data.chat.callStatus() === snikket.CallStatus.Outgoing
-	) {
-		setPlayingRingback(true);
-		playRingback();
-	}
 
 	const activeConversationInfo =
 		activeConversation && conversationInfo(activeConversation);
@@ -1970,6 +1968,57 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									marginLeft: "1em",
 								}}
 							/>
+						</Paper>
+					</div>
+				</Draggable>
+			)}
+
+			{outgoingCall && (
+				<Draggable>
+					<div
+						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
+					>
+						<Paper
+							elevation={4}
+							sx={{
+								transform: "translateX(-50%)",
+								padding: "1em 4em",
+								borderRadius: "1em",
+								textAlign: "center",
+							}}
+						>
+							<FontAwesomeIcon
+								icon={faGripHorizontal}
+								style={{ marginBottom: "1em" }}
+							/>
+
+							<h2 style={{ padding: 0, fontSize: "1.5em" }}>Calling…</h2>
+
+							<div style={{ marginTop: "1.5em" }}>
+								<AvatarWithPlaceholder
+									photoUri={outgoingCall.data.chat.getPhoto()}
+									placeholderUri={outgoingCall.data.chat.getPlaceholder()}
+									displayName={outgoingCall.data.chat.getDisplayName()}
+									style={{ display: "inline-block", marginRight: "1em" }}
+									onClick={() =>
+										snikketService.jumpTo(outgoingCall.id, null, null)
+									}
+								/>
+								{outgoingCall.data.chat.getDisplayName()}
+							</div>
+
+							<Button
+								onClick={() => outgoingCall.data.chat.hangup()}
+								style={{
+									background: "red",
+									borderRadius: "10em",
+									color: "white",
+									padding: "0.5em 2em",
+									marginTop: "1.5em",
+								}}
+							>
+								Cancel
+							</Button>
 						</Paper>
 					</div>
 				</Draggable>
