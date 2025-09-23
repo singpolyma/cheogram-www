@@ -497,6 +497,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const outgoingCall = conversations.find(
 		(c) => c.data.chat.callStatus() === snikket.CallStatus.Outgoing,
 	);
+	const incomingCall = conversations.find(
+		(c) => c.data.chat.callStatus() === snikket.CallStatus.Incoming,
+	);
 
 	const oneDtmf = (digit: string) => {
 		const audioContext = new AudioContext();
@@ -1165,33 +1168,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									/>
 								)}
 								{activeConversation.data.chat.callStatus() ===
-									snikket.CallStatus.Incoming && (
-									<Button
-										icon={
-											<FontAwesomeIcon
-												icon={faPhoneVolume}
-												onClick={(e) => {
-													activeConversation.data.chat.acceptCall();
-													snikketService.stopCallRinging(activeConversation.id);
-												}}
-											/>
-										}
-									/>
-								)}
-								{activeConversation.data.chat.callStatus() === snikket.CallStatus.NoCall &&
-									activeConversation.data.chat.canAudioCall() && (
-										<Button
-											icon={
-												<FontAwesomeIcon
-													icon={faPhoneAlt}
-													onClick={(e) =>
-														activeConversation.data.chat.startCall(true, false)
-													}
-												/>
-											}
-										/>
-									)}
-								{activeConversation.data.chat.callStatus() === snikket.CallStatus.NoCall &&
+									snikket.CallStatus.NoCall &&
 									activeConversation.data.chat.canVideoCall() && (
 										<Button
 											icon={
@@ -1199,6 +1176,20 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 													icon={faVideo}
 													onClick={(e) =>
 														activeConversation.data.chat.startCall(true, true)
+													}
+												/>
+											}
+										/>
+									)}
+								{activeConversation.data.chat.callStatus() ===
+									snikket.CallStatus.NoCall &&
+									activeConversation.data.chat.canAudioCall() && (
+										<Button
+											icon={
+												<FontAwesomeIcon
+													icon={faPhone}
+													onClick={(e) =>
+														activeConversation.data.chat.startCall(true, false)
 													}
 												/>
 											}
@@ -2019,6 +2010,71 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							>
 								Cancel
 							</Button>
+						</Paper>
+					</div>
+				</Draggable>
+			)}
+
+			{incomingCall && (
+				<Draggable>
+					<div
+						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
+					>
+						<Paper
+							elevation={4}
+							sx={{
+								transform: "translateX(-50%)",
+								padding: "1em 4em",
+								borderRadius: "1em",
+								textAlign: "center",
+							}}
+						>
+							<FontAwesomeIcon
+								icon={faGripHorizontal}
+								style={{ marginBottom: "1em" }}
+							/>
+
+							<h2 style={{ padding: 0, fontSize: "1.5em" }}>Incoming call</h2>
+
+							<div style={{ marginTop: "1.5em" }}>
+								<AvatarWithPlaceholder
+									photoUri={incomingCall.data.chat.getPhoto()}
+									placeholderUri={incomingCall.data.chat.getPlaceholder()}
+									displayName={incomingCall.data.chat.getDisplayName()}
+									style={{ display: "inline-block", marginRight: "1em" }}
+									onClick={() =>
+										snikketService.jumpTo(incomingCall.id, null, null)
+									}
+								/>
+								{incomingCall.data.chat.getDisplayName()}
+							</div>
+
+							<div style={{ marginTop: "1.5em" }}>
+								<Button
+									border
+									onClick={() => {
+										incomingCall.data.chat.acceptCall();
+										snikketService.stopCallRinging(incomingCall.id);
+									}}
+									style={{
+										borderRadius: "10em",
+										padding: "0.5em 2em",
+									}}
+								>
+									Join Call
+								</Button>
+								<Button
+									onClick={() => incomingCall.data.chat.hangup()}
+									style={{
+										background: "red",
+										borderRadius: "10em",
+										color: "white",
+										padding: "0.5em 2em",
+									}}
+								>
+									Decline
+								</Button>
+							</div>
 						</Paper>
 					</div>
 				</Draggable>
