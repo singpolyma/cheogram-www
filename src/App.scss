@@ -34,6 +34,7 @@ $message-content-outgoing-bg-color: $color-secondary;
 $message-group-message-content-outgoing-bg-color: $message-content-outgoing-bg-color;
 
 $main-container-sidebar-left-max-width: 22em;
+$main-container-sidebar-right-max-width: 22em;
 
 @import "@chatscope/chat-ui-kit-styles/themes/default/main.scss";
 
@@ -167,7 +168,68 @@ div.cs-message__content {
 	margin-left: 0.5em;
 }
 
-.cs-sidebar {
+.cs-main-container > .cs-sidebar {
+	&.cs-sidebar--left,
+	&.cs-sidebar--right {
+		flex-basis: 35%;
+	}
+
+	&.cs-sidebar--right {
+		text-align: center;
+
+		> h2 {
+			margin-top: 2em;
+			font-size: 1.5em;
+		}
+
+		> section {
+			display: block;
+			text-align: left;
+			margin: auto;
+			width: fit-content;
+			padding: 0.5em;
+
+			> h3 {
+				font-size: 1em;
+				border-bottom: none;
+				padding: 0;
+			}
+
+			> * {
+				display: flex;
+				width: 100%;
+				text-align: left;
+				border-radius: 0;
+				border-bottom: 1px solid #ccc;
+				margin-bottom: 0.5em;
+				padding: 0.2em 0;
+			}
+
+			ul,
+			ol {
+				flex-direction: column;
+				li {
+					list-style-type: none;
+					padding: 0.2em 0;
+					border-bottom: 1px solid #ccc;
+					margin-bottom: 0.5em;
+				}
+			}
+
+			label {
+				span {
+					flex: 1;
+				}
+				select {
+					margin-left: 0.5em;
+					max-width: 50%;
+					background: transparent;
+					border: none;
+				}
+			}
+		}
+	}
+
 	.cs-conversation-header {
 		border-bottom: none;
 	}

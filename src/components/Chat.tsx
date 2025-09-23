@@ -248,6 +248,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (activeConversation) {
 			setShowSidebar(false);
 			activeConversation.draft = "";
+		} else {
+			setShowRightSidebar(false);
 		}
 		setEditChatName(false);
 		previousConversation.current = activeConversation;
@@ -1005,6 +1007,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							setShowSidebar(false);
 							setActiveConversation(null);
 						}}
+						style={{ cursor: "pointer" }}
 					/>
 					<ConversationHeader.Content>
 						<h1>Messages</h1>
@@ -1127,12 +1130,17 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								placeholderUri={activeConversationInfo?.placeholder}
 								displayName={activeConversationInfo?.fn}
 								onClick={() => setShowRightSidebar(!showRightSidebar)}
+								style={{ cursor: "pointer" }}
 							/>
 						)}
 						<ConversationHeader.Content
 							userName={
 								searchMessages ? "Search Results" : activeConversationInfo?.fn
 							}
+							onClick={() =>
+								!editChatName && setShowRightSidebar(!showRightSidebar)
+							}
+							style={{ cursor: "pointer" }}
 						>
 							{!editChatName ? undefined : (
 								<input
@@ -1677,128 +1685,145 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					<Button
 						icon={<FontAwesomeIcon icon={faXmark} />}
 						onClick={() => setShowRightSidebar(false)}
+						style={{ float: "right" }}
 					/>
-					<p><code>{activeConversation.id}</code></p>
-					<Button
-						icon={
-							<FontAwesomeIcon
-								icon={
-								activeConversation.data.chat.uiState ===
-									snikket.UiState.Pinned
-								? faThumbtackSlash
-								: faThumbtack
-								}
-								onClick={(e) =>
-									activeConversation.data.chat.togglePinned()
-								}
-							/>
-						}
-					/>
-					<Button
-						onClick={(e) => activeConversation.data.chat.close()}
-					>Archive chat</Button>
+					<h2>Chat details</h2>
+					<code>{activeConversation.id}</code>
 
-					<label>
-						Notifications
-						<select
-							onChange={(e) => {
-								if (e.target.value === "all") {
-									activeConversation.data.chat.setNotifications(
-										false,
-										true,
-										true,
-									);
-								} else if (e.target.value === "mute") {
-									activeConversation.data.chat.setNotifications(
-										true,
-										false,
-										false,
-									);
-								} else if (e.target.value === "mention") {
-									activeConversation.data.chat.setNotifications(
-										true,
-										true,
-										false,
-									);
-								} else if (e.target.value === "reply") {
-									activeConversation.data.chat.setNotifications(
-										true,
-										true,
-										true,
-									);
-								}
-							}}
-						>
-							<option
-								value="all"
-								selected={activeConversationInfo.notificationSettings === "all"}
-							>
-								All Messages
-							</option>
-							<option
-								value="mention"
-								selected={
-									activeConversationInfo.notificationSettings === "mention"
-								}
-							>
-								Mentions Only
-							</option>
-							<option
-								value="reply"
-								selected={
-									activeConversationInfo.notificationSettings === "reply"
-								}
-							>
-								Mentions and Replies Only
-							</option>
-							<option
-								value="mute"
-								selected={
-									activeConversationInfo.notificationSettings === "mute"
-								}
-							>
-								Mute
-							</option>
-						</select>
-					</label>
-
-					{activeConversation.data.chat.isBlocked && (
-						<Button onClick={() => activeConversation.data.chat.unblock(true)}>
-							Unblock
-						</Button>
-					)}
-					{!activeConversation.data.chat.isBlocked && (
+					<section>
+						<h3>Settings</h3>
 						<Button
-							onClick={() => activeConversation.data.chat.block(null, true)}
-						>
-							Block
-						</Button>
-					)}
-					{!activeConversation.data.chat.isBlocked && (
-						<Button
-							onClick={() =>
-								activeConversation.data.chat.block(
-									currentMessages
-										.findLast(() => true)
-										?.messages?.findLast(() => true)?.data,
-									true,
-								)
+							icon={
+								<FontAwesomeIcon
+									icon={
+										activeConversation.data.chat.uiState ===
+										snikket.UiState.Pinned
+											? faThumbtackSlash
+											: faThumbtack
+									}
+								/>
 							}
+							onClick={(e) => activeConversation.data.chat.togglePinned()}
 						>
-							Report Spam
+							{activeConversation.data.chat.uiState === snikket.UiState.Pinned
+								? "Unpin Chat"
+								: "Pin Chat"}
 						</Button>
-					)}
+						<Button onClick={(e) => activeConversation.data.chat.close()}>
+							Archive chat
+						</Button>
 
-					<ul>
-						{activeConversation.participants.map((p) => (
-							<li>
-								{
-									activeConversation.data.chat.getParticipantDetails(p.id)
-										.displayName
+						<label>
+							<span>Notifications</span>
+							<select
+								onChange={(e) => {
+									if (e.target.value === "all") {
+										activeConversation.data.chat.setNotifications(
+											false,
+											true,
+											true,
+										);
+									} else if (e.target.value === "mute") {
+										activeConversation.data.chat.setNotifications(
+											true,
+											false,
+											false,
+										);
+									} else if (e.target.value === "mention") {
+										activeConversation.data.chat.setNotifications(
+											true,
+											true,
+											false,
+										);
+									} else if (e.target.value === "reply") {
+										activeConversation.data.chat.setNotifications(
+											true,
+											true,
+											true,
+										);
+									}
+								}}
+							>
+								<option
+									value="all"
+									selected={
+										activeConversationInfo.notificationSettings === "all"
+									}
+								>
+									All Messages
+								</option>
+								<option
+									value="mention"
+									selected={
+										activeConversationInfo.notificationSettings === "mention"
+									}
+								>
+									Mentions Only
+								</option>
+								<option
+									value="reply"
+									selected={
+										activeConversationInfo.notificationSettings === "reply"
+									}
+								>
+									Mentions and Replies Only
+								</option>
+								<option
+									value="mute"
+									selected={
+										activeConversationInfo.notificationSettings === "mute"
+									}
+								>
+									Mute
+								</option>
+							</select>
+						</label>
+
+						{activeConversation.data.chat.isBlocked && (
+							<Button
+								onClick={() => activeConversation.data.chat.unblock(true)}
+							>
+								Unblock
+							</Button>
+						)}
+						{!activeConversation.data.chat.isBlocked && (
+							<Button
+								onClick={() => activeConversation.data.chat.block(null, true)}
+							>
+								Block
+							</Button>
+						)}
+						{!activeConversation.data.chat.isBlocked && (
+							<Button
+								onClick={() =>
+									activeConversation.data.chat.block(
+										currentMessages
+											.findLast(() => true)
+											?.messages?.findLast(() => true)?.data,
+										true,
+									)
 								}
-							</li>
-						))}
-					</ul>
+							>
+								Report Spam
+							</Button>
+						)}
+
+						{activeConversation.participants.length > 2 && (
+							<>
+								<h3>Members</h3>
+								<ul>
+									{activeConversation.participants.sort().map((p) => (
+										<li>
+											{
+												activeConversation.data.chat.getParticipantDetails(p.id)
+													.displayName
+											}
+										</li>
+									))}
+								</ul>
+							</>
+						)}
+					</section>
 				</Sidebar>
 			)}
 
