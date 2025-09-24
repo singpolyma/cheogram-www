@@ -1,4 +1,5 @@
 @use "sass:color";
+@import "@chatscope/chat-ui-kit-styles/themes/default/helpers/_functions.scss";
 $default-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
 	"Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
 	sans-serif;
@@ -16,25 +17,51 @@ $message-separator-font-family: $default-font-family;
 $typing-indicator-font-family: $default-font-family;
 
 $perpy: #7401cf;
-$color-primary: color.scale($perpy, $lightness: 70%, $saturation: -20%);
+$color-primary: color.scale($perpy, $lightness: 70%, $saturation: -25%);
 $color-primary-light: color.scale($color-primary, $lightness: 30%);
 $color-primary-dark: $perpy;
 
 $yeller: #ffc700;
-$color-secondary: color.scale($yeller, $lightness: 70%, $saturation: -20%);
+$color-secondary: color.scale($yeller, $lightness: 70%, $saturation: -25%);
 $color-secondary-light: color.scale($color-secondary, $lightness: 30%);
 $color-secondary-dark: $yeller;
 
 $search-border-radius: 10em;
 
 $conversation-header-font-size: 1.5em;
-$conversation-header-bg-color: #fff;
+$conversation-header-bg-color: transparent;
+$conversation-header-color: inherit;
+$conversation-header-info-color: inherit;
 
 $message-content-outgoing-bg-color: $color-secondary;
 $message-group-message-content-outgoing-bg-color: $message-content-outgoing-bg-color;
 
 $main-container-sidebar-left-max-width: 22em;
 $main-container-sidebar-right-max-width: 22em;
+
+:root {
+	--color-primary: #{$color-primary};
+	--color-primary-light: #{$color-primary-light};
+	--color-primary-dark: #{$color-primary-dark};
+	--color-secondary: #{$color-secondary};
+	--color-secondary-light: #{$color-secondary-light};
+	--color-secondary-dark: #{$color-secondary-dark};
+	--default-border-color: #{rgba-to-rgb(rgba(scale-color($color-primary-dark, $saturation: -55%), 0.4), #fff)};
+	--color-bg-hover: #{rgba-to-rgb(rgba($color-primary-dark, 0.08), #fff)};
+	--color-bg-focus: #{rgba-to-rgb(rgba($color-primary-dark, 0.24), $color-primary-light)};
+}
+
+$default-border-color: var(--default-border-color);
+$color-bg-hover: var(--color-bg-hover);
+$color-bg-focus: var(--color-bg-focus);
+$color-selected: color-mix(in srgb, var(--color-primary-dark), black 25%);
+$color-activated: color-mix(in srgb, var(--color-primary-dark), black 25%);
+$color-primary: var(--color-primary);
+$color-primary-light: var(--color-primary-light);
+$color-primary-dark: var(--color-primary-dark);
+$color-secondary: var(--color-secondary);
+$color-secondary-light: var(--color-secondary-light);
+$color-secondary-dark: var(--color-secondary-dark);
 
 @import "@chatscope/chat-ui-kit-styles/themes/default/main.scss";
 
@@ -103,11 +130,11 @@ $main-container-sidebar-right-max-width: 22em;
 		}
 
 		.read-up-to .cs-message__content {
-			background-color: darken($color-primary, 10%);
+			background-color: color-mix(in srgb, var(--color-primary), black 10%);
 		}
 
 		.read-up-to.cs-message--outgoing .cs-message__content {
-			background-color: darken($color-secondary, 10%);
+			background-color: color-mix(in srgb, var(--color-secondary), black 10%);
 		}
 
 		button.cs-button:has(~ .u-in-reply-to) {
