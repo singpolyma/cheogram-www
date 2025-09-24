@@ -177,6 +177,12 @@ div.cs-message__content {
 	}
 }
 
+.cs-conversation-header__back {
+	button {
+		font-size: inherit;
+	}
+}
+
 .cs-conversation-header__content {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -375,19 +381,15 @@ section.cs-message {
 }
 
 @media (pointer: coarse) {
-	.cs-message:hover:not(:has(.cs-message__content img:hover)):not(
-			:has(.cs-message__content a:hover)
-		)
-		.cs-message__header
-		> .toolbar {
+	.cs-message:hover:not(:has(.cs-message__content img:hover)):not(:has(.cs-message__content a:hover)) .cs-message__header > .toolbar {
 		@include toolbar;
 		top: -3em;
-	}
 
-	button.cs-button,
-	button.cs-button.cs-button--arrow,
-	.cs-message-input__tools button.cs-button {
-		font-size: 1.5rem;
+		button.cs-button,
+		button.cs-button.cs-button--arrow,
+		.cs-message-input__tools button.cs-button {
+			font-size: 1.5rem;
+		}
 	}
 }
 

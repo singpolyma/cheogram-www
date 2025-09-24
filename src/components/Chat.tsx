@@ -1840,9 +1840,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			))}
 
 			{ongoingCall && (
-				<Draggable>
+				<Draggable allowMobileScroll={true}>
 					<div
-						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
+						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100, width: "max-content" }}
 					>
 						<Paper
 							elevation={4}
@@ -1952,12 +1952,13 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									snikketService.jumpTo(ongoingCall.id, null, null)
 								}
 							/>
-							<span style={{ paddingRight: "5em" }}>On call…</span>
+							<span style={{ display: "inline-block", width: "7em", maxWidth: "16vw", minWidth: "4em" }}>On call…</span>
 
 							{ongoingCall.data.chat.dtmf() && (
 								<Button
 									icon={<Dialpad />}
 									onClick={() => setShowDtmf(!showDtmf)}
+									style={{ margin: 0 }}
 								/>
 							)}
 
@@ -1970,6 +1971,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 											activeConversation.data.chat.addMedia([stream]),
 										)
 								}
+									style={{ margin: 0 }}
 							/>
 
 							<Button
@@ -1981,7 +1983,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									color: "white",
 									width: "2.3em",
 									height: "2.3em",
-									marginLeft: "1em",
+									marginLeft: "0.75em",
 								}}
 							/>
 						</Paper>
@@ -1990,7 +1992,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			)}
 
 			{outgoingCall && (
-				<Draggable>
+				<Draggable allowMobileScroll={true}>
 					<div
 						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
 					>
@@ -2041,7 +2043,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			)}
 
 			{incomingCall && (
-				<Draggable>
+				<Draggable allowMobileScroll={true}>
 					<div
 						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
 					>
