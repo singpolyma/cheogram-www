@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useDebounce } from "usehooks-ts";
 import { uuidv7 } from "uuidv7";
 import DOMPurify from "dompurify";
@@ -7,8 +7,11 @@ import Picker from "@emoji-mart/react";
 import { Popover } from "react-tiny-popover";
 import { confirmDialog } from "primereact/confirmdialog";
 import GitInfo from "react-git-info/macro";
+import encodeQR from "qr";
+import { QRCanvas, frontalCamera } from "qr/dom.js";
 
-import Paper from "@mui/material/Paper";
+import { Menu, MenuItem, Paper, Dialog } from "@mui/material";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import Draggable from "react-draggable";
 import {
 	Button,
@@ -54,7 +57,6 @@ import {
 	faStarOfLife,
 	faHashtag,
 	faXmark,
-	faHouse,
 	faMagnifyingGlassArrowRight,
 	faRightFromBracket,
 	faPenToSquare,
@@ -296,6 +298,49 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const [showDtmf, setShowDtmf] = useState(false);
 	const [currentThread, setCurrentThread] = useState({});
 	const toolbarRefs = useRef({});
+	const [addContactAnchorEl, setAddContactAnchorEl] =
+		useState<null | HTMLElement>(null);
+
+	const [scanQRCode, setScanQRCode] = useState(false);
+	const [qrStatus, setQRStatus] = useState("Loading camera...");
+	const qrDecodeTimeout = useRef(null);
+	const qrCamera = useRef(null);
+	const qrScanVideo = useCallback(
+		(video: HTMLVideoElement) => {
+			if (qrDecodeTimeout.current) {
+				clearTimeout(qrDecodeTimeout.current);
+				qrDecodeTimeout.current = null;
+			}
+			if (qrCamera.current) {
+				qrCamera.current.stop();
+				qrCamera.current = null;
+			}
+			if (scanQRCode && video) {
+				const canvas = new QRCanvas({}, { cropToSquare: false });
+				frontalCamera(video).then((camera) => {
+					qrCamera.current = camera;
+					const checkForQR = () => {
+						const data = camera.readFrame(canvas);
+						if (data) {
+							if (data.startsWith("xmpp:")) {
+								setSearch(data);
+								setScanQRCode(false);
+							} else {
+								setQRStatus("Invalid QR Code found: " + data);
+							}
+						} else {
+							setQRStatus("No QR Code found");
+						}
+						qrDecodeTimeout.current = setTimeout(() => {
+							checkForQR();
+						}, 100);
+					};
+					checkForQR();
+				});
+			}
+		},
+		[scanQRCode],
+	);
 
 	const logout = () => {
 		confirmDialog({
@@ -1014,16 +1059,34 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					</ConversationHeader.Content>
 					<ConversationHeader.Actions>
 						<Button
-							icon={
-								<FontAwesomeIcon
-									icon={faHouse}
-									onClick={() => {
-										setShowSidebar(false);
-										setActiveConversation(null);
-									}}
-								/>
-							}
+							icon={<FontAwesomeIcon icon={faPencil} />}
+							onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
 						/>
+						<Menu
+							open={!!addContactAnchorEl}
+							anchorEl={addContactAnchorEl}
+							onClose={() => setAddContactAnchorEl(null)}
+						>
+							<MenuItem>
+								<form
+									onSubmit={(e) => {
+										e.preventDefault();
+										setSearch(e.currentTarget.querySelector("input").value);
+										setAddContactAnchorEl(null);
+									}}
+								>
+									<Search placeholder="Search by name, ID" />
+								</form>
+							</MenuItem>
+							<MenuItem
+								onClick={() => {
+									setScanQRCode(true);
+									setAddContactAnchorEl(null);
+								}}
+							>
+								Scan QR Code
+							</MenuItem>
+						</Menu>
 						<Button
 							icon={
 								<FontAwesomeIcon
@@ -1248,6 +1311,16 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								</a>{" "}
 								based on Borogove {borogove.VERSION}
 							</p>
+							<div
+								style={{ padding: "1em", width: "15em", background: "#fff" }}
+								dangerouslySetInnerHTML={{
+									__html: encodeQR(
+										"xmpp:" + encodeURIComponent(currentUser.id),
+										"svg",
+										{ ecc: "high" },
+									),
+								}}
+							/>
 							{(window as any).mylog.map((l) => (
 								<p>{l}</p>
 							))}
@@ -2106,6 +2179,16 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					</div>
 				</Draggable>
 			)}
+
+			<Dialog
+				open={scanQRCode}
+				onClose={() => setScanQRCode(false)}
+				fullScreen={useMediaQuery("(max-width: 576px)")}
+				onClick={() => setScanQRCode(false)}
+			>
+				<video ref={qrScanVideo}></video>
+				<p style={{ textAlign: "center", marginTop: "1em" }}>{qrStatus}</p>
+			</Dialog>
 		</MainContainer>
 	);
 };
