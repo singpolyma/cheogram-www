@@ -15,7 +15,7 @@ import { SnikketChatService } from "./SnikketChatService";
 import { Chat } from "./components/Chat";
 import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
-import * as snikket from "snikket-sdk";
+import * as borogove from "borogove";
 import localForage from "localforage";
 import * as Sentry from "@sentry/browser";
 import GitInfo from "react-git-info/macro";
@@ -36,7 +36,7 @@ Sentry.init({
 	replaysOnErrorSampleRate: 1.0,
 });
 
-(window as any).snikket = snikket;
+(window as any).borogove = borogove;
 
 const pwa = window.matchMedia("(display-mode: standalone)").matches;
 const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
@@ -54,7 +54,7 @@ const storage = new BasicStorage({ groupIdGenerator, messageIdGenerator });
 
 const services = {};
 const serviceFactory =
-	(xmppClient: snikket.Client) =>
+	(xmppClient: borogove.Client) =>
 	(storage: IStorage, updateState: UpdateState) => {
 		if (services[xmppClient.accountId()]) {
 			services[xmppClient.accountId()].storage = storage;
@@ -71,7 +71,7 @@ const serviceFactory =
 
 let opfs = false;
 let persistence = null;
-let mediaStore = snikket.persistence.MediaStoreCache("snikket");
+let mediaStore = borogove.persistence.MediaStoreCache("snikket");
 localForage.config({ name: "snikket" });
 
 function App() {
@@ -84,9 +84,9 @@ function App() {
 
 	useEffect(() => {
 		localForage.ready().then(() => {
-			const idbp = snikket.persistence.IDB("snikket", mediaStore, null, stem);
+			const idbp = borogove.persistence.IDB("snikket", mediaStore, null, stem);
 			if (navigator.storage?.getDirectory && (webkit || ios)) {
-				persistence = new snikket.persistence.Sqlite(
+				persistence = new borogove.persistence.Sqlite(
 					"snikket.sqlite3",
 					mediaStore,
 				);
@@ -127,7 +127,7 @@ function App() {
 					return;
 				if (!xmppClient) login(event.data.data.accountId);
 				storage.setActiveConversation(event.data.data.chatId);
-				if (event.data.data.type === snikket.MessageType.MessageCall) {
+				if (event.data.data.type === borogove.MessageType.MessageCall) {
 					services[event.data.data.accountId]?.stopCallRinging();
 					if (event.data.data.callStatus === "propose") {
 						setTimeout(
@@ -149,7 +149,7 @@ function App() {
 			}
 			if (event.data.event === "notificationclose") {
 				console.log("NOTIFCLOSE", event.data.data);
-				if (event.data.data.type === snikket.MessageType.MessageCall) {
+				if (event.data.data.type === borogove.MessageType.MessageCall) {
 					services[event.data.data.accountId]?.stopCallRinging();
 				}
 			}
@@ -162,7 +162,7 @@ function App() {
 
 	function login(accountId: string) {
 		setLoading(navigator.onLine);
-		const newXmppClient = new snikket.Client(accountId, persistence);
+		const newXmppClient = new borogove.Client(accountId, persistence);
 		newXmppClient.addPasswordNeededListener((_) => {
 			setNeedPassword(true);
 		});
@@ -286,7 +286,7 @@ function App() {
 	} else if (!pwa && ios) {
 		return (
 			<section id="ios">
-				<h1>Snikket SDK Demo App</h1>
+				<h1>Borogove Demo App</h1>
 				<p>
 					This is an early prototype demo. It works best if you install it to
 					your homescreen:

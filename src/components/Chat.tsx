@@ -83,7 +83,7 @@ import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
 
-import * as snikket from "snikket-sdk";
+import * as borogove from "borogove";
 
 declare global {
 	// Support for `Array.prototype.findLast` ships with v5.0: https://github.com/microsoft/TypeScript/issues/48829
@@ -95,7 +95,7 @@ declare global {
 	}
 }
 
-snikket.Config.relativeHashUri = true;
+borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
 
 let keydowntime = null;
@@ -418,10 +418,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		if (c.data.chat.syncing()) {
 			info = "Syncing...";
 		}
-		if (c.data.chat.callStatus() === snikket.CallStatus.Incoming) {
+		if (c.data.chat.callStatus() === borogove.CallStatus.Incoming) {
 			info = "📲 " + info;
 		}
-		if (c.data.chat.callStatus() === snikket.CallStatus.Ongoing) {
+		if (c.data.chat.callStatus() === borogove.CallStatus.Ongoing) {
 			info = "📞 " + info;
 		}
 		if (
@@ -494,13 +494,13 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 
 	const ringbackTimer = useRef(null);
 	const ongoingCall = conversations.find(
-		(c) => c.data.chat.callStatus() === snikket.CallStatus.Ongoing,
+		(c) => c.data.chat.callStatus() === borogove.CallStatus.Ongoing,
 	);
 	const outgoingCall = conversations.find(
-		(c) => c.data.chat.callStatus() === snikket.CallStatus.Outgoing,
+		(c) => c.data.chat.callStatus() === borogove.CallStatus.Outgoing,
 	);
 	const incomingCall = conversations.find(
-		(c) => c.data.chat.callStatus() === snikket.CallStatus.Incoming,
+		(c) => c.data.chat.callStatus() === borogove.CallStatus.Incoming,
 	);
 
 	const oneDtmf = (digit: string) => {
@@ -558,7 +558,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const playRingback = () => {
 		if (
 			!outgoingCall ||
-			outgoingCall.data.chat.callStatus() !== snikket.CallStatus.Outgoing
+			outgoingCall.data.chat.callStatus() !== borogove.CallStatus.Outgoing
 		) {
 			ringbackTimer.current = null;
 			return;
@@ -730,7 +730,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 						mime = response.headers.get("content-type");
 						size = response.headers.get("content-length");
 					} catch (e) {}
-					attachment = new snikket.ChatAttachment(
+					attachment = new borogove.ChatAttachment(
 						el.src.split("/").pop(),
 						mime,
 						size,
@@ -952,7 +952,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		setEditing(m.data?.localId ?? m.id);
 	};
 
-	const messageContent = (m: ChatMessage<any, snikket.ChatMessage>) => {
+	const messageContent = (m: ChatMessage<any, borogove.ChatMessage>) => {
 		return [
 			m.contentType === MessageContentType.TextHtml && (
 				<Message.HtmlContent html={DOMPurify.sanitize(m.content.body)} />
@@ -964,9 +964,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		];
 	};
 
-	const toggleReaction = (m, reaction: snikket.Reaction) => {
+	const toggleReaction = (m, reaction: borogove.Reaction) => {
 		const myReaction = (m.data.reactions.get(reaction.key) || []).find(
-			(r: snikket.Reaction) =>
+			(r: borogove.Reaction) =>
 				activeConversation.data.chat.getParticipantDetails(r.senderId).isSelf,
 		);
 		if (myReaction) {
@@ -1176,7 +1176,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									/>
 								)}
 								{activeConversation.data.chat.callStatus() ===
-									snikket.CallStatus.NoCall &&
+									borogove.CallStatus.NoCall &&
 									activeConversation.data.chat.canVideoCall() && (
 										<Button
 											icon={
@@ -1190,7 +1190,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										/>
 									)}
 								{activeConversation.data.chat.callStatus() ===
-									snikket.CallStatus.NoCall &&
+									borogove.CallStatus.NoCall &&
 									activeConversation.data.chat.canAudioCall() && (
 										<Button
 											icon={
@@ -1246,7 +1246,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								>
 									{GitInfo().commit.shortHash}
 								</a>{" "}
-								based on Borogove {snikket.VERSION}
+								based on Borogove {borogove.VERSION}
 							</p>
 							{(window as any).mylog.map((l) => (
 								<p>{l}</p>
@@ -1304,7 +1304,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										<MessageGroup.Messages>
 											{g.messages.map(
 												(m: ChatMessage<MessageContentType, any>) =>
-													m.data?.type === snikket.MessageType.MessageCall ? (
+													m.data?.type === borogove.MessageType.MessageCall ? (
 														renderCall(m.data)
 													) : (
 														<Message
@@ -1387,7 +1387,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																					onEmojiSelect={(emoji) => {
 																						toggleReaction(
 																							m,
-																							snikket.Reaction.unicode(
+																							borogove.Reaction.unicode(
 																								emoji.native,
 																							),
 																						);
@@ -1647,7 +1647,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								<img
 									src={
 										currentThread[activeConversation?.id]
-											? snikket.Identicon.svg(
+											? borogove.Identicon.svg(
 													currentThread[activeConversation?.id],
 												)
 											: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"
@@ -1697,7 +1697,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								<FontAwesomeIcon
 									icon={
 										activeConversation.data.chat.uiState ===
-										snikket.UiState.Pinned
+										borogove.UiState.Pinned
 											? faThumbtackSlash
 											: faThumbtack
 									}
@@ -1705,7 +1705,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							}
 							onClick={(e) => activeConversation.data.chat.togglePinned()}
 						>
-							{activeConversation.data.chat.uiState === snikket.UiState.Pinned
+							{activeConversation.data.chat.uiState === borogove.UiState.Pinned
 								? "Unpin Chat"
 								: "Pin Chat"}
 						</Button>

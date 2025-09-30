@@ -27,7 +27,7 @@ import { ChatMessage } from "@chatscope/use-chat";
 import * as localForage from "localforage";
 import { uuidv7 } from "uuidv7";
 
-import * as snikket from "snikket-sdk";
+import * as borogove from "borogove";
 
 type EventHandlers = {
 	onMessage: ChatEventHandler<
@@ -65,7 +65,7 @@ type EventHandlers = {
 export class SnikketChatService implements IChatService {
 	storage?: IStorage;
 	updateState: UpdateState;
-	xmppClient?: snikket.Client;
+	xmppClient?: borogove.Client;
 	callNotification: Notification;
 	audioNotification: HTMLAudioElement;
 	callNotificationHandled: boolean = false;
@@ -252,7 +252,7 @@ export class SnikketChatService implements IChatService {
 					user.data = participant;
 				});
 
-				if (chat.uiState === snikket.UiState.Closed) {
+				if (chat.uiState === borogove.UiState.Closed) {
 					storage.removeConversation(chat.chatId, true);
 				} else {
 					// Add conversation if not present
@@ -311,7 +311,7 @@ export class SnikketChatService implements IChatService {
 				new UserTypingEvent({
 					userId: userId,
 					conversationId: chatId,
-					isTyping: state === snikket.UserState.Composing,
+					isTyping: state === borogove.UserState.Composing,
 					content: null,
 				}),
 			);
@@ -319,13 +319,13 @@ export class SnikketChatService implements IChatService {
 
 		this.xmppClient.addChatMessageListener((message, eventType) => {
 			let status = MessageStatus.DeliveredToCloud;
-			if (message.status === snikket.MessageStatus.MessagePending)
+			if (message.status === borogove.MessageStatus.MessagePending)
 				status = MessageStatus.Sent;
-			if (message.status === snikket.MessageStatus.MessageDeliveredToServer)
+			if (message.status === borogove.MessageStatus.MessageDeliveredToServer)
 				status = MessageStatus.DeliveredToCloud;
-			if (message.status === snikket.MessageStatus.MessageDeliveredToDevice)
+			if (message.status === borogove.MessageStatus.MessageDeliveredToDevice)
 				status = MessageStatus.DeliveredToDevice;
-			if (message.status === snikket.MessageStatus.MessageFailedToSend)
+			if (message.status === borogove.MessageStatus.MessageFailedToSend)
 				status = MessageStatus.Pending;
 			const chatMessage = new ChatMessage({
 				id: message.serverId
@@ -388,7 +388,7 @@ export class SnikketChatService implements IChatService {
 				this.doStateUpdate();
 				return;
 			}
-			if (eventType !== snikket.ChatMessageEvent.DeliveryEvent) return;
+			if (eventType !== borogove.ChatMessageEvent.DeliveryEvent) return;
 
 			const [conversation] = storage.getConversation(message.chatId());
 			if (
@@ -416,13 +416,14 @@ export class SnikketChatService implements IChatService {
 			if (message.isIncoming()) {
 				if (
 					conversation &&
-					message.type !== snikket.MessageType.MessageCall &&
+					message.type !== borogove.MessageType.MessageCall &&
 					(document.hidden ||
 						conversation.id !== storage.getState().activeConversation?.id) &&
 					(!conversation.data?.chat?.notificationsFiltered() ||
 						(conversation.data?.chat?.notifyMention() &&
 							message.text.indexOf(this.xmppClient.displayName()) >= 0) ||
 						(conversation.data?.chat?.notifyReply() &&
+							message.replyToMessage &&
 							conversation.data?.chat?.getParticipantDetails(
 								message.replyToMessage.senderId,
 							)?.isSelf))
@@ -442,7 +443,7 @@ export class SnikketChatService implements IChatService {
 
 	async showNotification(
 		conversation: Conversation,
-		message: snikket.ChatMessage,
+		message: borogove.ChatMessage,
 	) {
 		if (!Notification?.permission) return;
 
@@ -501,7 +502,7 @@ export class SnikketChatService implements IChatService {
 		this.stateTimeout = setTimeout(this.updateState, 100);
 	}
 
-	async showCallNotification(session: snikket.jingle.Session) {
+	async showCallNotification(session: borogove.calls.Session) {
 		if (!Notification?.permission) return;
 
 		const tag =
@@ -523,7 +524,7 @@ export class SnikketChatService implements IChatService {
 			data: {
 				accountId: this.xmppClient.accountId(),
 				chatId: session.get_chatId(),
-				type: snikket.MessageType.MessageCall,
+				type: borogove.MessageType.MessageCall,
 				callStatus: "propose",
 			},
 		};
@@ -580,7 +581,7 @@ export class SnikketChatService implements IChatService {
 		try {
 			const msg = data?.replyToMessage
 				? data.replyToMessage.reply()
-				: new snikket.ChatMessageBuilder();
+				: new borogove.ChatMessageBuilder();
 			msg.localId = message.id;
 			msg.threadId = message.data?.threadId;
 			for (const attachment of message.data?.attachments || []) {
@@ -604,7 +605,7 @@ export class SnikketChatService implements IChatService {
 		try {
 			const msg = data?.replyToMessage
 				? data.replyToMessage.reply()
-				: new snikket.ChatMessageBuilder();
+				: new borogove.ChatMessageBuilder();
 			msg.localId = message.id;
 			msg.threadId = data?.threadId || msg.threadId;
 			for (const attachment of data?.attachments || []) {
@@ -721,7 +722,7 @@ export class SnikketChatService implements IChatService {
 		const messageTime = message?.createdTime;
 		const conversationData =
 			this.storage.getConversation(conversationId)?.[0]?.data;
-		const chat: snikket.Chat = conversationData?.chat;
+		const chat: borogove.Chat = conversationData?.chat;
 		chat
 			?.getMessagesBefore(messageId, messageTime?.toISOString())
 			?.then((messages) => {
@@ -753,7 +754,7 @@ export class SnikketChatService implements IChatService {
 		const conversation = this.storage.getConversation(conversationId)?.[0];
 		if (conversation?.data?.loadedToEnd) return;
 		this.loadingMessagesFor.add(conversationId);
-		const chat: snikket.Chat = conversation?.data?.chat;
+		const chat: borogove.Chat = conversation?.data?.chat;
 		chat
 			?.getMessagesAfter(messageId, messageTime?.toISOString())
 			?.then((messages) => {
@@ -795,21 +796,39 @@ export class SnikketChatService implements IChatService {
 		conversation.data = { ...conversation?.data, loadedToEnd: false };
 		this.storage.removeMessagesFromConversation(conversationId);
 
-		const chat: snikket.Chat = conversation.data?.chat;
-		chat?.getMessagesAround(messageId, messageTime)?.then((messages) => {
-			messages.reverse().forEach((message) => {
-				this.prependMessage(this.useMessage(message), conversationId);
-			});
-			this.loadingMessagesFor.delete(conversationId);
-			this.storage
-				.getState()
-				.messages[conversationId]?.forEach((group, idx) => {
-					const [m] = group.getMessage(messageId);
-					if (m) conversation.data.jumpToIndex = idx;
+		const chat: borogove.Chat = conversation.data?.chat;
+		console.log(
+			"XYZZY load around for real",
+			conversationId,
+			messageId,
+			messageTime,
+		);
+		chat
+			?.getMessagesAround(messageId, messageTime)
+			?.then((messages) => {
+				console.log(
+					"XYZZY load around done",
+					conversationId,
+					messageId,
+					messageTime,
+				);
+				messages.reverse().forEach((message) => {
+					this.prependMessage(this.useMessage(message), conversationId);
 				});
-			delete conversation.data.scrollRange;
-			callback ? callback() : this.doStateUpdate();
-		});
+				this.loadingMessagesFor.delete(conversationId);
+				this.storage
+					.getState()
+					.messages[conversationId]?.forEach((group, idx) => {
+						const [m] = group.getMessage(messageId);
+						if (m) conversation.data.jumpToIndex = idx;
+					});
+				delete conversation.data.scrollRange;
+				callback ? callback() : this.doStateUpdate();
+			})
+			.catch((e) => {
+				console.error("XYZZY err", e);
+				throw e;
+			});
 	}
 
 	acceptCall(conversationId: string) {
@@ -831,25 +850,37 @@ export class SnikketChatService implements IChatService {
 			return;
 		}
 		if (!messageId && !messageTime) {
+			console.log(
+				"XYZZY setActiveConversation",
+				conversationId,
+				messageId,
+				messageTime,
+			);
 			this.storage.setActiveConversation(conversationId);
 			this.doStateUpdate();
 		} else {
 			this.loadMessagesAround(conversationId, messageId, messageTime, () => {
+				console.log(
+					"XYZZY load done setActiveConversation",
+					conversationId,
+					messageId,
+					messageTime,
+				);
 				this.storage.setActiveConversation(conversationId);
 				this.doStateUpdate();
 			});
 		}
 	}
 
-	useMessage(message: snikket.ChatMessage) {
+	useMessage(message: borogove.ChatMessage) {
 		let status = MessageStatus.DeliveredToCloud;
-		if (message.status === snikket.MessageStatus.MessagePending)
+		if (message.status === borogove.MessageStatus.MessagePending)
 			status = MessageStatus.Sent;
-		if (message.status === snikket.MessageStatus.MessageDeliveredToServer)
+		if (message.status === borogove.MessageStatus.MessageDeliveredToServer)
 			status = MessageStatus.DeliveredToCloud;
-		if (message.status === snikket.MessageStatus.MessageDeliveredToDevice)
+		if (message.status === borogove.MessageStatus.MessageDeliveredToDevice)
 			status = MessageStatus.DeliveredToDevice;
-		if (message.status === snikket.MessageStatus.MessageFailedToSend)
+		if (message.status === borogove.MessageStatus.MessageFailedToSend)
 			status = MessageStatus.Pending;
 		return new ChatMessage({
 			id: message.serverId || message.localId, // Sometimes we don't know the serverId of a sent message
@@ -888,12 +919,12 @@ export class SnikketChatService implements IChatService {
 
 	findAvailableChats(
 		q: string,
-		callback: (q: string, chats: Array<snikket.AvailableChat>) => void,
+		callback: (q: string, chats: Array<borogove.AvailableChat>) => void,
 	) {
 		this.xmppClient.findAvailableChats(q, callback);
 	}
 
-	startChat(availableChat: snikket.AvailableChat, trust: boolean) {
+	startChat(availableChat: borogove.AvailableChat, trust: boolean) {
 		const chat = this.xmppClient.startChat(availableChat);
 		if (trust) chat.setTrusted(trust);
 		chat.bookmark();
