@@ -16,7 +16,6 @@ import { Chat } from "./components/Chat";
 import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
 import * as borogove from "borogove";
-import localForage from "localforage";
 import * as Sentry from "@sentry/browser";
 import GitInfo from "react-git-info/macro";
 import { stem } from "porter2";
@@ -51,6 +50,22 @@ const messageIdGenerator = (message: ChatMessage<MessageContentType>) =>
 const groupIdGenerator = () => nanoid();
 
 const storage = new BasicStorage({ groupIdGenerator, messageIdGenerator });
+let opfs = false;
+let mediaStore = borogove.persistence.MediaStoreCache("snikket");
+const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
+let persistence = null;
+if (navigator.storage?.getDirectory && (webkit || ios)) {
+	persistence = new borogove.persistence.Sqlite(
+	"snikket.sqlite3",
+		mediaStore,
+	);
+	mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
+	opfs = true;
+} else {
+	persistence = idbp;
+}
+(window as any).persistence = persistence;
+(window as any).mediaStore = mediaStore;
 
 const services = {};
 const serviceFactory =
@@ -63,16 +78,12 @@ const serviceFactory =
 		} else {
 			return (services[xmppClient.accountId()] = new SnikketChatService(
 				xmppClient,
+				idbp,
 				storage,
 				updateState,
 			));
 		}
 	};
-
-let opfs = false;
-let persistence = null;
-let mediaStore = borogove.persistence.MediaStoreCache("snikket");
-localForage.config({ name: "snikket" });
 
 function App() {
 	const state = storage.getState();
@@ -82,40 +93,22 @@ function App() {
 	const [connectionFailed, setConnectionFailed] = useState(false);
 	const [loading, setLoading] = useState(navigator.onLine);
 
-	useEffect(() => {
-		localForage.ready().then(() => {
-			const idbp = borogove.persistence.IDB("snikket", mediaStore, null, stem);
-			if (navigator.storage?.getDirectory && (webkit || ios)) {
-				persistence = new borogove.persistence.Sqlite(
-					"snikket.sqlite3",
-					mediaStore,
-				);
-				mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
-				opfs = true;
-			} else {
-				persistence = idbp;
-			}
-			(window as any).persistence = persistence;
-			(window as any).mediaStore = mediaStore;
-
-			setTimeout(async () => {
-				const accountIds = await persistence.listAccounts();
-				const accountDetails = await Promise.all(
-					accountIds.map(persistence.getLogin),
-				);
-				setAccounts(
-					await Promise.all(
-						accountDetails.map(async (details, idx) => ({
-							accountId: accountIds[idx],
-							fn: details.displayName,
-							hasToken: !!details.token,
-							hasSession: !!(await persistence.getStreamManagement()),
-						})),
-					),
-				);
-				if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
-			}, 100);
-		});
+	useEffect(async () => {
+		const accountIds = await persistence.listAccounts();
+		const accountDetails = await Promise.all(
+			accountIds.map(persistence.getLogin),
+		);
+		setAccounts(
+			await Promise.all(
+				accountDetails.map(async (details, idx) => ({
+					accountId: accountIds[idx],
+					fn: details.displayName,
+					hasToken: !!details.token,
+					hasSession: !!(await persistence.getStreamManagement()),
+				})),
+			),
+		);
+		if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
 	}, []);
 
 	useEffect(() => {

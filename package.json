@@ -27,7 +27,6 @@
     "core-js": "^3.38.1",
     "dompurify": "^3.0.6",
     "fuse.js": "^6.6.2",
-    "localforage": "^1.10.0",
     "nanoid": "^3.1.22",
     "porter2": "^1.0.2",
     "primereact": "^10.8.3",

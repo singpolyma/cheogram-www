@@ -24,7 +24,6 @@ import { MessageGroup } from "@chatscope/use-chat/dist/MessageGroup";
 import { IStorage } from "@chatscope/use-chat";
 import { ChatEvent, MessageEvent, UserTypingEvent } from "@chatscope/use-chat";
 import { ChatMessage } from "@chatscope/use-chat";
-import * as localForage from "localforage";
 import { uuidv7 } from "uuidv7";
 
 import * as borogove from "borogove";
@@ -82,7 +81,7 @@ export class SnikketChatService implements IChatService {
 		onCallAudioTrack: () => {},
 	};
 
-	constructor(xmppClient: any, storage: IStorage, update: UpdateState) {
+	constructor(xmppClient: borogove.Client, idbp: borogove.persistence.IDB, storage: IStorage, update: UpdateState) {
 		this.xmppClient = xmppClient;
 
 		this.xmppClient.addCallRingListener((session) => {
@@ -140,7 +139,7 @@ export class SnikketChatService implements IChatService {
 
 				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
 				// public key can be computed from private key, but then we need code to do that, so we store both
-				let key = (await localForage.getItem("vapid_key")) as {
+				let key = (await persistence.get("vapid_key")) as {
 					publicKey: ArrayBuffer;
 					privateKey: ArrayBuffer;
 				};
@@ -185,7 +184,7 @@ export class SnikketChatService implements IChatService {
 							keyPair.privateKey,
 						),
 					};
-					await localForage.setItem("vapid_key", key);
+					await persistence.set("vapid_key", key);
 				}
 				this.xmppClient.subscribePush(
 					serviceWorkerRegistration,
