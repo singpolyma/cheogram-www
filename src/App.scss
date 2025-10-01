@@ -348,13 +348,13 @@ div.cs-message__content {
 	position: absolute;
 	bottom: -0.58em;
 	right: 0;
-	z-index: 1000;
 
 	.cs-button.reaction {
 		padding: 0 0.2em;
 		border-color: var(--default-border-color);
 		color: var(--color-text);
 		background: color-mix(in srgb, var(--color-primary-light), transparent 35%);
+		width: max-content;
 	}
 
 	.cs-button.reaction.mine {
