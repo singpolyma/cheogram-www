@@ -662,6 +662,9 @@ export class SnikketChatService implements IChatService {
 			if (
 				firstGroup?.messages?.length < 5 &&
 				firstGroup?.sender?.id === message.sender.id &&
+				firstGroup?.messages[0]?.createdTime?.getTime() -
+					message.createdTime?.getTime() <
+					120000 &&
 				(firstGroup?.messages?.[0] as any)?.data?.threadId ===
 					message.data?.threadId
 			) {

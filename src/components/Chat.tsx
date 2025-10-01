@@ -44,6 +44,9 @@ import {
 	faDesktop,
 	faGripHorizontal,
 	faGripVertical,
+	faClock,
+	faCheck,
+	faCheckDouble,
 	fa0,
 	fa1,
 	fa2,
@@ -720,13 +723,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		? searchMessageResults
 		: currentMessages;
 
-	const statusStrings = {
-		[MessageStatus.Pending]: "Waiting...",
-		[MessageStatus.Sent]: "Sending...",
-		[MessageStatus.DeliveredToCloud]: "Sent",
-		[MessageStatus.DeliveredToDevice]: "Received",
-	};
-
 	function escapeHtml(unsafe) {
 		return unsafe
 			.replace(/&/g, "&amp;")
@@ -1376,7 +1372,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 										)}
 										<MessageGroup.Messages>
 											{g.messages.map(
-												(m: ChatMessage<MessageContentType, any>) =>
+												(m: ChatMessage<MessageContentType, any>, mIdx) =>
 													m.data?.type === borogove.MessageType.MessageCall ? (
 														renderCall(m.data)
 													) : (
@@ -1390,7 +1386,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																position: "normal",
 															}}
 															className={
-																m.id === readUpTo ? "read-up-to" : m.id
+																(m.id === readUpTo ? "read-up-to" : m.id) +
+																" " +
+																(m.content.body.length < 25 ? "small" : "")
 															}
 														>
 															{activeConversation && (
@@ -1559,86 +1557,141 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																	</>
 																)}
 																{messageContent(m)}
-																{activeConversation &&
-																	[...(m.data?.reactions?.entries() || [])].map(
-																		([key, reactions]) => (
-																			<Button
-																				border
-																				onClick={(e) =>
-																					toggleReaction(
-																						m,
-																						reactions.find(
-																							(r) =>
-																								r.senderId === currentUser.id,
-																						) || reactions[0],
-																					)
+																<div className="meta">
+																	<div>
+																		{m.data?.threadId && m.data?.threadIcon && (
+																			<img
+																				src={m.data.threadIcon()}
+																				alt={
+																					"thread " +
+																					m.data.threadId.substring(0, 5)
 																				}
-																				key={m.id + ":reaction:" + key}
-																				className={
+																				className="thread"
+																			/>
+																		)}
+																		{m.data?.timestamp &&
+																			mIdx >= g.messages.length - 1 && (
+																				<time dateTime={m.data?.timestamp}>
+																					{shortDateTimeOnlyToday(
+																						new Date(m.data?.timestamp),
+																					)}
+																				</time>
+																			)}
+																		{m.data?.versions?.length > 0 && (
+																			<FontAwesomeIcon
+																				icon={faPencil}
+																				title={
+																					"Edited " +
+																					(m.data.versions.length - 1) +
+																					" times"
+																				}
+																			/>
+																		)}
+																		{m.direction ===
+																			MessageDirection.Outgoing &&
+																			m.status == MessageStatus.Pending && (
+																				<FontAwesomeIcon
+																					icon={faClock}
+																					title="Waiting..."
+																				/>
+																			)}
+																		{m.direction ===
+																			MessageDirection.Outgoing &&
+																			m.status == MessageStatus.Sent && (
+																				<FontAwesomeIcon
+																					icon={faClock}
+																					title="Sending..."
+																				/>
+																			)}
+																		{m.direction ===
+																			MessageDirection.Outgoing &&
+																			m.status ==
+																				MessageStatus.DeliveredToCloud && (
+																				<FontAwesomeIcon
+																					icon={faCheck}
+																					title="Sent"
+																				/>
+																			)}
+																		{m.direction ===
+																			MessageDirection.Outgoing &&
+																			m.status ==
+																				MessageStatus.DeliveredToDevice && (
+																				<FontAwesomeIcon
+																					icon={faCheckDouble}
+																					title="Received"
+																				/>
+																			)}
+																		{m.direction ===
+																			MessageDirection.Outgoing &&
+																			m.status == MessageStatus.Seen && (
+																				<FontAwesomeIcon
+																					icon={faCheckDouble}
+																					title="Seen"
+																					style={{
+																						fill: "var(--color-primary)",
+																					}}
+																				/>
+																			)}
+																	</div>
+
+																	{(activeConversation.participants.length >
+																		2 ||
+																		g.sender?.id !== activeConversation.id) &&
+																		mIdx >= g.messages.length - 1 &&
+																		g.direction ===
+																			MessageDirection.Incoming && (
+																			<div className="v-card sender">
+																				{getUser(g.sender?.id)?.username}
+																			</div>
+																		)}
+																</div>
+															</Message.CustomContent>
+															<Message.Footer className="reactions">
+																{[...(m.data?.reactions?.entries() || [])].map(
+																	([key, reactions]) => (
+																		<Button
+																			border
+																			onClick={(e) =>
+																				toggleReaction(
+																					m,
 																					reactions.find(
 																						(r) =>
 																							r.senderId === currentUser.id,
-																					)
-																						? "reaction mine"
-																						: "reaction"
-																				}
-																				title={reactions
-																					.map(
-																						(r) =>
-																							activeConversation.data.chat.getParticipantDetails(
-																								r.senderId,
-																							).displayName +
-																							" @ " +
-																							shortDateTimeOnlyToday(new Date(
-																								r.timestamp,
-																							)),
-																					)
-																					.join("\n")}
-																			>
-																				{renderReaction(reactions[0])}{" "}
-																				{" " + reactions.length}
-																			</Button>
-																		),
-																	)}
-																<div className="meta">
-																	{m.data?.threadId && m.data?.threadIcon && (
-																		<img
-																			src={m.data.threadIcon()}
-																			alt="thread indicator"
-																			className="thread"
-																		/>
-																	)}
-																	{m.data?.timestamp && (
-																		<time dateTime={m.data?.timestamp}>
-																			{shortDateTimeOnlyToday(new Date(
-																				m.data?.timestamp,
-																			))}
-																		</time>
-																	)}
-																</div>
-															</Message.CustomContent>
-															{m.direction === MessageDirection.Outgoing && (
-																<Message.Footer style={{ display: "block" }}>
-																	{statusStrings[m.status]}
-																</Message.Footer>
-															)}
-															{m.data?.versions?.length > 0 && (
-																<Message.Footer style={{ display: "block" }}>
-																	Edited {m.data.versions.length - 1} times
-																</Message.Footer>
-															)}
+																					) || reactions[0],
+																				)
+																			}
+																			key={m.id + ":reaction:" + key}
+																			className={
+																				reactions.find(
+																					(r) => r.senderId === currentUser.id,
+																				)
+																					? "reaction mine"
+																					: "reaction"
+																			}
+																			title={reactions
+																				.map(
+																					(r) =>
+																						activeConversation.data.chat.getParticipantDetails(
+																							r.senderId,
+																						).displayName +
+																						" @ " +
+																						shortDateTimeOnlyToday(
+																							new Date(r.timestamp),
+																						),
+																				)
+																				.join("\n")}
+																		>
+																			{renderReaction(reactions[0])}{" "}
+																			{" " + reactions.length}
+																		</Button>
+																	),
+																)}
+															</Message.Footer>
+															)
 														</Message>
 													),
 											)}
 										</MessageGroup.Messages>
-										{(!activeConversation ||
-											activeConversation.participants.length > 1 ||
-											g.sender?.id !== activeConversation.id) &&
-											g.direction === MessageDirection.Incoming && (
-												<MessageGroup.Footer>
-													{getUser(g.sender?.id)?.username}
-												</MessageGroup.Footer>
-											)}
 									</MessageGroup>
 								)}
 							/>

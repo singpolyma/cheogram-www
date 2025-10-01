@@ -33,9 +33,6 @@ $conversation-header-bg-color: transparent;
 $conversation-header-color: inherit;
 $conversation-header-info-color: inherit;
 
-$message-content-outgoing-bg-color: $color-secondary;
-$message-group-message-content-outgoing-bg-color: $message-content-outgoing-bg-color;
-
 $main-container-sidebar-left-max-width: 22em;
 $main-container-sidebar-right-max-width: 22em;
 
@@ -46,14 +43,49 @@ $main-container-sidebar-right-max-width: 22em;
 	--color-secondary: #{$color-secondary};
 	--color-secondary-light: #{$color-secondary-light};
 	--color-secondary-dark: #{$color-secondary-dark};
-	--default-border-color: #{rgba-to-rgb(rgba(scale-color($color-primary-dark, $saturation: -55%), 0.4), #fff)};
+	--default-border-color: #{rgba-to-rgb(
+			rgba(scale-color($color-primary-dark, $saturation: -55%), 0.4),
+			#fff
+		)};
 	--color-bg-hover: #{rgba-to-rgb(rgba($color-primary-dark, 0.08), #fff)};
-	--color-bg-focus: #{rgba-to-rgb(rgba($color-primary-dark, 0.24), $color-primary-light)};
+	--color-bg-focus: #{rgba-to-rgb(
+			rgba($color-primary-dark, 0.24),
+			$color-primary-light
+		)};
+	--default-bg-color: #fff;
+	--color-text: rgba(0, 0, 0, 0.87);
+	--color-text-medium: rgba(0, 0, 0, 0.6);
+	--color-text-disabled: rgba(0, 0, 0, 0.38);
+	--message-outgoing-color: var(--color-text);
 }
 
+/*@media (prefers-color-scheme: dark) {
+	:root {
+		--color-primary: #{color.scale($perpy, $saturation: -60%)};
+		--color-secondary: #{color.scale($yeller, $saturation: -60%)};
+		--default-bg-color: #000;
+		--color-text: rgba(255, 255, 255, 0.87);
+		--color-text-medium: rgba(255, 255, 255, 0.6);
+		--color-text-disabled: rgba(255, 255, 255, 0.38);
+		--message-outgoing-color: rgba(0, 0, 0, 0.87);
+		--default-border-color: #{rgba-to-rgb(
+				rgba(scale-color($color-primary-dark, $saturation: -55%), 0.6),
+				#000
+			)};
+		--color-bg-hover: #{rgba-to-rgb(rgba($color-primary-dark, 0.2), #000)};
+	}
+}*/
+
+$default-bg-color: var(--default-bg-color);
+$typing-indicator-indicator-bg-color: transparent;
+$color-text: var(--color-text);
+$color-text-medium: var(--color-text-medium);
+$color-text-disabled: var(--color-text-disabled);
 $default-border-color: var(--default-border-color);
 $color-bg-hover: var(--color-bg-hover);
 $color-bg-focus: var(--color-bg-focus);
+$message-header-color: color-mix(in srgb, var(--color-text), white 30%);
+$message-footer-color: color-mix(in srgb, var(--color-text), white 30%);
 $color-selected: color-mix(in srgb, var(--color-primary-dark), black 25%);
 $color-activated: color-mix(in srgb, var(--color-primary-dark), black 25%);
 $color-primary: var(--color-primary);
@@ -63,10 +95,22 @@ $color-secondary: var(--color-secondary);
 $color-secondary-light: var(--color-secondary-light);
 $color-secondary-dark: var(--color-secondary-dark);
 
+$message-outgoing-color: var(--message-outgoing-color);
+$message-content-outgoing-color: var(--message-outgoing-color);
+$message-group-message-content-outgoing-color: var(--message-outgoing-color);
+$message-content-outgoing-bg-color: $color-secondary;
+$message-group-message-content-outgoing-bg-color: $message-content-outgoing-bg-color;
+
 @import "@chatscope/chat-ui-kit-styles/themes/default/main.scss";
 
 * {
 	box-sizing: border-box;
+}
+
+html,
+body {
+	color: var(--color-text);
+	background-color: var(--default-bg-color);
 }
 
 #root {
@@ -143,6 +187,26 @@ $color-secondary-dark: var(--color-secondary-dark);
 
 		.cs-message--outgoing .cs-message__content button.cs-button {
 			color: #c6e3fa;
+		}
+
+		.cs-message--incoming .meta {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			flex-direction: row-reverse;
+			div:not(.v-card.sender) {
+				margin-left: auto;
+			}
+			.v-card.sender {
+				margin-right: 1em;
+			}
+		}
+
+		.small.cs-message--incoming .meta {
+			flex-direction: column;
+			div:not(.v-card.sender) {
+				margin-left: 0;
+			}
 		}
 	}
 }
@@ -256,6 +320,7 @@ div.cs-message__content {
 				select {
 					margin-left: 0.5em;
 					max-width: 50%;
+					color: inherit;
 					background: transparent;
 					border: none;
 				}
@@ -277,40 +342,77 @@ div.cs-message__content {
 	font-size: 1rem;
 }
 
-.cs-message__custom-content {
-	> .cs-button.reaction {
-		padding: 0.2em;
-		border-color: white;
-		color: black;
+.cs-message__footer.reactions {
+	position: absolute;
+	bottom: -0.58em;
+	right: 0;
+	z-index: 1000;
+
+	.cs-button.reaction {
+		padding: 0 0.2em;
+		border-color: var(--default-border-color);
+		color: var(--color-text);
+		background: color-mix(in srgb, var(--color-primary-light), transparent 35%);
 	}
 
-	> .cs-button.reaction.mine {
-		background: #c1cbd3;
+	.cs-button.reaction.mine {
+		color: var(--default-bg-color);
+		background: color-mix(in srgb, var(--color-primary-dark), transparent 35%);
 	}
 
-	> .cs-button.reaction img {
+	.cs-button.reaction img {
 		max-height: 1rem;
 	}
+}
 
+.cs-message--outgoing .cs-message__footer.reactions {
+	.cs-button.reaction {
+		background: color-mix(
+			in srgb,
+			var(--color-secondary-light),
+			transparent 35%
+		);
+	}
+
+	.cs-button.reaction.mine {
+		background: color-mix(
+			in srgb,
+			var(--color-secondary-dark),
+			transparent 35%
+		);
+	}
+}
+
+.cs-message__custom-content {
 	.meta {
-		line-height: 1;
+		line-height: 1.3;
 
 		img.thread {
 			height: 0.75em;
 			float: right;
-			padding-top: 0.25em;
-			padding-left: 0.5em;
+			margin-top: 0.25em;
+			margin-left: 0.5em;
 		}
 
-		time {
+		time,
+		svg {
 			font-size: 0.8em;
 			opacity: 0.6;
 		}
+
+		svg {
+			padding-left: 0.5em;
+		}
+	}
+
+	.v-card.sender {
+		font-weight: bold;
 	}
 }
 
 section.cs-message {
 	overflow: visible;
+	position: relative;
 
 	.cs-message__header {
 		position: relative;
@@ -381,7 +483,11 @@ section.cs-message {
 }
 
 @media (pointer: coarse) {
-	.cs-message:hover:not(:has(.cs-message__content img:hover)):not(:has(.cs-message__content a:hover)) .cs-message__header > .toolbar {
+	.cs-message:hover:not(:has(.cs-message__content img:hover)):not(
+			:has(.cs-message__content a:hover)
+		)
+		.cs-message__header
+		> .toolbar {
 		@include toolbar;
 		top: -3em;
 
