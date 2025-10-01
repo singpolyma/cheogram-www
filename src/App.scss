@@ -194,13 +194,14 @@ body {
 		.cs-message--incoming .meta {
 			display: flex;
 			flex-wrap: wrap;
-			justify-content: space-between;
-			flex-direction: row-reverse;
+			flex-direction: row;
 			div:not(.v-card.sender) {
-				margin-left: auto;
+				order: 2;
+				flex: 1;
 			}
 			.v-card.sender {
 				margin-right: 1em;
+				order: 1;
 			}
 		}
 
@@ -208,6 +209,7 @@ body {
 			flex-direction: column;
 			div:not(.v-card.sender) {
 				margin-left: 0;
+				order: 0;
 			}
 		}
 	}
@@ -408,7 +410,7 @@ div.cs-message__content {
 	}
 
 	.v-card.sender {
-		font-weight: bold;
+		color: var(--color-primary-dark);
 	}
 }
 
