@@ -421,6 +421,12 @@ section.cs-message {
 
 	.cs-message__header {
 		opacity: 0;
+
+		> .cs-button {
+			font-size: 1.5em;
+			margin: 0;
+			padding: 0;
+		}
 	}
 
 	&:hover .cs-message__header,
