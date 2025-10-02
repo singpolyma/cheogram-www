@@ -1108,7 +1108,15 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					onClearClick={() => setSearch("")}
 				/>
 				{search && search.length > 0 && (
-					<Conversation name={"Search messages for"} info={search}>
+					<Conversation
+						name={"Search messages for"}
+						info={search}
+						onClick={(e) => {
+							setActiveConversation(null);
+							setShowSidebar(false);
+							setSearchMessages(true);
+						}}
+					>
 						<Conversation.Operations visible>
 							<Button
 								icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />}
@@ -1643,8 +1651,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																			)}
 																	</div>
 
-																	{(activeConversation.participants.length >
-																		2 ||
+																	{(!activeConversation ||
+																		activeConversation.participants.length >
+																			2 ||
 																		g.sender?.id !== activeConversation.id) &&
 																		mIdx >= g.messages.length - 1 &&
 																		g.direction ===
@@ -1656,7 +1665,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																</div>
 															</Message.CustomContent>
 															<Message.Footer className="reactions">
-																{[...(m.data?.reactions?.entries() || [])].map(
+																{activeConversation && [...(m.data?.reactions?.entries() || [])].map(
 																	([key, reactions]) => (
 																		<Button
 																			border
