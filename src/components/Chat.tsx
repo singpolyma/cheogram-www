@@ -4,13 +4,19 @@ import { uuidv7 } from "uuidv7";
 import DOMPurify from "dompurify";
 import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
-import { Popover } from "react-tiny-popover";
 import { confirmDialog } from "primereact/confirmdialog";
 import GitInfo from "react-git-info/macro";
 import encodeQR from "qr";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
 
-import { Menu, MenuItem, Paper, Dialog } from "@mui/material";
+import {
+	Menu,
+	MenuItem,
+	Paper,
+	Dialog,
+	ListItemIcon,
+	Popover,
+} from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Draggable from "react-draggable";
 import {
@@ -47,6 +53,7 @@ import {
 	faClock,
 	faCheck,
 	faCheckDouble,
+	faCaretDown,
 	fa0,
 	fa1,
 	fa2,
@@ -192,6 +199,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const previousConversation = useRef(null);
 	const currentlyShowing = useRef([]);
 	const [reactionPopovers, setReactionPopovers] = useState({});
+	const [messageMenus, setMessageMenus] = useState({});
 	const [showSidebar, setShowSidebar] = useState(true);
 	const [showRightSidebar, setShowRightSidebar] = useState(false);
 	const [replyTo, setReplyTo] = useState(null);
@@ -237,6 +245,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			activeConversation?.data?.currentThread,
 		);
 		setReactionPopovers({});
+		setMessageMenus({});
 		if (editing) {
 			clearAttachments();
 			setCurrentMessage("");
@@ -300,7 +309,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
 	const [showDtmf, setShowDtmf] = useState(false);
 	const [currentThread, setCurrentThread] = useState({});
-	const toolbarRefs = useRef({});
 	const [addContactAnchorEl, setAddContactAnchorEl] =
 		useState<null | HTMLElement>(null);
 
@@ -1388,125 +1396,126 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 															className={
 																(m.id === readUpTo ? "read-up-to" : m.id) +
 																" " +
-																(m.content.body.length < 25 ? "small" : "")
+																(m.content.body.length < 25 &&
+																!m.data.replyToMessage
+																	? "small"
+																	: "")
 															}
 														>
-															{activeConversation && (
-																<Message.Header
-																	{...({} as any)}
-																	ref={(el) =>
-																		(toolbarRefs.current[
-																			activeConversation.id + m.id
-																		] = el)
+															<Message.Header
+																className={messageMenus[m.id] ? "active" : ""}
+															>
+																<Button
+																	icon={<FontAwesomeIcon icon={faCaretDown} />}
+																	onClick={(e) =>
+																		setMessageMenus({
+																			...messageMenus,
+																			[m.id]: e.currentTarget,
+																		})
+																	}
+																/>
+																<Menu
+																	open={!!messageMenus[m.id]}
+																	anchorEl={messageMenus[m.id]}
+																	onClose={() =>
+																		setMessageMenus({
+																			...messageMenus,
+																			[m.id]: undefined,
+																		})
 																	}
 																>
-																	<div
-																		className={`toolbar ${reactionPopovers[activeConversation.id + m.id] ? "active" : ""}`}
-																		data-id={m.id}
+																	<MenuItem
+																		onClick={() => {
+																			setReplyTo(m);
+																			setSelectedThread(m.data?.threadId);
+																			setMessageMenus({
+																				...messageMenus,
+																				[m.id]: undefined,
+																			});
+																		}}
 																	>
-																		{m.direction ===
-																			MessageDirection.Outgoing && (
-																			<Button
-																				icon={
-																					<FontAwesomeIcon
-																						icon={faPenToSquare}
-																						onClick={(e) => editMessage(m)}
-																					/>
-																				}
-																			/>
-																		)}
-																		<Button
-																			icon={
-																				<FontAwesomeIcon
-																					icon={faReply}
-																					onClick={(e) => {
-																						setReplyTo(m);
-																						setSelectedThread(m.data?.threadId);
-																					}}
-																				/>
-																			}
-																		/>
-																		<Popover
-																			isOpen={
-																				reactionPopovers[
-																					activeConversation.id + m.id
-																				]
-																			}
-																			parentElement={
-																				toolbarRefs.current[
-																					activeConversation.id + m.id
-																				] || window.document.body
-																			}
-																			onClickOutside={(e) =>
-																				setReactionPopovers({
-																					...reactionPopovers,
-																					[activeConversation.id + m.id]: false,
-																				})
-																			}
-																			align="start"
-																			positions={[
-																				"bottom",
-																				"top",
-																				"left",
-																				"right",
-																			]}
-																			containerStyle={{ zIndex: "1000" }}
-																			content={
-																				<Picker
-																					data={emojiData}
-																					maxFrequentRows={1}
-																					onEmojiSelect={(emoji) => {
-																						toggleReaction(
-																							m,
-																							borogove.Reaction.unicode(
-																								emoji.native,
-																							),
-																						);
-																						setReactionPopovers({
-																							...reactionPopovers,
-																							[activeConversation.id + m.id]:
-																								false,
-																						});
-																					}}
-																				/>
-																			}
+																		<ListItemIcon>
+																			<FontAwesomeIcon icon={faReply} />
+																		</ListItemIcon>
+																		Reply
+																	</MenuItem>
+																	<MenuItem
+																		onClick={() => {
+																			setReactionPopovers({
+																				...reactionPopovers,
+																				[m.id]: messageMenus[m.id],
+																			});
+																			setMessageMenus({
+																				...messageMenus,
+																				[m.id]: undefined,
+																			});
+																		}}
+																	>
+																		<ListItemIcon>
+																			<FontAwesomeIcon icon={faFaceSmile} />
+																		</ListItemIcon>
+																		React
+																	</MenuItem>
+																	{m.direction ===
+																		MessageDirection.Outgoing && (
+																		<MenuItem
+																			onClick={() => {
+																				editMessage(m);
+																				setMessageMenus({
+																					...messageMenus,
+																					[m.id]: undefined,
+																				});
+																			}}
 																		>
-																			<span>
-																				<Button
-																					icon={
-																						<FontAwesomeIcon
-																							icon={faFaceSmile}
-																							onClick={(e) =>
-																								setReactionPopovers({
-																									...reactionPopovers,
-																									[activeConversation.id +
-																									m.id]:
-																										!reactionPopovers[
-																											activeConversation.id +
-																												m.id
-																										],
-																								})
-																							}
-																						/>
-																					}
-																				/>
-																			</span>
-																		</Popover>
-																		{canShare(m) && (
-																			<Button
-																				icon={
-																					<FontAwesomeIcon
-																						icon={faShareNodes}
-																						onClick={() => {
-																							share(m);
-																						}}
-																					/>
-																				}
-																			/>
-																		)}
-																	</div>
-																</Message.Header>
-															)}
+																			<ListItemIcon>
+																				<FontAwesomeIcon icon={faPenToSquare} />
+																			</ListItemIcon>
+																			Edit
+																		</MenuItem>
+																	)}
+																	{canShare(m) && (
+																		<MenuItem
+																			onClick={() => {
+																				share(m);
+																				setMessageMenus({
+																					...messageMenus,
+																					[m.id]: undefined,
+																				});
+																			}}
+																		>
+																			<ListItemIcon>
+																				<FontAwesomeIcon icon={faShareNodes} />
+																			</ListItemIcon>
+																			Share
+																		</MenuItem>
+																	)}
+																</Menu>
+																<Popover
+																	open={!!reactionPopovers[m.id]}
+																	anchorEl={reactionPopovers[m.id]}
+																	onClose={() =>
+																		setReactionPopovers({
+																			...reactionPopovers,
+																			[m.id]: undefined,
+																		})
+																	}
+																>
+																	<Picker
+																		data={emojiData}
+																		maxFrequentRows={1}
+																		onEmojiSelect={(emoji) => {
+																			toggleReaction(
+																				m,
+																				borogove.Reaction.unicode(emoji.native),
+																			);
+																			setReactionPopovers({
+																				...reactionPopovers,
+																				[m.id]: undefined,
+																			});
+																		}}
+																	/>
+																</Popover>
+															</Message.Header>
 															<Message.CustomContent>
 																{searchMessages && (
 																	<Button

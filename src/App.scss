@@ -417,17 +417,41 @@ div.cs-message__content {
 section.cs-message {
 	overflow: visible;
 	position: relative;
+	width: fit-content;
 
 	.cs-message__header {
-		position: relative;
+		opacity: 0;
+	}
 
-		> .toolbar {
-			display: none;
+	&:hover .cs-message__header,
+	.active.cs-message__header {
+		opacity: 1;
+	}
+
+	&.cs-message--incoming {
+		padding-right: 2rem;
+
+		.cs-message__header {
+			float: right;
+			margin-right: -2em;
 		}
 
-		> .toolbar .cs-button {
-			color: black;
+		.cs-message__footer {
+			margin-right: 2em;
 		}
+	}
+
+	&.cs-message--outgoing {
+		padding-left: 2em;
+
+		.cs-message__header {
+			float: left;
+			margin-left: -2em;
+		}
+	}
+
+	.cs-message__content-wrapper {
+		display: block;
 	}
 }
 
@@ -439,18 +463,6 @@ section.cs-message {
 			display: block;
 		}
 	}
-}
-
-@mixin toolbar {
-	display: block;
-	text-align: right;
-	position: absolute;
-	top: -1.2em;
-	right: -0.5em;
-	background-color: #ccc;
-	border-radius: 1em;
-	margin-left: -50vw;
-	z-index: 1000;
 }
 
 @media (max-width: 576px) {
@@ -472,33 +484,6 @@ section.cs-message {
 
 		> .cs-chat-container {
 			display: none;
-		}
-	}
-}
-
-.cs-message .cs-message__header > .toolbar.active {
-	@include toolbar;
-}
-
-@media (pointer: fine) {
-	.cs-message:hover .cs-message__header > .toolbar {
-		@include toolbar;
-	}
-}
-
-@media (pointer: coarse) {
-	.cs-message:hover:not(:has(.cs-message__content img:hover)):not(
-			:has(.cs-message__content a:hover)
-		)
-		.cs-message__header
-		> .toolbar {
-		@include toolbar;
-		top: -3em;
-
-		button.cs-button,
-		button.cs-button.cs-button--arrow,
-		.cs-message-input__tools button.cs-button {
-			font-size: 1.5rem;
 		}
 	}
 }

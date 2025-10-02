@@ -37,7 +37,6 @@
     "react-dom": "<= 18.2.0",
     "react-img-placeholder": "^0.1.5",
     "react-scripts": "^5.0.1",
-    "react-tiny-popover": "~8.0.4",
     "react-virtuoso": "^4.6.2",
     "sasl-scram-sha-1": "^1.3.0",
     "borogove": "https://gitpkg-singpolyma.vercel.app/snikket-im/snikket-sdk/npm?compiled",
