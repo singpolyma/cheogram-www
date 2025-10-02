@@ -1803,7 +1803,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								currentMessage.length === 0 &&
 								(attachments[activeConversation?.id] || []).length === 0
 							}
-							sendOnReturnDisabled={avgkeytime < 25}
+							sendOnReturnDisabled={avgkeytime < 30}
 							onSend={handleSend}
 							disabled={!activeConversation}
 							onAttachClick={handleAttach}
