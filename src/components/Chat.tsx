@@ -53,7 +53,7 @@ import {
 	faClock,
 	faCheck,
 	faCheckDouble,
-	faCaretDown,
+	faSquareCaretDown,
 	fa0,
 	fa1,
 	fa2,
@@ -1406,7 +1406,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																className={messageMenus[m.id] ? "active" : ""}
 															>
 																<Button
-																	icon={<FontAwesomeIcon icon={faCaretDown} />}
+																	icon={<FontAwesomeIcon icon={faSquareCaretDown} />}
 																	onClick={(e) =>
 																		setMessageMenus({
 																			...messageMenus,
