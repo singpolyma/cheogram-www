@@ -34,6 +34,7 @@
     "react-bootstrap": "^1.5.2",
     "react-devtools": "^5.3.0",
     "react-dom": "<= 18.2.0",
+    "react-draggable": "^4.5.0",
     "react-img-placeholder": "^0.1.5",
     "react-scripts": "^5.0.1",
     "react-virtuoso": "^4.6.2",

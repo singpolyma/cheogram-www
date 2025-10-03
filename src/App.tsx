@@ -39,7 +39,9 @@ Sentry.init({
 
 const pwa = window.matchMedia("(display-mode: standalone)").matches;
 const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
-const webkit = navigator.userAgent.match(/AppleWebKit/) && !navigator.userAgent.match(/Chrom/);
+const webkit =
+	navigator.userAgent.match(/AppleWebKit/) &&
+	!navigator.userAgent.match(/Chrom/);
 
 // sendMessage and addMessage methods can automagically generate id for messages and groups
 // This allows you to omit doing this manually, but you need to provide a message generator
@@ -50,17 +52,12 @@ const messageIdGenerator = (message: ChatMessage<MessageContentType>) =>
 const groupIdGenerator = () => nanoid();
 
 const storage = new BasicStorage({ groupIdGenerator, messageIdGenerator });
-let opfs = false;
 let mediaStore = borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
 if (navigator.storage?.getDirectory && (webkit || ios)) {
-	persistence = new borogove.persistence.Sqlite(
-	"snikket.sqlite3",
-		mediaStore,
-	);
+	persistence = new borogove.persistence.Sqlite("snikket.sqlite3", mediaStore);
 	mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
-	opfs = true;
 } else {
 	persistence = idbp;
 }
@@ -115,7 +112,6 @@ function App() {
 		if (!navigator.serviceWorker) return;
 		const handler = (event) => {
 			if (event.data.event === "notificationclick") {
-				console.log("NOTIF", event.data.data, xmppClient);
 				if (xmppClient && event.data.data.accountId !== xmppClient.accountId())
 					return;
 				if (!xmppClient) login(event.data.data.accountId);

@@ -81,7 +81,12 @@ export class SnikketChatService implements IChatService {
 		onCallAudioTrack: () => {},
 	};
 
-	constructor(xmppClient: borogove.Client, idbp: borogove.persistence.IDB, storage: IStorage, update: UpdateState) {
+	constructor(
+		xmppClient: borogove.Client,
+		idbp: borogove.persistence.IDB,
+		storage: IStorage,
+		update: UpdateState,
+	) {
 		this.xmppClient = xmppClient;
 
 		this.xmppClient.addCallRingListener((session) => {

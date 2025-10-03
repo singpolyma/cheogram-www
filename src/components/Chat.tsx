@@ -44,8 +44,6 @@ import Dialpad from "@mui/icons-material/Dialpad";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPencil,
-	faPhoneSlash,
-	faPhoneVolume,
 	faPhone,
 	faVideo,
 	faDesktop,
@@ -113,8 +111,13 @@ borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
 
 function shortDateTimeOnlyToday(date: Date) {
-	const today = new Date().toLocaleString([], { dateStyle: "short" }) === date.toLocaleString([], { dateStyle: "short"});
-	return date.toLocaleString([], { dateStyle: today ? undefined : "short", timeStyle: "short" });
+	const today =
+		new Date().toLocaleString([], { dateStyle: "short" }) ===
+		date.toLocaleString([], { dateStyle: "short" });
+	return date.toLocaleString([], {
+		dateStyle: today ? undefined : "short",
+		timeStyle: "short",
+	});
 }
 
 async function loadEnterIsSend(persistence: any) {
@@ -1033,7 +1036,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				scrollable={false}
 				className={showSidebar ? "active" : ""}
 			>
-				<ConversationHeader style={{ backgroundColor: "#fff" }}>
+				<ConversationHeader>
 					<AvatarWithPlaceholder
 						as={Avatar}
 						displayName={currentUser.username}
@@ -1085,12 +1088,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							</MenuItem>
 						</Menu>
 						<Button
-							icon={
-								<FontAwesomeIcon
-									icon={faRightFromBracket}
-									onClick={(e) => logout()}
-								/>
-							}
+							icon={<FontAwesomeIcon icon={faRightFromBracket} />}
+							onClick={() => logout()}
 						/>
 					</ConversationHeader.Actions>
 				</ConversationHeader>
@@ -1419,7 +1418,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																className={messageMenus[m.id] ? "active" : ""}
 															>
 																<Button
-																	icon={<FontAwesomeIcon icon={faSquareCaretDown} />}
+																	icon={
+																		<FontAwesomeIcon icon={faSquareCaretDown} />
+																	}
 																	onClick={(e) =>
 																		setMessageMenus({
 																			...messageMenus,
@@ -1611,7 +1612,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																		)}
 																		{m.direction ===
 																			MessageDirection.Outgoing &&
-																			m.status == MessageStatus.Pending && (
+																			m.status === MessageStatus.Pending && (
 																				<FontAwesomeIcon
 																					icon={faClock}
 																					title="Waiting..."
@@ -1619,7 +1620,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																			)}
 																		{m.direction ===
 																			MessageDirection.Outgoing &&
-																			m.status == MessageStatus.Sent && (
+																			m.status === MessageStatus.Sent && (
 																				<FontAwesomeIcon
 																					icon={faClock}
 																					title="Sending..."
@@ -1627,7 +1628,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																			)}
 																		{m.direction ===
 																			MessageDirection.Outgoing &&
-																			m.status ==
+																			m.status ===
 																				MessageStatus.DeliveredToCloud && (
 																				<FontAwesomeIcon
 																					icon={faCheck}
@@ -1636,7 +1637,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																			)}
 																		{m.direction ===
 																			MessageDirection.Outgoing &&
-																			m.status ==
+																			m.status ===
 																				MessageStatus.DeliveredToDevice && (
 																				<FontAwesomeIcon
 																					icon={faCheckDouble}
@@ -1645,7 +1646,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																			)}
 																		{m.direction ===
 																			MessageDirection.Outgoing &&
-																			m.status == MessageStatus.Seen && (
+																			m.status === MessageStatus.Seen && (
 																				<FontAwesomeIcon
 																					icon={faCheckDouble}
 																					title="Seen"
@@ -1670,45 +1671,47 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 																</div>
 															</Message.CustomContent>
 															<Message.Footer className="reactions">
-																{activeConversation && [...(m.data?.reactions?.entries() || [])].map(
-																	([key, reactions]) => (
-																		<Button
-																			border
-																			onClick={(e) =>
-																				toggleReaction(
-																					m,
+																{activeConversation &&
+																	[...(m.data?.reactions?.entries() || [])].map(
+																		([key, reactions]) => (
+																			<Button
+																				border
+																				onClick={(e) =>
+																					toggleReaction(
+																						m,
+																						reactions.find(
+																							(r) =>
+																								r.senderId === currentUser.id,
+																						) || reactions[0],
+																					)
+																				}
+																				key={m.id + ":reaction:" + key}
+																				className={
 																					reactions.find(
 																						(r) =>
 																							r.senderId === currentUser.id,
-																					) || reactions[0],
-																				)
-																			}
-																			key={m.id + ":reaction:" + key}
-																			className={
-																				reactions.find(
-																					(r) => r.senderId === currentUser.id,
-																				)
-																					? "reaction mine"
-																					: "reaction"
-																			}
-																			title={reactions
-																				.map(
-																					(r) =>
-																						activeConversation.data.chat.getParticipantDetails(
-																							r.senderId,
-																						).displayName +
-																						" @ " +
-																						shortDateTimeOnlyToday(
-																							new Date(r.timestamp),
-																						),
-																				)
-																				.join("\n")}
-																		>
-																			{renderReaction(reactions[0])}{" "}
-																			{" " + reactions.length}
-																		</Button>
-																	),
-																)}
+																					)
+																						? "reaction mine"
+																						: "reaction"
+																				}
+																				title={reactions
+																					.map(
+																						(r) =>
+																							activeConversation.data.chat.getParticipantDetails(
+																								r.senderId,
+																							).displayName +
+																							" @ " +
+																							shortDateTimeOnlyToday(
+																								new Date(r.timestamp),
+																							),
+																					)
+																					.join("\n")}
+																			>
+																				{renderReaction(reactions[0])}{" "}
+																				{" " + reactions.length}
+																			</Button>
+																		),
+																	)}
 															</Message.Footer>
 															)
 														</Message>
@@ -1991,7 +1994,13 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			{ongoingCall && (
 				<Draggable allowMobileScroll={true}>
 					<div
-						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100, width: "max-content" }}
+						style={{
+							position: "fixed",
+							top: "50%",
+							left: "50%",
+							zIndex: 100,
+							width: "max-content",
+						}}
 					>
 						<Paper
 							elevation={4}
@@ -2101,7 +2110,16 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									snikketService.jumpTo(ongoingCall.id, null, null)
 								}
 							/>
-							<span style={{ display: "inline-block", width: "7em", maxWidth: "16vw", minWidth: "4em" }}>On call…</span>
+							<span
+								style={{
+									display: "inline-block",
+									width: "7em",
+									maxWidth: "16vw",
+									minWidth: "4em",
+								}}
+							>
+								On call…
+							</span>
 
 							{ongoingCall.data.chat.dtmf() && (
 								<Button
@@ -2120,7 +2138,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 											activeConversation.data.chat.addMedia([stream]),
 										)
 								}
-									style={{ margin: 0 }}
+								style={{ margin: 0 }}
 							/>
 
 							<Button
