@@ -16,6 +16,8 @@ import {
 	Dialog,
 	ListItemIcon,
 	Popover,
+	Switch,
+	FormControlLabel,
 } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Draggable from "react-draggable";
@@ -110,13 +112,15 @@ declare global {
 borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
 
-let keydowntime = null;
-let avgkeytime = 100;
-let avgkeycount = 0;
-
 function shortDateTimeOnlyToday(date: Date) {
 	const today = new Date().toLocaleString([], { dateStyle: "short" }) === date.toLocaleString([], { dateStyle: "short"});
 	return date.toLocaleString([], { dateStyle: today ? undefined : "short", timeStyle: "short" });
+}
+
+async function loadEnterIsSend(persistence: any) {
+	const fromDb = await persistence.get("config#enterIsSend");
+	if (fromDb === false || fromDb === "false") return false;
+	return true;
 }
 
 export const Chat = ({ persistence }: { persistence: any }) => {
@@ -170,8 +174,12 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 
 	const snikketService = service as SnikketChatService;
 
+	const [enterIsSend, setEnterIsSend] = useState(true);
 	const [audioTracks, setAudioTracks] = useState([]);
 	useEffect(() => {
+		(async () => {
+			setEnterIsSend(await loadEnterIsSend(persistence));
+		})();
 		snikketService.on("callAudioTrack", (data: any) => {
 			setAudioTracks(audioTracks.concat(data));
 			data.track.addEventListener("ended", (event) => {
@@ -180,19 +188,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				);
 			});
 		});
-
-		// https://lyosha.me/blog/2016/02/12/detecting-virtual-keyboards/
-		document.body.addEventListener(
-			"keydown",
-			() => (keydowntime = new Date().getTime()),
-		);
-		document.body.addEventListener(
-			"keyup",
-			() =>
-				(avgkeytime =
-					(avgkeytime * avgkeycount + (new Date().getTime() - keydowntime)) /
-					++avgkeycount),
-		);
 	}, []);
 
 	const messageList = useRef(null);
@@ -1333,9 +1328,21 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									),
 								}}
 							/>
-							{(window as any).mylog.map((l) => (
-								<p>{l}</p>
-							))}
+							<FormControlLabel
+								control={
+									<Switch
+										checked={enterIsSend}
+										onChange={(e) => {
+											persistence.set(
+												"config#enterIsSend",
+												e.target.checked ? undefined : "false",
+											);
+											setEnterIsSend(e.target.checked);
+										}}
+									/>
+								}
+								label="Enter is Send"
+							/>
 						</MessageList.Content>
 					</MessageList>
 				)}
@@ -1812,7 +1819,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								currentMessage.length === 0 &&
 								(attachments[activeConversation?.id] || []).length === 0
 							}
-							sendOnReturnDisabled={avgkeytime < 30}
+							sendOnReturnDisabled={!enterIsSend}
 							onSend={handleSend}
 							disabled={!activeConversation}
 							onAttachClick={handleAttach}
