@@ -7,6 +7,12 @@ import Picker from "@emoji-mart/react";
 import GitInfo from "react-git-info/macro";
 import encodeQR from "qr";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
+import {
+	useNavigate,
+	useParams,
+	useSearchParams,
+	useLocation,
+} from "react-router";
 
 import {
 	Menu,
@@ -144,6 +150,8 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		currentUser,
 	} = useChat();
 
+	const navigate = useNavigate();
+
 	const totalUnread = conversations
 		.map((c) => c.unreadCounter)
 		.reduce((x, y) => x + y, 0);
@@ -206,9 +214,68 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const [searchMessageResults, setSearchMessageResults] = useState([]);
 	const [editChatName, setEditChatName] = useState(false);
 	const [readUpTo, setReadUpTo] = useState(undefined);
+	const [search, setSearch] = useState("");
+
+	const params = useParams();
+	const [searchParams, setSearchParams] = useSearchParams();
+	const location = useLocation();
+	let didNav = false;
+	useEffect(() => {
+		const chatId = params.chatId === "" ? null : params.chatId;
+		if (chatId === activeConversation?.id) return;
+
+		didNav = true;
+		if (chatId === null || chatId === undefined) {
+			setActiveConversation(null);
+			setShowSidebar(true);
+		} else {
+			snikketService.jumpTo(chatId, null, null);
+		}
+	}, [params.chatId]);
+
+	useEffect(() => {
+		if (location.pathname.endsWith("/details") && !showRightSidebar) {
+			didNav = true;
+			setShowRightSidebar(true);
+		} else if (!location.pathname.endsWith("/details") && showRightSidebar) {
+			didNav = true;
+			setShowRightSidebar(false);
+		}
+	}, [location]);
+
+	useEffect(() => {
+		const q = searchParams.get("q") ? searchParams.get("q") : "";
+		if (q === search) return;
+
+		didNav = true;
+		setSearch(q);
+	}, [searchParams]);
+
+	useEffect(() => {
+		if (didNav) return;
+
+		if (showRightSidebar) {
+			if (!location.pathname.endsWith("/details")) navigate("./details");
+		} else {
+			if (location.pathname.endsWith("/details"))
+				navigate(location.pathname.replace(/\/details$/, ""));
+		}
+	}, [showRightSidebar]);
+
+	useEffect(() => {
+		if (didNav) return;
+
+		if (search) {
+			setSearchParams({ q: search });
+		} else {
+			setSearchParams({});
+		}
+	}, [search]);
 
 	// When conversation has changed
 	useEffect(() => {
+		if (didNav) return;
+
 		if (
 			activeConversation &&
 			(currentMessages.length < 1 ||
@@ -265,6 +332,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		}
 		setEditChatName(false);
 		previousConversation.current = activeConversation;
+		let path = `/chats/${activeConversation?.id || ""}`;
+		if (showRightSidebar) path += "/details";
+		if (search) path += `?q=${search}`;
+		navigate(path);
 	}, [activeConversation]);
 
 	let jumpTo = null;
@@ -302,7 +373,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	};
 
 	const inputRef = useRef();
-	const [search, setSearch] = useState("");
 	const debouncedSearch = useDebounce(search, 300);
 	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
 	const [showDtmf, setShowDtmf] = useState(false);
