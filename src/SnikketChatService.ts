@@ -298,13 +298,12 @@ export class SnikketChatService implements IChatService {
 				}
 			});
 
-			var allChats = this.xmppClient.getChats();
+			const allChats = this.xmppClient.getChats();
+			const chatOrder = new Map(allChats.map((c, i) => [c.chatId, i]));
 			storage
 				.getState()
 				.conversations.sort(
-					(x, y) =>
-						allChats.findIndex((c) => c.chatId === x.id) -
-						allChats.findIndex((c) => c.chatId === y.id),
+					(x, y) => chatOrder.get(x.id) - chatOrder.get(y.id),
 				);
 
 			this.doStateUpdate();
