@@ -1,4 +1,3 @@
-import "bootstrap/dist/css/bootstrap.min.css";
 import "./App.scss";
 import {
 	BasicStorage,
@@ -13,12 +12,12 @@ import {
 } from "@chatscope/use-chat";
 import { SnikketChatService } from "./SnikketChatService";
 import { Chat } from "./components/Chat";
-import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
 import * as borogove from "borogove";
 import * as Sentry from "@sentry/browser";
 import GitInfo from "react-git-info/macro";
 import { stem } from "porter2";
+import { uuidv7 } from "uuidv7";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -48,10 +47,12 @@ const webkit =
 // The message id generator is a function that receives message and returns id for this message
 // The group id generator is a function that returns string
 const messageIdGenerator = (message: ChatMessage<MessageContentType>) =>
-	nanoid();
-const groupIdGenerator = () => nanoid();
+	uuidv7();
 
-const storage = new BasicStorage({ groupIdGenerator, messageIdGenerator });
+const storage = new BasicStorage({
+	groupIdGenerator: uuidv7,
+	messageIdGenerator,
+});
 let mediaStore = borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
