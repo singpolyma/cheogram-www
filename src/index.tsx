@@ -4,8 +4,7 @@ import "./index.css";
 import App from "./App";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
 import reportWebVitals from "./reportWebVitals";
-import { ConfirmDialog } from "primereact/confirmdialog";
-import "primereact/resources/themes/md-light-deeppurple/theme.css";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 
 export * from "core-js/stable";
 

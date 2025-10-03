@@ -4,7 +4,6 @@ import { uuidv7 } from "uuidv7";
 import DOMPurify from "dompurify";
 import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
-import { confirmDialog } from "primereact/confirmdialog";
 import GitInfo from "react-git-info/macro";
 import encodeQR from "qr";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
@@ -94,6 +93,7 @@ import {
 } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { confirmDialog } from "./ConfirmDialog";
 import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
 
@@ -352,8 +352,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		confirmDialog({
 			message:
 				"Do you want to also delete all chats and messages from this device?",
-			acceptClassName: "p-button-danger",
-			defaultFocus: "reject",
 			accept: () => snikketService.logout(true),
 			reject: () => snikketService.logout(false),
 		});
