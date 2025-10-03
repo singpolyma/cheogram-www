@@ -10,6 +10,7 @@ import {
 	User,
 	UserStatus,
 } from "@chatscope/use-chat";
+import { CircularProgress } from "@mui/material";
 import { SnikketChatService } from "./SnikketChatService";
 import { Chat } from "./components/Chat";
 import { useEffect, useState } from "react";
@@ -233,46 +234,14 @@ function App() {
 				}}
 			>
 				{loading ? (
-					<div>
-						<div className="fullscreen lds-spinner">
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-							<div></div>
-						</div>
-					</div>
+					<CircularProgress className="fullscreen" />
 				) : (
 					<Chat persistence={persistence} />
 				)}
 			</ChatProvider>
 		);
 	} else if (loading) {
-		return (
-			<div>
-				<div className="fullscreen lds-spinner">
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-					<div></div>
-				</div>
-			</div>
-		);
+		return <CircularProgress className="fullscreen" />;
 	} else if (!pwa && ios) {
 		return (
 			<section id="ios">
