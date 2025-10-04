@@ -332,7 +332,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		}
 		setEditChatName(false);
 		previousConversation.current = activeConversation;
-		let path = `/chats/${activeConversation?.id || ""}`;
+		let path = `/chats/${activeConversation ? encodeURIComponent(activeConversation.id).replace(/%40/, "@") : ""}`;
 		if (showRightSidebar) path += "/details";
 		if (search) path += `?q=${search}`;
 		navigate(path);
