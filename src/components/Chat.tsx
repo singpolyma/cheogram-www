@@ -1932,7 +1932,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								: "Pin Chat"}
 						</Button>
 						<Button onClick={(e) => activeConversation.data.chat.close()}>
-							Archive chat
+							{activeConversation.participants.length > 2
+								? "Leave chat"
+								: "Archive chat"}
 						</Button>
 
 						<label>
