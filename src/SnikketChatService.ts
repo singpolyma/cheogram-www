@@ -421,6 +421,7 @@ export class SnikketChatService implements IChatService {
 					conversation &&
 					message.type !== borogove.MessageType.MessageCall &&
 					(document.hidden ||
+						!document.hasFocus() ||
 						conversation.id !== storage.getState().activeConversation?.id) &&
 					(!conversation.data?.chat?.notificationsFiltered() ||
 						(conversation.data?.chat?.notifyMention() &&
