@@ -417,7 +417,6 @@ div.cs-message__content {
 section.cs-message {
 	overflow: visible;
 	position: relative;
-	width: fit-content;
 
 	.cs-message__header {
 		opacity: 0;
@@ -436,6 +435,7 @@ section.cs-message {
 
 	&.cs-message--incoming {
 		padding-right: 2rem;
+		width: fit-content;
 
 		.cs-message__header {
 			float: right;
