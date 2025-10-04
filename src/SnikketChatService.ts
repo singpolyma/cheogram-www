@@ -144,7 +144,7 @@ export class SnikketChatService implements IChatService {
 
 				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
 				// public key can be computed from private key, but then we need code to do that, so we store both
-				let key = (await persistence.get("vapid_key")) as {
+				let key = (await idbp.get("vapid_key")) as {
 					publicKey: ArrayBuffer;
 					privateKey: ArrayBuffer;
 				};
@@ -189,7 +189,7 @@ export class SnikketChatService implements IChatService {
 							keyPair.privateKey,
 						),
 					};
-					await persistence.set("vapid_key", key);
+					await idbp.set("vapid_key", key);
 				}
 				this.xmppClient.subscribePush(
 					serviceWorkerRegistration,

@@ -92,22 +92,24 @@ function App() {
 	const [connectionFailed, setConnectionFailed] = useState(false);
 	const [loading, setLoading] = useState(navigator.onLine);
 
-	useEffect(async () => {
-		const accountIds = await persistence.listAccounts();
-		const accountDetails = await Promise.all(
-			accountIds.map(persistence.getLogin),
-		);
-		setAccounts(
-			await Promise.all(
-				accountDetails.map(async (details, idx) => ({
-					accountId: accountIds[idx],
-					fn: details.displayName,
-					hasToken: !!details.token,
-					hasSession: !!(await persistence.getStreamManagement()),
-				})),
-			),
-		);
-		if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
+	useEffect(() => {
+		(async () => {
+			const accountIds = await persistence.listAccounts();
+			const accountDetails = await Promise.all(
+				accountIds.map(persistence.getLogin),
+			);
+			setAccounts(
+				await Promise.all(
+					accountDetails.map(async (details, idx) => ({
+						accountId: accountIds[idx],
+						fn: details.displayName,
+						hasToken: !!details.token,
+						hasSession: !!(await persistence.getStreamManagement()),
+					})),
+				),
+			);
+			if (navigator.onLine) setTimeout(() => setLoading(false), 1000);
+		})();
 	}, []);
 
 	useEffect(() => {
@@ -139,7 +141,6 @@ function App() {
 				}
 			}
 			if (event.data.event === "notificationclose") {
-				console.log("NOTIFCLOSE", event.data.data);
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
 					services[event.data.data.accountId]?.stopCallRinging();
 				}
