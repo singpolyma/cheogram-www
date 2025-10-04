@@ -304,13 +304,10 @@ function App() {
 				<h1>Borogove Demo App</h1>
 				<p>
 					This is a demo of the current prototype of{" "}
-					<a href="https://borogove.dev">
-						Borogove
-					</a>
-					. The UI is mostly slapped together in order to be able to demonstrate
-					all of the capabilities of the SDK. While it is a working client, it
-					is under heavy development with most focus on the SDK and not the app
-					itself.
+					<a href="https://borogove.dev">Borogove</a>. The UI is mostly slapped
+					together in order to be able to demonstrate all of the capabilities of
+					the SDK. While it is a working client, it is under heavy development
+					with most focus on the SDK and not the app itself.
 				</p>
 				<section>
 					<h1>Is this safe?</h1>
