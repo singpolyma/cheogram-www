@@ -7,7 +7,7 @@ export const AvatarWithPlaceholder = ({
 	placeholderUri,
 	status,
 	...rest
-}: {
+}: React.HTMLAttributes<HTMLDivElement> & {
 	displayName: string;
 	photoUri: string;
 	placeholderUri: string;

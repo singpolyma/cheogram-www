@@ -1118,6 +1118,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								? "unavailable"
 								: "available"
 						}
+						accessKey="a"
 						onClick={() => {
 							setShowSidebar(false);
 							setActiveConversation(null);
@@ -1232,6 +1233,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								info={info.info}
 								active={activeConversation?.id === c.id}
 								unreadCnt={c.unreadCounter}
+								accessKey={index < 10 ? ""+(index+1) : undefined}
 								onClick={() =>
 									activeConversation?.id === c.id
 										? setShowSidebar(false)
