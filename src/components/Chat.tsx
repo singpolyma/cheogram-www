@@ -766,7 +766,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	const activeConversationInfo =
 		activeConversation && conversationInfo(activeConversation);
 
-	if (activeConversation && !document.hidden) {
+	if (activeConversation && (!document.hidden || !document.hasFocus())) {
 		const showingMessages = currentlyShowing.current.findLast((g) =>
 			g.data?.messages?.findLast((m) => m.data.serverId),
 		)?.data?.messages;
