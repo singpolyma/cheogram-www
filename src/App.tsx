@@ -16,9 +16,10 @@ import { Chat } from "./components/Chat";
 import { useEffect, useState } from "react";
 import * as borogove from "borogove";
 import * as Sentry from "@sentry/browser";
-import GitInfo from "react-git-info/macro";
 import { stem } from "porter2";
 import { uuidv7 } from "uuidv7";
+import { sha } from "~build/git";
+import "~build/console";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -341,12 +342,7 @@ function App() {
 				</section>
 				Any and all questions are welcome in the Sopranica discussion room.
 				AGPLv3,{" "}
-				<a
-					href={
-						"https://git.singpolyma.net/snikket-react/tree/" +
-						GitInfo().commit.hash
-					}
-				>
+				<a href={`https://git.singpolyma.net/snikket-react/tree/${sha}`}>
 					source code
 				</a>
 			</>

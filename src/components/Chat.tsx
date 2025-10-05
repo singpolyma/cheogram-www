@@ -4,9 +4,9 @@ import { uuidv7 } from "uuidv7";
 import DOMPurify from "dompurify";
 import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
-import GitInfo from "react-git-info/macro";
 import encodeQR from "qr";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
+import { sha, abbreviatedSha } from "~build/git";
 import {
 	useNavigate,
 	useParams,
@@ -1233,7 +1233,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 								info={info.info}
 								active={activeConversation?.id === c.id}
 								unreadCnt={c.unreadCounter}
-								accessKey={index < 10 ? ""+(index+1) : undefined}
+								accessKey={index < 10 ? "" + (index + 1) : undefined}
 								onClick={() =>
 									activeConversation?.id === c.id
 										? setShowSidebar(false)
@@ -1378,12 +1378,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							<p>
 								You are running version{" "}
 								<a
-									href={
-										"https://git.singpolyma.net/snikket-react/tree/" +
-										GitInfo().commit.hash
-									}
+									href={`https://git.singpolyma.net/snikket-react/tree/${sha}`}
 								>
-									{GitInfo().commit.shortHash}
+									{abbreviatedSha}
 								</a>{" "}
 								based on Borogove {borogove.VERSION}
 							</p>
