@@ -1,8 +1,8 @@
-import { defineConfig } from "vite";
+import Info from "unplugin-info/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import replace from "@rollup/plugin-replace";
-import Info from "unplugin-info/vite";
+import { compression } from "vite-plugin-compression2";
+import { defineConfig } from "vite";
 
 export default defineConfig({
 	plugins: [
@@ -21,15 +21,12 @@ export default defineConfig({
 			},
 			integration: {
 				configureCustomSWViteBuild: (config) => {
-					config.plugins = [
-						replace({
-							"import.meta.url": "self.location.href",
-							preventAssignment: true,
-						}),
-					];
+					config.define ??= {};
+					config.define["import.meta.url"] = "self.location.href";
 				},
 			},
 		}),
+		compression(),
 	],
 	build: {
 		outDir: "build",
