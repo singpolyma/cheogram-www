@@ -21,6 +21,10 @@ import * as borogove from "borogove";
 declare let self: ServiceWorkerGlobalScope;
 
 clientsClaim();
+self.addEventListener("activate", (event) => {
+	event.waitUntil(clients.claim());
+});
+
 precacheAndRoute(self.__WB_MANIFEST);
 
 const mediaStore = borogove.persistence.MediaStoreCache("snikket");
