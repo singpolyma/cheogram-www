@@ -15,6 +15,7 @@ import {
 } from "react-router";
 
 import {
+	CircularProgress,
 	Menu,
 	MenuItem,
 	Paper,
@@ -829,6 +830,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 	};
 
 	const [attachments, setAttachments] = useState({});
+	const [attachmentProgress, setAttachmentProgress] = useState(false);
 
 	const handleChangeNode = (el: Node, index: number) => {
 		const conversation = activeConversation?.id;
@@ -856,7 +858,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 					const response = await fetch(el.src);
 					const blob = await response.blob();
 					const file = new File([blob], "data", { type: blob.type });
+					setAttachmentProgress(true);
 					attachment = await snikketService.prepareAttachment(file);
+					setAttachmentProgress(false);
 				}
 				attachments[conversation] = (attachments[conversation] || []).concat([
 					{ attachment: attachment, uri: el.src },
@@ -994,17 +998,22 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		const input = document.createElement("input");
 		input.type = "file";
 		input.multiple = true;
-		input.addEventListener("change", () => {
+		input.addEventListener("change", async () => {
 			if (input.files.length < 1) return; // Nothing selected
-			for (var i = 0; i < input.files.length; i++) {
-				const file = input.files[i];
-				snikketService.prepareAttachment(file).then((attachment) => {
-					attachments[conversation] = (attachments[conversation] || []).concat([
-						{ attachment: attachment, uri: URL.createObjectURL(file) },
-					]);
-					setAttachments({ ...attachments });
-				});
-			}
+			setAttachmentProgress(true);
+			await Promise.all(
+				Array.from(input.files).map((file) =>
+					snikketService.prepareAttachment(file).then((attachment) => {
+						attachments[conversation] = (
+							attachments[conversation] || []
+						).concat([
+							{ attachment: attachment, uri: URL.createObjectURL(file) },
+						]);
+						setAttachments({ ...attachments });
+					}),
+				),
+			);
+			setAttachmentProgress(false);
 		});
 		input.click();
 	};
@@ -1028,6 +1037,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 			URL.revokeObjectURL(attachment.uri);
 		}
 		setAttachments({ ...attachments, [conversation]: [] });
+		setAttachmentProgress(false);
 	};
 
 	const chatMessageFromSnikketMessage = (data) => {
@@ -1824,6 +1834,7 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 							)}
 						</div>
 					)}
+					{attachmentProgress && <CircularProgress />}
 					{(attachments[activeConversation?.id] || []).map((attachment) => (
 						<img
 							crossOrigin="anonymous"
