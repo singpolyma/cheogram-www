@@ -51,10 +51,6 @@ const webkit =
 const messageIdGenerator = (message: ChatMessage<MessageContentType>) =>
 	uuidv7();
 
-const storage = new BasicStorage({
-	groupIdGenerator: uuidv7,
-	messageIdGenerator,
-});
 let mediaStore = borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
@@ -67,31 +63,22 @@ if (navigator.storage?.getDirectory && (webkit || ios)) {
 (window as any).persistence = persistence;
 (window as any).mediaStore = mediaStore;
 
-const services = {};
-const serviceFactory =
-	(xmppClient: borogove.Client) =>
-	(storage: IStorage, updateState: UpdateState) => {
-		if (services[xmppClient.accountId()]) {
-			services[xmppClient.accountId()].storage = storage;
-			services[xmppClient.accountId()].updateState = updateState;
-			return services[xmppClient.accountId()];
-		} else {
-			return (services[xmppClient.accountId()] = new SnikketChatService(
-				xmppClient,
-				idbp,
-				storage,
-				updateState,
-			));
-		}
-	};
-
 function App() {
-	const state = storage.getState();
-	const [xmppClient, setXmppClient] = useState(undefined);
+	const [accounts, setAccounts] = useState({});
 	const [needPassword, setNeedPassword] = useState(false);
-	const [accounts, setAccounts] = useState([]);
+	const [accountList, setAccountList] = useState([]);
 	const [connectionFailed, setConnectionFailed] = useState(false);
 	const [loading, setLoading] = useState(navigator.onLine);
+
+	const serviceFactory = (storage: IStorage, updateState: UpdateState) => {
+		const accountId = storage.getState().currentUser.id;
+		if (!accounts[accountId]?.service)
+			throw "Cannot get service without account";
+
+		accounts[accountId].service.storage = storage;
+		accounts[accountId].service.updateState = updateState;
+		return accounts[accountId].service;
+	};
 
 	useEffect(() => {
 		(async () => {
@@ -99,7 +86,7 @@ function App() {
 			const accountDetails = await Promise.all(
 				accountIds.map(persistence.getLogin),
 			);
-			setAccounts(
+			setAccountList(
 				await Promise.all(
 					accountDetails.map(async (details, idx) => ({
 						accountId: accountIds[idx],
@@ -117,33 +104,30 @@ function App() {
 		if (!navigator.serviceWorker) return;
 		const handler = (event) => {
 			if (event.data.event === "notificationclick") {
-				if (xmppClient && event.data.data.accountId !== xmppClient.accountId())
-					return;
-				if (!xmppClient) login(event.data.data.accountId);
-				storage.setActiveConversation(event.data.data.chatId);
+				if (!accounts[event.data.data.accountId])
+					login(event.data.data.accountId);
+				accounts[event.data.data.accountId]?.service?.jumpTo(
+					event.data.data.chatId,
+					event.data.data.messageId,
+					event.data.data.timestamp,
+				);
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					services[event.data.data.accountId]?.stopCallRinging();
+					accounts[event.data.data.accountId]?.service?.stopCallRinging();
 					if (event.data.data.callStatus === "propose") {
 						setTimeout(
 							() =>
-								services[event.data.data.accountId]?.acceptCall(
+								accounts[event.data.data.accountId]?.service?.acceptCall(
 									event.data.data.chatId,
 								),
 							100,
 						);
 					}
-					services[event.data.data.accountId]?.doStateUpdate();
-				} else {
-					services[event.data.data.accountId]?.jumpTo(
-						event.data.data.chatId,
-						event.data.data.messageId,
-						event.data.data.timestamp,
-					);
+					accounts[event.data.data.accountId]?.service?.doStateUpdate();
 				}
 			}
 			if (event.data.event === "notificationclose") {
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					services[event.data.data.accountId]?.stopCallRinging();
+					accounts[event.data.data.accountId]?.service?.stopCallRinging();
 				}
 			}
 		};
@@ -151,10 +135,15 @@ function App() {
 
 		return () =>
 			navigator.serviceWorker.removeEventListener("message", handler);
-	}, [xmppClient]);
+	}, []);
 
 	function login(accountId: string) {
 		setLoading(navigator.onLine);
+		const storage = new BasicStorage({
+			groupIdGenerator: uuidv7,
+			messageIdGenerator,
+		});
+
 		const newXmppClient = new borogove.Client(accountId, persistence);
 		newXmppClient.addPasswordNeededListener((_) => {
 			setNeedPassword(true);
@@ -191,13 +180,23 @@ function App() {
 				newXmppClient.setInForeground();
 			}
 		});
-		setXmppClient(newXmppClient);
+		setAccounts({
+			...accounts,
+			[accountId]: {
+				client: newXmppClient,
+				storage,
+				service: new SnikketChatService(newXmppClient, idbp, storage, () => {}),
+			},
+		});
 	}
 
 	function usePassword(e) {
-		xmppClient.usePassword(e.target.password.value);
+		accounts[e.target.jid.value].client.usePassword(e.target.password.value);
 		setNeedPassword(false);
 	}
+
+	(window as any).accounts = accounts;
+	const oneAccount = accounts[Object.keys(accounts)[0]];
 
 	if (connectionFailed) {
 		return <h1>connection failed, is your server up and supported?</h1>;
@@ -210,7 +209,7 @@ function App() {
 						name="jid"
 						type="text"
 						placeholder="Jabber ID"
-						value={state.currentUser.id}
+						value={oneAccount.storage.getState().currentUser.id}
 						disabled
 					/>
 					<input
@@ -224,26 +223,22 @@ function App() {
 				</form>
 			</>
 		);
-	} else if (state.currentUser) {
+	} else if (loading) {
+		return <CircularProgress className="fullscreen" />;
+	} else if (oneAccount) {
 		return (
 			<ChatProvider
-				serviceFactory={serviceFactory(xmppClient)}
-				storage={storage}
+				serviceFactory={serviceFactory}
+				storage={oneAccount.storage}
 				config={{
 					typingThrottleTime: 500,
 					typingDebounceTime: 30000,
 					debounceTyping: true,
 				}}
 			>
-				{loading ? (
-					<CircularProgress className="fullscreen" />
-				) : (
-					<Chat persistence={persistence} />
-				)}
+				<Chat persistence={persistence} />
 			</ChatProvider>
 		);
-	} else if (loading) {
-		return <CircularProgress className="fullscreen" />;
 	} else if (!pwa && ios) {
 		return (
 			<section id="ios">
@@ -269,7 +264,7 @@ function App() {
 				<section id="login">
 					<h1>Connect</h1>
 					<ul>
-						{accounts.map((account) => (
+						{accountList.map((account) => (
 							<li onClick={() => login(account.accountId)}>
 								{account.fn} (
 								{account.accountId +
@@ -280,8 +275,10 @@ function App() {
 									onClick={(e) => {
 										e.stopPropagation();
 										persistence.removeAccount(account.accountId, true);
-										setAccounts(
-											accounts.filter((a) => a.accountId !== account.accountId),
+										setAccountList(
+											accountList.filter(
+												(a) => a.accountId !== account.accountId,
+											),
 										);
 									}}
 								>
@@ -290,7 +287,7 @@ function App() {
 							</li>
 						))}
 					</ul>
-					{accounts.length > 0 && <p>or other</p>}
+					{accountList.length > 0 && <p>or other</p>}
 					<form
 						action="#"
 						onSubmit={(e) => {

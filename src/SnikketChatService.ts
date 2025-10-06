@@ -126,14 +126,11 @@ export class SnikketChatService implements IChatService {
 				navigator.storage.persist();
 			}
 
-			this.eventHandlers.onUserPresenceChanged(
-				new UserPresenceChangedEvent({
-					type: ChatEventType.UserPresenceChanged,
-					userId: this.xmppClient.accountId(),
-					presence: new Presence({
-						status: UserStatus.Available,
-						description: "",
-					}),
+			this.storage.setPresence(
+				this.xmppClient.accountId(),
+				new Presence({
+					status: UserStatus.Available,
+					description: "",
 				}),
 			);
 
@@ -216,14 +213,11 @@ export class SnikketChatService implements IChatService {
 		});
 
 		this.xmppClient.addStatusOfflineListener(() => {
-			this.eventHandlers.onUserPresenceChanged(
-				new UserPresenceChangedEvent({
-					type: ChatEventType.UserPresenceChanged,
-					userId: this.xmppClient.accountId(),
-					presence: new Presence({
-						status: UserStatus.Unknown,
-						description: "",
-					}),
+			this.storage.setPresence(
+				this.xmppClient.accountId(),
+				new Presence({
+					status: UserStatus.Unknown,
+					description: "",
 				}),
 			);
 			this.doStateUpdate();
