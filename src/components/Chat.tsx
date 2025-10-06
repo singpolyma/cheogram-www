@@ -2329,7 +2329,10 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 									Join Call
 								</Button>
 								<Button
-									onClick={() => incomingCall.data.chat.hangup()}
+									onClick={() => {
+										incomingCall.data.chat.hangup();
+										snikketService.stopCallRinging(incomingCall.id);
+									}}
 									style={{
 										background: "red",
 										borderRadius: "10em",
