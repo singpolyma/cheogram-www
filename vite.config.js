@@ -3,11 +3,13 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { compression } from "vite-plugin-compression2";
 import { defineConfig } from "vite";
+import eslint from "vite-plugin-eslint";
 
 export default defineConfig({
 	plugins: [
 		Info(),
 		react(),
+		eslint({ failOnError: false }),
 		VitePWA({
 			srcDir: "src",
 			strategies: "injectManifest",

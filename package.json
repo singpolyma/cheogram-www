@@ -43,14 +43,6 @@
 	"scripts": {
 		"build": "prettier -c src ; tsc && vite build"
 	},
-	"eslintConfig": {
-		"extends": [
-			"react-app"
-		],
-		"rules": {
-			"react-hooks/exhaustive-deps": "off"
-		}
-	},
 	"browserslist": {
 		"production": [
 			">0.2%",
@@ -64,14 +56,21 @@
 		]
 	},
 	"devDependencies": {
+		"@eslint/js": "^9.37.0",
 		"@sentry/cli": "^2.39.1",
 		"@vitejs/plugin-react": "^5.0.4",
+		"eslint": "^9.37.0",
+		"eslint-plugin-react": "^7.37.5",
+		"globals": "^16.4.0",
+		"jiti": "^2.6.1",
 		"prettier": "3.3.3",
 		"sass": "^1.77.0",
 		"typescript": "^5.0.0",
+		"typescript-eslint": "^8.46.0",
 		"unplugin-info": "^1.2.4",
 		"vite": "^7.1.9",
 		"vite-plugin-compression2": "^2.2.1",
+		"vite-plugin-eslint": "^1.8.1",
 		"vite-plugin-pwa": "^1.0.3"
 	}
 }
