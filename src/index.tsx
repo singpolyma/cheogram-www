@@ -1,5 +1,5 @@
 import React from "react";
-import ReactDOM from "react-dom";
+import ReactDOM from "react-dom/client";
 import "./index.css";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router";
 import { App } from "./App";
@@ -12,7 +12,8 @@ import "~build/console";
 
 export * from "core-js/stable";
 
-ReactDOM.render(
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(
 	<React.StrictMode>
 		<ConfirmDialog />
 		<BrowserRouter>
@@ -28,7 +29,6 @@ ReactDOM.render(
 			</Routes>
 		</BrowserRouter>
 	</React.StrictMode>,
-	document.getElementById("root"),
 );
 
 if (navigator.serviceWorker) {
