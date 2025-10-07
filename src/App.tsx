@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import * as borogove from "borogove";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
-import { Await, useAsyncValue, Outlet } from "react-router";
+import { Await, useAsyncValue, Outlet, useNavigate, href } from "react-router";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -53,37 +53,35 @@ const AppInner = () => {
 		initialSelectedAccount: string;
 	};
 	const [accounts, setAccounts] = useState(initialAccounts);
+	const navigate = useNavigate();
 
 	useEffect(() => {
 		if (!navigator.serviceWorker) return;
 		const handler = (event) => {
+			const accountId = event.data?.data?.accountId;
+			const chatId = event.data?.data?.chatId;
 			if (event.data.event === "notificationclick") {
-				accounts[event.data.data.accountId]?.service?.jumpTo(
-					event.data.data.chatId,
+				navigate(href("/accounts/:accountId/chats/:chatId", { accountId, chatId }));
+				accounts[accountId]?.service?.jumpTo(
+					chatId,
 					event.data.data.messageId,
 					event.data.data.timestamp,
 				);
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					accounts[event.data.data.accountId]?.service?.stopCallRinging(
-						event.data.data.chatId,
-					);
+					accounts[accountId]?.service?.stopCallRinging(chatId);
 					if (event.data.data.callStatus === "propose") {
 						setTimeout(
 							() =>
-								accounts[event.data.data.accountId]?.service?.acceptCall(
-									event.data.data.chatId,
-								),
+								accounts[accountId]?.service?.acceptCall(chatId),
 							100,
 						);
 					}
-					accounts[event.data.data.accountId]?.service?.doStateUpdate();
+					accounts[accountId]?.service?.doStateUpdate();
 				}
 			}
 			if (event.data.event === "notificationclose") {
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					accounts[event.data.data.accountId]?.service?.stopCallRinging(
-						event.data.data.chatId,
-					);
+					accounts[accountId]?.service?.stopCallRinging(chatId);
 				}
 			}
 		};
@@ -91,7 +89,7 @@ const AppInner = () => {
 
 		return () =>
 			navigator.serviceWorker.removeEventListener("message", handler);
-	}, [accounts]);
+	}, [accounts, navigate]);
 
 	return (
 		<Outlet
