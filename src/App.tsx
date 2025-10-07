@@ -37,17 +37,22 @@ if (navigator.storage?.getDirectory && (webkit || ios)) {
 	persistence = idbp;
 }
 
-type Account = Record<string, ReturnType<typeof newAccount>>;
+type Accounts = Record<string, ReturnType<typeof newAccount>>;
 
 export type Context = {
-	accounts: Account;
-	setAccounts: (Account) => void;
-	persistence: borogove.Persistence;
+	accounts: Accounts;
+	setAccounts: (Accounts) => void;
+	persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 	idbp: borogove.persistence.IDB;
+	initialSelectedAccount: string | null;
 };
 
 const AppInner = () => {
-	const [accounts, setAccounts] = useState(useAsyncValue());
+	const { initialAccounts, initialSelectedAccount } = useAsyncValue() as {
+		initialAccounts: Accounts;
+		initialSelectedAccount: string;
+	};
+	const [accounts, setAccounts] = useState(initialAccounts);
 
 	useEffect(() => {
 		if (!navigator.serviceWorker) return;
@@ -59,7 +64,9 @@ const AppInner = () => {
 					event.data.data.timestamp,
 				);
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					accounts[event.data.data.accountId]?.service?.stopCallRinging();
+					accounts[event.data.data.accountId]?.service?.stopCallRinging(
+						event.data.data.chatId,
+					);
 					if (event.data.data.callStatus === "propose") {
 						setTimeout(
 							() =>
@@ -74,7 +81,9 @@ const AppInner = () => {
 			}
 			if (event.data.event === "notificationclose") {
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					accounts[event.data.data.accountId]?.service?.stopCallRinging();
+					accounts[event.data.data.accountId]?.service?.stopCallRinging(
+						event.data.data.chatId,
+					);
 				}
 			}
 		};
@@ -85,27 +94,36 @@ const AppInner = () => {
 	}, [accounts]);
 
 	return (
-		<Suspense fallback={<CircularProgress className="fullscreen" />}>
-			<Await resolve={accountList}>
-				<Outlet context={{ accounts, setAccounts, persistence, idbp }} />
-			</Await>
-		</Suspense>
+		<Outlet
+			context={{
+				accounts,
+				setAccounts,
+				persistence,
+				idbp,
+				initialSelectedAccount,
+			}}
+		/>
 	);
 };
 
 const loadAccounts = async () => {
 	const accountIds = await persistence.listAccounts();
-	return Object.fromEntries(
-		accountIds.map((id) => [id, newAccount(id, idbp, persistence)]),
-	);
+	const initialSelectedAccount =
+		(await persistence.get("ui#selectedAccount")) || accountIds[0];
+	return {
+		initialAccounts: Object.fromEntries(
+			accountIds.map((id) => [id, newAccount(id, idbp, persistence)]),
+		),
+		initialSelectedAccount,
+	};
 };
 
-const accountList = loadAccounts();
+const accountDataP = loadAccounts();
 
 export const App = () => {
 	return (
 		<Suspense fallback={<CircularProgress className="fullscreen" />}>
-			<Await resolve={accountList}>
+			<Await resolve={accountDataP}>
 				<AppInner />
 			</Await>
 		</Suspense>

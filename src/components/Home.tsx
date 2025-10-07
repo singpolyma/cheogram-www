@@ -1,11 +1,11 @@
-import { Navigate, useOutletContext } from "react-router";
+import { Navigate, href, useOutletContext } from "react-router";
 import { Context } from "../App";
 
 const pwa = window.matchMedia("(display-mode: standalone)").matches;
 const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
 
 export const Home = () => {
-	const { accounts } = useOutletContext<Context>();
+	const { accounts, initialSelectedAccount } = useOutletContext<Context>();
 
 	if (!pwa && ios) {
 		return (
@@ -25,11 +25,7 @@ export const Home = () => {
 	} else if (Object.keys(accounts).length < 1) {
 		return <Navigate to="/login" />;
 	} else {
-		// TODO remember last-used etc
-		return (
-			<Navigate
-				to={`/accounts/${encodeURIComponent(Object.keys(accounts)[0]).replace(/%40/, "@")}`}
-			/>
-		);
+		const accountId = initialSelectedAccount || Object.keys(accounts)[0];
+		return <Navigate to={href("/accounts/:accountId", { accountId })} />;
 	}
 };

@@ -11,7 +11,7 @@ import {
 	useOutletContext,
 	useParams,
 } from "react-router";
-import { useState, useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 
@@ -21,6 +21,10 @@ export const Accounts = () => {
 	const { accounts, setAccounts, persistence } = useOutletContext<Context>();
 	const params = useParams();
 	const account = accounts[params.accountId];
+
+	useEffect(() => {
+		persistence.set("ui#selectedAccount", params.accountId);
+	}, [params.accountId]);
 
 	const serviceFactory = useCallback(
 		(storage: IStorage, updateState: UpdateState) => {
@@ -44,7 +48,10 @@ export const Accounts = () => {
 				{Object.keys(accounts).map((accountId, idx) => {
 					const user = accounts[accountId].storage.getState().currentUser;
 					return (
-						<NavLink to={href("/accounts/:accountId", { accountId })}>
+						<NavLink
+							key={`account-${accountId}`}
+							to={href("/accounts/:accountId", { accountId })}
+						>
 							<AvatarWithPlaceholder
 								displayName={user.username}
 								title={accountId}
@@ -63,6 +70,7 @@ export const Accounts = () => {
 				})}
 			</nav>
 			<ChatProvider
+				key={`chats-${params.accountId}`}
 				serviceFactory={serviceFactory}
 				storage={account.storage}
 				config={{
