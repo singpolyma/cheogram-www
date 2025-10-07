@@ -8,8 +8,8 @@ import {
 	useSearchParams,
 	useLocation,
 	useOutletContext,
-	href,
 } from "react-router";
+import { href } from "../util";
 
 import { Menu, MenuItem, Paper, Dialog } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -455,11 +455,13 @@ export const Chats = () => {
 						onClick={() => {
 							setShowSidebar(false);
 							navigate(
-								href("/accounts/:accountId/search", {
-									accountId: snikketService.accountId(),
-								}) +
-									"?" +
+								href(
+									"/accounts/:accountId/search",
+									{
+										accountId: snikketService.accountId(),
+									},
 									searchParams,
+								),
 							);
 						}}
 					>
@@ -469,11 +471,13 @@ export const Chats = () => {
 								onClick={() => {
 									setShowSidebar(false);
 									navigate(
-										href("/accounts/:accountId/search", {
-											accountId: snikketService.accountId(),
-										}) +
-											"?" +
+										href(
+											"/accounts/:accountId/search",
+											{
+												accountId: snikketService.accountId(),
+											},
 											searchParams,
+										),
 									);
 								}}
 							/>

@@ -1,5 +1,6 @@
-import { Navigate, href, useOutletContext } from "react-router";
+import { Navigate, useOutletContext } from "react-router";
 import { Context } from "../App";
+import { href } from "../util";
 
 const pwa = window.matchMedia("(display-mode: standalone)").matches;
 const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);

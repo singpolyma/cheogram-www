@@ -5,7 +5,8 @@ import { Suspense, useEffect, useState } from "react";
 import * as borogove from "borogove";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
-import { Await, useAsyncValue, Outlet, useNavigate, href } from "react-router";
+import { Await, useAsyncValue, Outlet, useNavigate } from "react-router";
+import { href } from "./util";
 import { SettingsContext, SettingsData } from "./components/Settings";
 
 Sentry.init({
