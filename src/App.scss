@@ -508,6 +508,7 @@ section.cs-message {
 	background: $color-primary-dark;
 
 	> a {
+		position: relative;
 		display: block;
 		padding: 0.5em;
 		color: white;
