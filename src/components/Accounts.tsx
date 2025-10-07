@@ -14,6 +14,8 @@ import {
 import { useCallback, useEffect } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPlus } from "@fortawesome/free-solid-svg-icons";
 
 const keys = ["z", "x", "c", "v", "b", "n"];
 
@@ -68,6 +70,9 @@ export const Accounts = () => {
 						</NavLink>
 					);
 				})}
+				<NavLink to="/login">
+					<FontAwesomeIcon icon={faPlus} />
+				</NavLink>
 			</nav>
 			<ChatProvider
 				key={`chats-${params.accountId}`}

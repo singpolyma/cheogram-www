@@ -510,6 +510,15 @@ section.cs-message {
 	> a {
 		display: block;
 		padding: 0.5em;
+		color: white;
+
+		svg {
+			display: block;
+			margin: auto;
+			height: 1.5em;
+			padding-top: 0.5em;
+			padding-bottom: 0.5em;
+		}
 	}
 
 	a.active {
