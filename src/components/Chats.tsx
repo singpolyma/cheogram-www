@@ -149,7 +149,7 @@ export const Chats = () => {
 			accountId: snikketService.accountId(),
 			chatId: activeConversation?.id || "",
 		});
-		if (showRightSidebar) path += "/details";
+		if (showRightSidebar && activeConversation) path += "/details";
 		if (searchParams.size > 0) path += "?" + searchParams;
 		navigate(path);
 	}, [activeConversation]);
