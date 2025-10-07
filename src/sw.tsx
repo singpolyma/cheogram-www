@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-globals */
 // @ts-check
 /// <reference no-default-lib="true"/>
 /// <reference lib="esnext" />
@@ -20,9 +19,10 @@ import * as borogove from "borogove";
 
 declare let self: ServiceWorkerGlobalScope;
 
+skipWaiting();
 clientsClaim();
-self.addEventListener("activate", (event) => {
-	event.waitUntil(clients.claim());
+addEventListener("message", (e) => {
+	if (e.data === "clientsClaim") self.clients.claim();
 });
 
 precacheAndRoute(self.__WB_MANIFEST);
@@ -138,7 +138,7 @@ self.addEventListener("notificationclick", (event: NotificationEvent) => {
 					);
 					try {
 						client.focus();
-					} catch (e) {}
+					} catch {}
 				}
 				if (clientList.length > 0) return;
 				return self.clients.openWindow("/").then((client) => {

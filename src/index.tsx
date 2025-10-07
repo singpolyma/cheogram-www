@@ -19,3 +19,15 @@ ReactDOM.render(
 	</React.StrictMode>,
 	document.getElementById("root"),
 );
+
+if (navigator.serviceWorker) {
+	(async () => {
+		const reg = await navigator.serviceWorker.ready;
+		if (!navigator.serviceWorker.controller) {
+			// There is a service worker but it's not attached
+			// Force attach
+			// Needed at least in Firefox for hard-reload
+			reg.active?.postMessage("clientsClaim");
+		}
+	})();
+}
