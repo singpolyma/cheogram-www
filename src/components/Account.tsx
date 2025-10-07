@@ -44,6 +44,19 @@ export const Account = () => {
 						/>
 						<button>Save</button>
 					</form>
+
+					{snikketService.needAuth && (
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								snikketService.provideAuth(e.currentTarget.password.value);
+							}}
+						>
+							Please enter your password again:
+							<input type="password" name="password" />
+							<button>Login</button>
+						</form>
+					)}
 				</MessageList.Content>
 			</MessageList>
 		</ChatContainer>
