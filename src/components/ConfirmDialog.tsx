@@ -8,7 +8,7 @@ import {
 import { Button } from "@chatscope/chat-ui-kit-react";
 
 export function confirmDialog(detail: {
-	message: String;
+	message: string;
 	accept: () => void;
 	reject: () => void;
 }) {

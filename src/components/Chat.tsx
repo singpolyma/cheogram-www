@@ -96,7 +96,6 @@ import {
 	MessageGroup as MessageGroupData,
 	Sender,
 	SenderType,
-	UserStatus,
 } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
@@ -105,16 +104,6 @@ import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
 
 import * as borogove from "borogove";
-
-declare global {
-	// Support for `Array.prototype.findLast` ships with v5.0: https://github.com/microsoft/TypeScript/issues/48829
-	interface Array<T> {
-		findLast(
-			predicate: (element: T, index: number, array: T[]) => unknown,
-			thisArg?: any,
-		): T | undefined;
-	}
-}
 
 borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
@@ -129,14 +118,18 @@ function shortDateTimeOnlyToday(date: Date) {
 	});
 }
 
-async function loadEnterIsSend(persistence: any) {
+async function loadEnterIsSend(
+	persistence: borogove.persistence.KeyValueStore,
+) {
 	const fromDb = await persistence.get("config#enterIsSend");
-	if (fromDb === false || fromDb === "false") return false;
+	if ("" + fromDb === "false") return false;
 	return true;
 }
 
 export const Chat = () => {
-	const persistence = useOutletContext<any>();
+	const persistence = useOutletContext<
+		borogove.Persistence & borogove.persistence.KeyValueStore
+	>();
 
 	// Get all chat related values and methods from useChat hook
 	const {
@@ -161,8 +154,8 @@ export const Chat = () => {
 		.map((c) => c.unreadCounter)
 		.reduce((x, y) => x + y, 0);
 	useEffect(() => {
-		if ((navigator as any).setAppBadge) {
-			(navigator as any).setAppBadge(totalUnread);
+		if (navigator.setAppBadge) {
+			navigator.setAppBadge(totalUnread);
 		}
 		const icon = document.querySelector("link[rel*=icon]") as HTMLLinkElement;
 		if (totalUnread < 1) {
@@ -196,11 +189,11 @@ export const Chat = () => {
 		(async () => {
 			setEnterIsSend(await loadEnterIsSend(persistence));
 		})();
-		snikketService.on("callAudioTrack", (data: any) => {
-			setAudioTracks(audioTracks.concat(data));
-			data.track.addEventListener("ended", (event) => {
+		window.addEventListener("call-audio-track", (e: CustomEvent) => {
+			setAudioTracks(audioTracks.concat(e.detail));
+			e.detail.track.addEventListener("ended", () => {
 				setAudioTracks(
-					audioTracks.filter((item) => item.track.id === data.track.id),
+					audioTracks.filter((item) => item.track.id === e.detail.track.id),
 				);
 			});
 		});
@@ -380,7 +373,7 @@ export const Chat = () => {
 		currentlyShowing.current = items;
 	};
 
-	const inputRef = useRef();
+	const inputRef = useRef<HTMLInputElement>();
 	const debouncedSearch = useDebounce(search, 300);
 	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
 	const [showDtmf, setShowDtmf] = useState(false);
@@ -480,7 +473,10 @@ export const Chat = () => {
 					const typingUserG = getUser(typingUserId);
 					if (typingUserG) {
 						return (
-							<TypingIndicator content={`${typingUserG.username} is typing`} />
+							<TypingIndicator
+								key={`typing-${typingUserId}`}
+								content={`${typingUserG.username} is typing`}
+							/>
 						);
 					}
 				}
@@ -519,7 +515,10 @@ export const Chat = () => {
 				{!missedCall && !m.isIncoming() && <CallMade />}
 				{duration && [
 					"(",
-					<time dateTime={"PT0H" + duration.replace(/:/, "M") + "S"}>
+					<time
+						key={`callDuration-${m.id}`}
+						dateTime={"PT0H" + duration.replace(/:/, "M") + "S"}
+					>
 						{duration}
 					</time>,
 					") · ",
@@ -539,7 +538,7 @@ export const Chat = () => {
 	};
 
 	const conversationInfo = (c) => {
-		var info = c.data.chat.preview();
+		let info = c.data.chat.preview();
 		if (c.draft) {
 			const mkText = document.createElement("div");
 			mkText.innerHTML = c.draft;
@@ -592,7 +591,8 @@ export const Chat = () => {
 		if (search) {
 			if (searchMessages) {
 				let results = [];
-				persistence.searchMessages(
+				// TODO: what about sqlite persistence?
+				(persistence as borogove.persistence.IDB).searchMessages(
 					snikketService.accountId(),
 					null,
 					search,
@@ -815,7 +815,9 @@ export const Chat = () => {
 	const avatarClick = (group: MessageGroupData) => {
 		if (!activeConversation) return;
 		const user = getUser(group.sender?.id);
-		setSelectedThread((group.messages[0]?.data as any)?.threadId);
+		setSelectedThread(
+			(group.messages[0]?.data as borogove.ChatMessage)?.threadId,
+		);
 		const matchData = currentMessage.match(/^([^:]+):/);
 		if (matchData) {
 			setCurrentMessage(
@@ -833,7 +835,7 @@ export const Chat = () => {
 					currentMessage,
 			);
 		}
-		(inputRef.current as any)?.focus();
+		inputRef.current?.focus();
 	};
 
 	const [attachments, setAttachments] = useState({});
@@ -853,7 +855,7 @@ export const Chat = () => {
 						const response = await fetch(el.src, { method: "HEAD" });
 						mime = response.headers.get("content-type");
 						size = response.headers.get("content-length");
-					} catch (e) {}
+					} catch {}
 					attachment = new borogove.ChatAttachment(
 						el.src.split("/").pop(),
 						mime,
@@ -879,7 +881,7 @@ export const Chat = () => {
 			el instanceof HTMLDivElement &&
 			(el.className.match(/__/) ||
 				el.attributes.length < 1 ||
-				!!(el.style as any).whiteSpaceCollapse)
+				!!el.style.whiteSpaceCollapse)
 		) {
 			return (
 				(index > 0 ? "<br>" : "") +
@@ -892,7 +894,7 @@ export const Chat = () => {
 			el instanceof HTMLSpanElement &&
 			(el.className.match(/__/) ||
 				el.attributes.length < 1 ||
-				!!(el.style as any).whiteSpaceCollapse)
+				!!el.style.whiteSpaceCollapse)
 		) {
 			return Array.from(el.childNodes).map(handleChangeNode).join("");
 		} else if (el instanceof Element) {
@@ -975,6 +977,8 @@ export const Chat = () => {
 				threadId: currentThread[activeConversation.id],
 				attachments: attaches.map((x) => x.attachment),
 				replyToMessage: replyTo?.data,
+				// The library has a bug in the types where this must be undefined here
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			} as any,
 		});
 
@@ -1084,7 +1088,9 @@ export const Chat = () => {
 		setEditing(m.data?.localId ?? m.id);
 	};
 
-	const messageContent = (m: ChatMessage<any, borogove.ChatMessage>) => {
+	const messageContent = (
+		m: ChatMessage<MessageContentType, borogove.ChatMessage>,
+	) => {
 		return [
 			m.contentType === MessageContentType.TextHtml && (
 				<Message.HtmlContent html={DOMPurify.sanitize(m.content.body)} />
@@ -1173,7 +1179,7 @@ export const Chat = () => {
 					<Conversation
 						name={"Search messages for"}
 						info={search}
-						onClick={(e) => {
+						onClick={() => {
 							setActiveConversation(null);
 							setShowSidebar(false);
 							setSearchMessages(true);
@@ -1182,7 +1188,7 @@ export const Chat = () => {
 						<Conversation.Operations visible>
 							<Button
 								icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />}
-								onClick={(e) => {
+								onClick={() => {
 									setActiveConversation(null);
 									setShowSidebar(false);
 									setSearchMessages(true);
@@ -1287,7 +1293,7 @@ export const Chat = () => {
 									type="text"
 									defaultValue={activeConversation?.data?.chat?.getDisplayName()}
 									autoFocus={true}
-									onBlur={(e) => setEditChatName(false)}
+									onBlur={() => setEditChatName(false)}
 									onKeyPress={(e) => {
 										if (e.key === "Enter") {
 											activeConversation?.data?.chat?.setDisplayName(
@@ -1304,12 +1310,12 @@ export const Chat = () => {
 								{activeConversation.data.chat && (
 									<Button
 										icon={<FontAwesomeIcon icon={faPencil} />}
-										onClick={(e) => setEditChatName(true)}
+										onClick={() => setEditChatName(true)}
 									/>
 								)}
 								{!activeConversation.data.chat.isTrusted() && (
 									<AddUserButton
-										onClick={(e) => {
+										onClick={() => {
 											activeConversation.data.chat.setTrusted(true);
 											activeConversation.data.chat.bookmark();
 										}}
@@ -1322,7 +1328,7 @@ export const Chat = () => {
 											icon={
 												<FontAwesomeIcon
 													icon={faVideo}
-													onClick={(e) =>
+													onClick={() =>
 														activeConversation.data.chat.startCall(true, true)
 													}
 												/>
@@ -1336,7 +1342,7 @@ export const Chat = () => {
 											icon={
 												<FontAwesomeIcon
 													icon={faPhone}
-													onClick={(e) =>
+													onClick={() =>
 														activeConversation.data.chat.startCall(true, false)
 													}
 												/>
@@ -1345,7 +1351,7 @@ export const Chat = () => {
 									)}
 								<Button
 									icon={<FontAwesomeIcon icon={faEllipsisVertical} />}
-									onClick={(e) => setShowRightSidebar(!showRightSidebar)}
+									onClick={() => setShowRightSidebar(!showRightSidebar)}
 								/>
 							</ConversationHeader.Actions>
 						)}
@@ -1358,7 +1364,7 @@ export const Chat = () => {
 								onSubmit={(e) => {
 									e.preventDefault();
 									snikketService.xmppClient.setDisplayName(
-										(e.target as any).fn.value,
+										e.currentTarget.fn.value,
 									);
 								}}
 							>
@@ -1414,7 +1420,7 @@ export const Chat = () => {
 					</MessageList>
 				)}
 				{(activeConversation || searchMessages) && (
-					<div {...({} as any)} as={MessageList} className="cs-message-list">
+					<div as={MessageList} className="cs-message-list">
 						{displayMessageGroups.length > 0 && (
 							<Virtuoso
 								key={`message-list-${searchMessages ? "search" : activeConversation.id}-${jumpTo}`}
@@ -1462,7 +1468,13 @@ export const Chat = () => {
 										)}
 										<MessageGroup.Messages>
 											{g.messages.map(
-												(m: ChatMessage<MessageContentType, any>, mIdx) =>
+												(
+													m: ChatMessage<
+														MessageContentType,
+														borogove.ChatMessage
+													>,
+													mIdx,
+												) =>
 													m.data?.type === borogove.MessageType.MessageCall ? (
 														renderCall(m.data)
 													) : (
@@ -1604,7 +1616,7 @@ export const Chat = () => {
 																{searchMessages && (
 																	<Button
 																		border
-																		onClick={(e) =>
+																		onClick={() =>
 																			snikketService.jumpTo(
 																				m.data?.chatId(),
 																				m.id,
@@ -1621,7 +1633,7 @@ export const Chat = () => {
 																			icon={
 																				<FontAwesomeIcon
 																					icon={faReply}
-																					onClick={(e) => {
+																					onClick={() => {
 																						setReplyTo(m);
 																						setSelectedThread(m.data?.threadId);
 																					}}
@@ -1746,7 +1758,7 @@ export const Chat = () => {
 																		([key, reactions]) => (
 																			<Button
 																				border
-																				onClick={(e) =>
+																				onClick={() =>
 																					toggleReaction(
 																						m,
 																						reactions.find(
@@ -1798,18 +1810,14 @@ export const Chat = () => {
 							icon={
 								<FontAwesomeIcon
 									icon={faAnglesDown}
-									onClick={(e) => jumpToBottom()}
+									onClick={() => jumpToBottom()}
 								/>
 							}
 						/>
 					</div>
 				)}
 
-				<div
-					as={MessageInput}
-					style={{ borderTop: "1px solid #d1dbe3" }}
-					{...({} as any)}
-				>
+				<div as={MessageInput} style={{ borderTop: "1px solid #d1dbe3" }}>
 					{replyTo && (
 						<div style={{ borderBottom: "2px dotted #d1dbe3", padding: "1em" }}>
 							{replyTo.contentType === MessageContentType.TextHtml && (
@@ -1839,7 +1847,7 @@ export const Chat = () => {
 					<div>
 						{replyTo && (
 							<Button
-								onClick={(e) => {
+								onClick={() => {
 									setReplyTo(null);
 									setSelectedThread(null);
 								}}
@@ -1849,7 +1857,7 @@ export const Chat = () => {
 						)}
 						{editing && (
 							<Button
-								onClick={(e) => {
+								onClick={() => {
 									setEditing(null);
 									setCurrentMessage("");
 									clearAttachments();
@@ -1926,13 +1934,13 @@ export const Chat = () => {
 									}
 								/>
 							}
-							onClick={(e) => activeConversation.data.chat.togglePinned()}
+							onClick={() => activeConversation.data.chat.togglePinned()}
 						>
 							{activeConversation.data.chat.uiState === borogove.UiState.Pinned
 								? "Unpin Chat"
 								: "Pin Chat"}
 						</Button>
-						<Button onClick={(e) => activeConversation.data.chat.close()}>
+						<Button onClick={() => activeConversation.data.chat.close()}>
 							{activeConversation.participants.length > 2
 								? "Leave chat"
 								: "Archive chat"}
@@ -2038,7 +2046,7 @@ export const Chat = () => {
 								<h3>Members</h3>
 								<ul>
 									{activeConversation.participants.sort().map((p) => (
-										<li>
+										<li key={`participant-${p.id}`}>
 											{
 												activeConversation.data.chat.getParticipantDetails(p.id)
 													.displayName
@@ -2088,11 +2096,10 @@ export const Chat = () => {
 								<div className="container">
 									<div className="row">
 										{ongoingCall.data.chat.videoTracks().map((track) => (
-											<div className="col">
+											<div key={`video-${track.id}`} className="col">
 												<div className="embed-responsive embed-responsive-4by3">
 													<video
 														className="embed-responsive-item"
-														key={track.id}
 														ref={(video) => {
 															if (video) {
 																video.srcObject = new MediaStream([track]);
@@ -2116,57 +2123,57 @@ export const Chat = () => {
 								<div>
 									<Button
 										icon={<FontAwesomeIcon icon={fa1} />}
-										onClick={(e) => oneDtmf("1")}
+										onClick={() => oneDtmf("1")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={fa2} />}
-										onClick={(e) => oneDtmf("2")}
+										onClick={() => oneDtmf("2")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={fa3} />}
-										onClick={(e) => oneDtmf("3")}
+										onClick={() => oneDtmf("3")}
 									/>
 								</div>
 								<div>
 									<Button
 										icon={<FontAwesomeIcon icon={fa4} />}
-										onClick={(e) => oneDtmf("4")}
+										onClick={() => oneDtmf("4")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={fa5} />}
-										onClick={(e) => oneDtmf("5")}
+										onClick={() => oneDtmf("5")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={fa6} />}
-										onClick={(e) => oneDtmf("6")}
+										onClick={() => oneDtmf("6")}
 									/>
 								</div>
 								<div>
 									<Button
 										icon={<FontAwesomeIcon icon={fa7} />}
-										onClick={(e) => oneDtmf("7")}
+										onClick={() => oneDtmf("7")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={fa8} />}
-										onClick={(e) => oneDtmf("8")}
+										onClick={() => oneDtmf("8")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={fa9} />}
-										onClick={(e) => oneDtmf("9")}
+										onClick={() => oneDtmf("9")}
 									/>
 								</div>
 								<div>
 									<Button
 										icon={<FontAwesomeIcon icon={faStarOfLife} />}
-										onClick={(e) => oneDtmf("*")}
+										onClick={() => oneDtmf("*")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={fa0} />}
-										onClick={(e) => oneDtmf("0")}
+										onClick={() => oneDtmf("0")}
 									/>
 									<Button
 										icon={<FontAwesomeIcon icon={faHashtag} />}
-										onClick={(e) => oneDtmf("#")}
+										onClick={() => oneDtmf("#")}
 									/>
 								</div>
 							</div>

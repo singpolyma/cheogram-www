@@ -1,5 +1,6 @@
-import { Avatar, Status } from "@chatscope/chat-ui-kit-react";
+import { Avatar, Status, UserStatus } from "@chatscope/chat-ui-kit-react";
 import { Image } from "react-img-placeholder";
+import { HTMLAttributes } from "react";
 
 export const AvatarWithPlaceholder = ({
 	displayName,
@@ -7,26 +8,21 @@ export const AvatarWithPlaceholder = ({
 	placeholderUri,
 	status,
 	...rest
-}: React.HTMLAttributes<HTMLDivElement> & {
+}: HTMLAttributes<HTMLDivElement> & {
 	displayName: string;
 	photoUri: string;
 	placeholderUri: string;
-	status?: string;
-	onClick?: any;
-	as?: any;
-	style?: any;
+	status?: UserStatus;
+	onClick?: () => void;
 }) => {
 	return (
 		<Avatar {...rest}>
 			<Image
-				{...({} as any)}
 				src={photoUri}
 				alt={displayName}
 				placeholder={<img src={placeholderUri} alt={displayName} />}
 			/>
-			{typeof status === "string" && (
-				<Status status={status as any} size="md" />
-			)}
+			{typeof status === "string" && <Status status={status} size="md" />}
 		</Avatar>
 	);
 };

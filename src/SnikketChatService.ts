@@ -17,7 +17,6 @@ import {
 	SenderType,
 	UpdateState,
 	User,
-	UserPresenceChangedEvent,
 	UserStatus,
 } from "@chatscope/use-chat";
 import { MessageGroup } from "@chatscope/use-chat/dist/MessageGroup";
@@ -53,12 +52,6 @@ type EventHandlers = {
 		ChatEventType.UserTyping,
 		ChatEvent<ChatEventType.UserTyping>
 	>;
-	onCallAudioTrack: (data: {
-		chatId: String;
-		track: MediaStreamTrack;
-		streams: Array<MediaStream>;
-	}) => void;
-	[key: string]: any;
 };
 
 export class SnikketChatService implements IChatService {
@@ -69,7 +62,7 @@ export class SnikketChatService implements IChatService {
 	audioNotification: HTMLAudioElement;
 	callNotificationHandled: boolean = false;
 	stateTimeout?: ReturnType<typeof setTimeout> = null;
-	loadingMessagesFor: Set<String> = new Set();
+	loadingMessagesFor: Set<string> = new Set();
 	needAuth = false;
 
 	eventHandlers: EventHandlers = {
@@ -79,7 +72,6 @@ export class SnikketChatService implements IChatService {
 		onUserDisconnected: () => {},
 		onUserPresenceChanged: () => {},
 		onUserTyping: () => {},
-		onCallAudioTrack: () => {},
 	};
 
 	constructor(
@@ -90,7 +82,7 @@ export class SnikketChatService implements IChatService {
 	) {
 		this.xmppClient = xmppClient;
 
-		window.addEventListener("visibilitychange", (event) => {
+		window.addEventListener("visibilitychange", () => {
 			if (document.visibilityState === "hidden") {
 				this.xmppClient.setNotInForeground();
 			} else {
@@ -107,7 +99,7 @@ export class SnikketChatService implements IChatService {
 			this.stopCallRinging(chatId);
 		});
 
-		this.xmppClient.addCallRingingListener((_) => {
+		this.xmppClient.addCallRingingListener(() => {
 			this.doStateUpdate();
 		});
 
@@ -122,7 +114,11 @@ export class SnikketChatService implements IChatService {
 
 		this.xmppClient.addCallTrackListener((chatId, track, streams) => {
 			if (track.kind === "audio")
-				this.eventHandlers.onCallAudioTrack({ chatId, track, streams });
+				window.dispatchEvent(
+					new CustomEvent("call-audio-track", {
+						detail: { chatId, track, streams },
+					}),
+				);
 			if (track.kind === "video") {
 				track.addEventListener("mute", () => this.doStateUpdate());
 				track.addEventListener("unmute", () => this.doStateUpdate());
@@ -215,7 +211,7 @@ export class SnikketChatService implements IChatService {
 				};
 				try {
 					this.storage.removeMessagesFromConversation(activeConversation.id);
-				} catch (e) {}
+				} catch {}
 				this.loadMessagesBefore(activeConversation.id);
 			} else {
 				this.doStateUpdate();
@@ -246,7 +242,7 @@ export class SnikketChatService implements IChatService {
 			this.doStateUpdate();
 		});
 
-		this.xmppClient.addPasswordNeededListener((_) => {
+		this.xmppClient.addPasswordNeededListener(() => {
 			this.needAuth = true;
 			this.doStateUpdate();
 		});
@@ -365,6 +361,8 @@ export class SnikketChatService implements IChatService {
 					: MessageDirection.Outgoing,
 				content: { body: message.html() },
 				contentType: MessageContentType.TextHtml,
+				// The library has a bug in the types where this must be undefined here
+				// eslint-disable-next-line @typescript-eslint/no-explicit-any
 				data: message as any,
 			});
 
@@ -391,7 +389,7 @@ export class SnikketChatService implements IChatService {
 				);
 			}
 
-			var updated = false;
+			let updated = false;
 			this.storage.getState().messages[message.chatId()]?.forEach((g) => {
 				const [existingMessage, idx] = g.getMessage(message.serverId);
 				if (existingMessage && message.serverId) {
@@ -504,7 +502,7 @@ export class SnikketChatService implements IChatService {
 			await serviceWorkerRegistration.showNotification(title, options);
 		} else {
 			const notif = new Notification(title, options);
-			notif.addEventListener("click", (event) => {
+			notif.addEventListener("click", () => {
 				this.jumpTo(
 					message.chatId(),
 					message.serverId || message.localId,
@@ -562,11 +560,11 @@ export class SnikketChatService implements IChatService {
 			this.callNotificationHandled = false;
 			this.callNotification = new Notification(title, options);
 
-			this.callNotification.addEventListener("click", (event) => {
+			this.callNotification.addEventListener("click", () => {
 				session.accept();
 				this.stopCallRinging(session.get_chatId());
 			});
-			this.callNotification.addEventListener("close", (event) => {
+			this.callNotification.addEventListener("close", () => {
 				this.callNotification = null;
 				if (!this.callNotificationHandled) session.hangup();
 				this.stopCallRinging(session.get_chatId());
@@ -603,7 +601,7 @@ export class SnikketChatService implements IChatService {
 	}
 
 	correctMessage({ editing, message, conversationId }) {
-		const data = message.data as any;
+		const data = message.data as borogove.ChatMessage;
 		try {
 			const msg = data?.replyToMessage
 				? data.replyToMessage.reply()
@@ -627,7 +625,7 @@ export class SnikketChatService implements IChatService {
 	}
 
 	sendMessage({ message, conversationId }: SendMessageServiceParams) {
-		const data = message.data as any;
+		const data = message.data as borogove.ChatMessage;
 		try {
 			const msg = data?.replyToMessage
 				? data.replyToMessage.reply()
@@ -652,12 +650,7 @@ export class SnikketChatService implements IChatService {
 		return message;
 	}
 
-	sendTyping({
-		isTyping,
-		content,
-		conversationId,
-		userId,
-	}: SendTypingServiceParams) {
+	sendTyping({ isTyping, content, conversationId }: SendTypingServiceParams) {
 		if (!isTyping) return;
 		const chatData = this.storage.getConversation(conversationId)?.[0]?.data;
 		chatData?.chat?.typing(chatData?.currentThread, content);
@@ -665,11 +658,13 @@ export class SnikketChatService implements IChatService {
 
 	// You must call doStateUpdate after calling this one or more times
 	prependMessage(
+		// The library has a bug in the types where this must be undefined here
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		message: ChatMessage<MessageContentType, any>,
 		conversationId: ConversationId,
 	): ChatMessage<MessageContentType> {
 		if (conversationId in this.storage.getState().messages) {
-			var updated = false;
+			let updated = false;
 			// In general we shouldn't need to prepend a message that is already there,
 			// but things happen and some users have reported it is occuring, so guard
 			this.storage.getState().messages[conversationId]?.forEach((g) => {
@@ -692,7 +687,7 @@ export class SnikketChatService implements IChatService {
 				firstGroup?.messages[0]?.createdTime?.getTime() -
 					message.createdTime?.getTime() <
 					120000 &&
-				(firstGroup?.messages?.[0] as any)?.data?.threadId ===
+				(firstGroup?.messages?.[0]?.data as borogove.ChatMessage)?.threadId ===
 					message.data?.threadId
 			) {
 				// Add message to group
@@ -921,6 +916,8 @@ export class SnikketChatService implements IChatService {
 			content: { body: message.html() },
 			contentType: MessageContentType.TextHtml,
 			createdTime: new Date(message.timestamp),
+			// The library has a bug in the types where this must be undefined here
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			data: message as any,
 		});
 	}
@@ -974,7 +971,7 @@ export class SnikketChatService implements IChatService {
 	// Here you need to implement callback registration in your service.
 	// You can do it in any way you like. It's important that you will have access to it elsewhere in the service.
 	on<T extends ChatEventType, H extends ChatEvent<T>>(
-		evtType: T | "callAudioTrack",
+		evtType: T,
 		evtHandler: ChatEventHandler<T, H>,
 	) {
 		const key = `on${evtType.charAt(0).toUpperCase()}${evtType.substring(1)}`;
@@ -990,6 +987,8 @@ export class SnikketChatService implements IChatService {
 		evtType: T,
 		eventHandler: ChatEventHandler<T, H>,
 	) {
+		void evtType;
+		void eventHandler;
 		// Just use the old one on race condition, better than dropping events
 		/*const key = `on${evtType.charAt(0).toUpperCase()}${evtType.substring(1)}`;
 		if (key in this.eventHandlers) {
