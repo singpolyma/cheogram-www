@@ -12,6 +12,8 @@ import {
 	useParams,
 	useSearchParams,
 	useLocation,
+	useOutletContext,
+	href,
 } from "react-router";
 
 import {
@@ -133,7 +135,9 @@ async function loadEnterIsSend(persistence: any) {
 	return true;
 }
 
-export const Chat = ({ persistence }: { persistence: any }) => {
+export const Chat = () => {
+	const persistence = useOutletContext<any>();
+
 	// Get all chat related values and methods from useChat hook
 	const {
 		currentMessages,
@@ -333,9 +337,12 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 		}
 		setEditChatName(false);
 		previousConversation.current = activeConversation;
-		let path = `/chats/${activeConversation ? encodeURIComponent(activeConversation.id).replace(/%40/, "@") : ""}`;
+		let path = href("/accounts/:accountId/chats/:chatId", {
+			accountId: snikketService.accountId(),
+			chatId: activeConversation?.id || "",
+		});
 		if (showRightSidebar) path += "/details";
-		if (search) path += `?q=${search}`;
+		if (search) path += `?q=${encodeURIComponent(search)}`;
 		navigate(path);
 	}, [activeConversation]);
 
@@ -1117,24 +1124,6 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				className={showSidebar ? "active" : ""}
 			>
 				<ConversationHeader>
-					<AvatarWithPlaceholder
-						as={Avatar}
-						displayName={currentUser.username}
-						placeholderUri={currentUser.data?.placeholderUri}
-						photoUri={currentUser.avatar}
-						status={
-							currentUser.presence.status === UserStatus.Unknown ||
-							currentUser.presence.status === UserStatus.Unavailable
-								? "unavailable"
-								: "available"
-						}
-						accessKey="a"
-						onClick={() => {
-							setShowSidebar(false);
-							setActiveConversation(null);
-						}}
-						style={{ cursor: "pointer" }}
-					/>
 					<ConversationHeader.Content>
 						<h1>Messages</h1>
 					</ConversationHeader.Content>
@@ -1268,7 +1257,9 @@ export const Chat = ({ persistence }: { persistence: any }) => {
 				/>
 			</Sidebar>
 
-			<ChatContainer className={showSidebar ? "" : "active"}>
+			<ChatContainer
+				className={showSidebar || showRightSidebar ? "" : "active"}
+			>
 				{
 					<ConversationHeader>
 						<ConversationHeader.Back onClick={handleBackClick} />

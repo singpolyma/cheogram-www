@@ -116,6 +116,7 @@ body {
 }
 
 #root {
+	display: flex;
 	padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -462,6 +463,7 @@ section.cs-message {
 }
 
 .cs-main-container--responsive {
+	flex: 1;
 	> .cs-sidebar.cs-sidebar--right {
 		display: none;
 
@@ -492,19 +494,26 @@ section.cs-message {
 			display: none;
 		}
 	}
-}
 
-#login ul {
-	padding: 0;
-
-	li {
-		list-style-type: none;
-		padding: 1em;
-		cursor: pointer;
+	#account-nav:has(~ .cs-main-container) {
+		display: none;
 	}
 
-	li:hover {
-		background-color: #ccc;
+	#account-nav:has(~ .cs-main-container > .cs-sidebar--left.active) {
+		display: block;
+	}
+}
+
+#account-nav {
+	background: $color-primary-dark;
+
+	> a {
+		display: block;
+		padding: 0.5em;
+	}
+
+	a.active {
+		background: $color-primary-light;
 	}
 }
 

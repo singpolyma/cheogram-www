@@ -70,6 +70,7 @@ export class SnikketChatService implements IChatService {
 	callNotificationHandled: boolean = false;
 	stateTimeout?: ReturnType<typeof setTimeout> = null;
 	loadingMessagesFor: Set<String> = new Set();
+	needAuth = false;
 
 	eventHandlers: EventHandlers = {
 		onMessage: () => {},
@@ -88,6 +89,14 @@ export class SnikketChatService implements IChatService {
 		update: UpdateState,
 	) {
 		this.xmppClient = xmppClient;
+
+		window.addEventListener("visibilitychange", (event) => {
+			if (document.visibilityState === "hidden") {
+				this.xmppClient.setNotInForeground();
+			} else {
+				this.xmppClient.setInForeground();
+			}
+		});
 
 		this.xmppClient.addCallRingListener((session) => {
 			// Give time for push to probably come in first
@@ -122,6 +131,7 @@ export class SnikketChatService implements IChatService {
 		});
 
 		this.xmppClient.addStatusOnlineListener(() => {
+			this.needAuth = false;
 			if (navigator.storage && navigator.storage.persist) {
 				navigator.storage.persist();
 			}
@@ -213,6 +223,19 @@ export class SnikketChatService implements IChatService {
 		});
 
 		this.xmppClient.addStatusOfflineListener(() => {
+			this.needAuth = false;
+			this.storage.setPresence(
+				this.xmppClient.accountId(),
+				new Presence({
+					status: UserStatus.Unavailable,
+					description: "",
+				}),
+			);
+			this.doStateUpdate();
+		});
+
+		this.xmppClient.addConnectionFailedListener(() => {
+			this.needAuth = false;
 			this.storage.setPresence(
 				this.xmppClient.accountId(),
 				new Presence({
@@ -220,6 +243,11 @@ export class SnikketChatService implements IChatService {
 					description: "",
 				}),
 			);
+			this.doStateUpdate();
+		});
+
+		this.xmppClient.addPasswordNeededListener((_) => {
+			this.needAuth = true;
 			this.doStateUpdate();
 		});
 
@@ -895,6 +923,12 @@ export class SnikketChatService implements IChatService {
 			createdTime: new Date(message.timestamp),
 			data: message as any,
 		});
+	}
+
+	provideAuth(password: string) {
+		this.xmppClient.usePassword(password);
+		this.needAuth = false;
+		this.doStateUpdate();
 	}
 
 	logout(completely: boolean) {

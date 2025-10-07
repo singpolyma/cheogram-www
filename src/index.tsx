@@ -1,9 +1,14 @@
 import React from "react";
 import ReactDOM from "react-dom";
 import "./index.css";
-import { BrowserRouter, Route, Routes } from "react-router";
-import App from "./App";
+import { BrowserRouter, Route, Routes, Navigate } from "react-router";
+import { App } from "./App";
+import { Home } from "./components/Home";
+import { Login } from "./components/Login";
+import { Accounts } from "./components/Accounts";
+import { Chat } from "./components/Chat";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import "~build/console";
 
 export * from "core-js/stable";
 
@@ -12,8 +17,14 @@ ReactDOM.render(
 		<ConfirmDialog />
 		<BrowserRouter>
 			<Routes>
-				<Route index element={<App />} />
-				<Route path="chats/:chatId?/details?" element={<App />} />
+				<Route element={<App />}>
+					<Route index element={<Home />} />
+					<Route path="login" element={<Login />} />
+					<Route path="accounts/:accountId" element={<Accounts />}>
+						<Route index element={<Navigate to="./chats" />} />
+						<Route path="chats/:chatId?/details?" element={<Chat />} />
+					</Route>
+				</Route>
 			</Routes>
 		</BrowserRouter>
 	</React.StrictMode>,

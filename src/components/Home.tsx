@@ -1,0 +1,35 @@
+import { Navigate, useOutletContext } from "react-router";
+import { Context } from "../App";
+
+const pwa = window.matchMedia("(display-mode: standalone)").matches;
+const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
+
+export const Home = () => {
+	const { accounts } = useOutletContext<Context>();
+
+	if (!pwa && ios) {
+		return (
+			<section id="ios">
+				<p>This app works best if you install it to your homescreen:</p>
+				<img
+					src="/safari_toolbar.webp"
+					alt="Select share from Safari toolbar"
+				/>
+				<img
+					src="/safari_menu.webp"
+					alt="Select add to Home Screen from Safari menu"
+				/>
+				<img src="/safari_add.webp" alt="Select add button in top right" />
+			</section>
+		);
+	} else if (Object.keys(accounts).length < 1) {
+		return <Navigate to="/login" />;
+	} else {
+		// TODO remember last-used etc
+		return (
+			<Navigate
+				to={`/accounts/${encodeURIComponent(Object.keys(accounts)[0]).replace(/%40/, "@")}`}
+			/>
+		);
+	}
+};
