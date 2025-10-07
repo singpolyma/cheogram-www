@@ -6,6 +6,7 @@ import * as borogove from "borogove";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
 import { Await, useAsyncValue, Outlet, useNavigate, href } from "react-router";
+import { SettingsContext, SettingsData } from "./components/Settings";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -45,14 +46,18 @@ export type Context = {
 	persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 	idbp: borogove.persistence.IDB;
 	initialSelectedAccount: string | null;
+	setSettings: (SettingsData) => void;
 };
 
 const AppInner = () => {
-	const { initialAccounts, initialSelectedAccount } = useAsyncValue() as {
-		initialAccounts: Accounts;
-		initialSelectedAccount: string;
-	};
+	const { initialAccounts, initialSelectedAccount, initialSettings } =
+		useAsyncValue() as {
+			initialAccounts: Accounts;
+			initialSelectedAccount: string;
+			initialSettings: SettingsData;
+		};
 	const [accounts, setAccounts] = useState(initialAccounts);
+	const [settings, setSettings] = useState<SettingsData>(initialSettings);
 	const navigate = useNavigate();
 
 	useEffect(() => {
@@ -61,7 +66,9 @@ const AppInner = () => {
 			const accountId = event.data?.data?.accountId;
 			const chatId = event.data?.data?.chatId;
 			if (event.data.event === "notificationclick") {
-				navigate(href("/accounts/:accountId/chats/:chatId", { accountId, chatId }));
+				navigate(
+					href("/accounts/:accountId/chats/:chatId", { accountId, chatId }),
+				);
 				accounts[accountId]?.service?.jumpTo(
 					chatId,
 					event.data.data.messageId,
@@ -71,8 +78,7 @@ const AppInner = () => {
 					accounts[accountId]?.service?.stopCallRinging(chatId);
 					if (event.data.data.callStatus === "propose") {
 						setTimeout(
-							() =>
-								accounts[accountId]?.service?.acceptCall(chatId),
+							() => accounts[accountId]?.service?.acceptCall(chatId),
 							100,
 						);
 					}
@@ -92,19 +98,22 @@ const AppInner = () => {
 	}, [accounts, navigate]);
 
 	return (
-		<Outlet
-			context={{
-				accounts,
-				setAccounts,
-				persistence,
-				idbp,
-				initialSelectedAccount,
-			}}
-		/>
+		<SettingsContext.Provider value={settings}>
+			<Outlet
+				context={{
+					accounts,
+					setAccounts,
+					persistence,
+					idbp,
+					initialSelectedAccount,
+					setSettings,
+				}}
+			/>
+		</SettingsContext.Provider>
 	);
 };
 
-const loadAccounts = async () => {
+const initialP = (async () => {
 	const accountIds = await persistence.listAccounts();
 	const initialSelectedAccount =
 		(await persistence.get("ui#selectedAccount")) || accountIds[0];
@@ -113,15 +122,17 @@ const loadAccounts = async () => {
 			accountIds.map((id) => [id, newAccount(id, idbp, persistence)]),
 		),
 		initialSelectedAccount,
+		initialSettings: {
+			enterIsSend:
+				"" + (await persistence.get("config#enterIsSend")) !== "false",
+		},
 	};
-};
-
-const accountDataP = loadAccounts();
+})();
 
 export const App = () => {
 	return (
 		<Suspense fallback={<CircularProgress className="fullscreen" />}>
-			<Await resolve={accountDataP}>
+			<Await resolve={initialP}>
 				<AppInner />
 			</Await>
 		</Suspense>

@@ -7,7 +7,12 @@ import eslint from "vite-plugin-eslint";
 
 export default defineConfig({
 	plugins: [
-		Info(),
+		Info({
+			git: {
+				describe: async (git) =>
+					(await git.raw(["describe", "--always"])).trim(),
+			},
+		}),
 		react(),
 		eslint({ failOnError: false }),
 		VitePWA({

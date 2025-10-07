@@ -19,3 +19,7 @@ declare module "react-img-placeholder" {
 		placeholder: Element;
 	}>;
 }
+
+declare module "~build/git" {
+	export const describe: string;
+}

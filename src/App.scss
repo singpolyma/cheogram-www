@@ -118,6 +118,10 @@ body {
 #root {
 	display: flex;
 	padding-bottom: env(safe-area-inset-bottom, 0px);
+
+	> section {
+		margin: 0 auto;
+	}
 }
 
 .cs-message-list {
@@ -506,6 +510,8 @@ section.cs-message {
 
 #account-nav {
 	background: $color-primary-dark;
+	display: flex;
+	flex-direction: column;
 
 	> a {
 		position: relative;
@@ -519,6 +525,10 @@ section.cs-message {
 			height: 1.5em;
 			padding-top: 0.5em;
 			padding-bottom: 0.5em;
+		}
+
+		&[href="/settings"] {
+			margin-top: auto;
 		}
 	}
 

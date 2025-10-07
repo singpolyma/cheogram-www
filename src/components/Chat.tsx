@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import { useDebounce } from "usehooks-ts";
 import { uuidv7 } from "uuidv7";
 import DOMPurify from "dompurify";
@@ -6,7 +6,6 @@ import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
 import encodeQR from "qr";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
-import { sha, abbreviatedSha } from "~build/git";
 import {
 	useNavigate,
 	useParams,
@@ -24,8 +23,6 @@ import {
 	Dialog,
 	ListItemIcon,
 	Popover,
-	Switch,
-	FormControlLabel,
 } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Draggable from "react-draggable";
@@ -99,6 +96,7 @@ import {
 } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { SettingsContext } from "./Settings";
 import { confirmDialog } from "./ConfirmDialog";
 import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
@@ -118,18 +116,12 @@ function shortDateTimeOnlyToday(date: Date) {
 	});
 }
 
-async function loadEnterIsSend(
-	persistence: borogove.persistence.KeyValueStore,
-) {
-	const fromDb = await persistence.get("config#enterIsSend");
-	if ("" + fromDb === "false") return false;
-	return true;
-}
-
 export const Chat = () => {
 	const persistence = useOutletContext<
 		borogove.Persistence & borogove.persistence.KeyValueStore
 	>();
+
+	const { enterIsSend } = useContext(SettingsContext);
 
 	// Get all chat related values and methods from useChat hook
 	const {
@@ -152,12 +144,8 @@ export const Chat = () => {
 
 	const snikketService = service as SnikketChatService;
 
-	const [enterIsSend, setEnterIsSend] = useState(true);
 	const [audioTracks, setAudioTracks] = useState([]);
 	useEffect(() => {
-		(async () => {
-			setEnterIsSend(await loadEnterIsSend(persistence));
-		})();
 		window.addEventListener("call-audio-track", (e: CustomEvent) => {
 			setAudioTracks(audioTracks.concat(e.detail));
 			e.detail.track.addEventListener("ended", () => {
@@ -1351,15 +1339,6 @@ export const Chat = () => {
 								<button>Save</button>
 							</form>
 
-							<p>
-								You are running version{" "}
-								<a
-									href={`https://git.singpolyma.net/snikket-react/tree/${sha}`}
-								>
-									{abbreviatedSha}
-								</a>{" "}
-								based on Borogove {borogove.VERSION}
-							</p>
 							<div
 								style={{ padding: "1em", width: "15em", background: "#fff" }}
 								dangerouslySetInnerHTML={{
@@ -1369,21 +1348,6 @@ export const Chat = () => {
 										{ ecc: "high" },
 									),
 								}}
-							/>
-							<FormControlLabel
-								control={
-									<Switch
-										checked={enterIsSend}
-										onChange={(e) => {
-											persistence.set(
-												"config#enterIsSend",
-												e.target.checked ? undefined : "false",
-											);
-											setEnterIsSend(e.target.checked);
-										}}
-									/>
-								}
-								label="Enter is Send"
 							/>
 						</MessageList.Content>
 					</MessageList>

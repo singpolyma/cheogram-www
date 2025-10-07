@@ -15,12 +15,17 @@ import { useCallback, useEffect } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPlus } from "@fortawesome/free-solid-svg-icons";
+import {
+	faPlus,
+	faGear,
+	faCircleInfo,
+} from "@fortawesome/free-solid-svg-icons";
 
 const keys = ["z", "x", "c", "v", "b", "n"];
 
 export const Accounts = () => {
-	const { accounts, setAccounts, persistence } = useOutletContext<Context>();
+	const { accounts, setAccounts, persistence, setSettings } =
+		useOutletContext<Context>();
 	const params = useParams();
 	const account = accounts[params.accountId];
 
@@ -83,6 +88,14 @@ export const Accounts = () => {
 		[accounts, setAccounts],
 	);
 
+	if (!account) {
+		for (const accountId of Object.keys(accounts)) {
+			accounts[accountId].service.updateState = () => {
+				setAccounts({ ...accounts });
+			};
+		}
+	}
+
 	return (
 		<>
 			<nav id="account-nav">
@@ -122,19 +135,29 @@ export const Accounts = () => {
 				<NavLink to="/login">
 					<FontAwesomeIcon icon={faPlus} />
 				</NavLink>
+				<NavLink to="/settings">
+					<FontAwesomeIcon icon={faGear} />
+				</NavLink>
+				<NavLink to="/about">
+					<FontAwesomeIcon icon={faCircleInfo} />
+				</NavLink>
 			</nav>
-			<ChatProvider
-				key={`chats-${params.accountId}`}
-				serviceFactory={serviceFactory}
-				storage={account.storage}
-				config={{
-					typingThrottleTime: 500,
-					typingDebounceTime: 30000,
-					debounceTyping: true,
-				}}
-			>
-				<Outlet context={persistence} />
-			</ChatProvider>
+			{account ? (
+				<ChatProvider
+					key={`chats-${params.accountId}`}
+					serviceFactory={serviceFactory}
+					storage={account.storage}
+					config={{
+						typingThrottleTime: 500,
+						typingDebounceTime: 30000,
+						debounceTyping: true,
+					}}
+				>
+					<Outlet context={persistence} />
+				</ChatProvider>
+			) : (
+				<Outlet context={{ persistence, setSettings }} />
+			)}
 		</>
 	);
 };
