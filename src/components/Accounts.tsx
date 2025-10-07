@@ -78,6 +78,10 @@ export const Accounts = () => {
 			if (!accounts[accountId]?.service)
 				throw "Cannot get service without account";
 
+			accounts[accountId].service.removeAccount = (accountId: string) => {
+				delete accounts[accountId];
+				setAccounts({ ...accounts });
+			};
 			accounts[accountId].service.storage = storage;
 			accounts[accountId].service.updateState = () => {
 				updateState();

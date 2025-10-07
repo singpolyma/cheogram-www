@@ -205,8 +205,8 @@ export const Chats = () => {
 		confirmDialog({
 			message:
 				"Do you want to also delete all chats and messages from this device?",
-			accept: () => snikketService.logout(true),
-			reject: () => snikketService.logout(false),
+			accept: () => snikketService.logout(true).then(() => navigate("/")),
+			reject: () => snikketService.logout(false).then(() => navigate("/")),
 		});
 	};
 

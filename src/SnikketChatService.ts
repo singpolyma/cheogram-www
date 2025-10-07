@@ -63,6 +63,7 @@ export class SnikketChatService implements IChatService {
 	callNotificationHandled: boolean = false;
 	stateTimeout?: ReturnType<typeof setTimeout> = null;
 	loadingMessagesFor: Set<string> = new Set();
+	removeAccount: (string) => void = () => {};
 	needAuth = false;
 
 	eventHandlers: EventHandlers = {
@@ -928,21 +929,17 @@ export class SnikketChatService implements IChatService {
 		this.doStateUpdate();
 	}
 
-	logout(completely: boolean) {
+	async logout(completely: boolean) {
 		this.xmppClient.logout(completely);
 
-		let unsub = async () => {};
 		if (navigator.serviceWorker) {
-			unsub = async () => {
-				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-				const sub =
-					await serviceWorkerRegistration.pushManager.getSubscription();
-				if (!sub) return;
-				await sub.unsubscribe();
-			};
+			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+			const sub = await serviceWorkerRegistration.pushManager.getSubscription();
+			if (!sub) return;
+			await sub.unsubscribe();
 		}
 
-		unsub().then(() => setTimeout(() => window.location.reload(), 2000));
+		this.removeAccount(this.accountId());
 	}
 
 	prepareAttachment(file: File) {
