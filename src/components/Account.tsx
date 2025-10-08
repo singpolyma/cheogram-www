@@ -3,25 +3,24 @@ import { useOutletContext } from "react-router";
 import { ChatContainer, MessageList } from "@chatscope/chat-ui-kit-react";
 import { useChat } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
+import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 
 export const Account = () => {
 	const { active } = useOutletContext<{ active: boolean }>();
-	const { service } = useChat();
+	const { service, currentUser } = useChat();
 	const snikketService = service as SnikketChatService;
 
 	return (
 		<ChatContainer className={active && "active"}>
-			<MessageList>
+			<MessageList className="account">
 				<MessageList.Content>
-					<div
-						style={{ padding: "1em", width: "15em", background: "#fff" }}
-						dangerouslySetInnerHTML={{
-							__html: encodeQR(
-								"xmpp:" + encodeURIComponent(snikketService.accountId()),
-								"svg",
-								{ ecc: "high" },
-							),
-						}}
+					<h1>Account Details</h1>
+					<code>{currentUser.id}</code>
+
+					<AvatarWithPlaceholder
+						displayName={snikketService.xmppClient.displayName()}
+						placeholderUri={currentUser.data?.placeholderUri}
+						photoUri={currentUser.avatar}
 					/>
 
 					<form
@@ -32,7 +31,6 @@ export const Account = () => {
 							);
 						}}
 					>
-						Display name:{" "}
 						<input
 							key={
 								"nicknameWithDefault" + snikketService.xmppClient.displayName()
@@ -57,6 +55,17 @@ export const Account = () => {
 							<button>Login</button>
 						</form>
 					)}
+
+					<div
+						className="qrcode"
+						dangerouslySetInnerHTML={{
+							__html: encodeQR(
+								"xmpp:" + encodeURIComponent(snikketService.accountId()),
+								"svg",
+								{ ecc: "high" },
+							),
+						}}
+					/>
 				</MessageList.Content>
 			</MessageList>
 		</ChatContainer>

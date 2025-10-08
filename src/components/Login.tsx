@@ -94,7 +94,9 @@ export const Login = () => {
 					value={account?.client?.accountId()}
 					disabled={!!account && !connectError}
 				/>
-				{connectError && <Alert severity="error">Server connection failed</Alert>}
+				{connectError && (
+					<Alert severity="error">Server connection failed</Alert>
+				)}
 				{account?.service?.needAuth && (
 					<input
 						name="password"

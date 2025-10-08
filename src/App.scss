@@ -175,7 +175,8 @@ html,
 			background: var(--color-secondary-dark);
 		}
 
-		.MuiCircularProgress-root, .MuiAlert-standard {
+		.MuiCircularProgress-root,
+		.MuiAlert-standard {
 			margin-top: 1em;
 		}
 	}
@@ -273,6 +274,42 @@ html,
 				margin-left: 0;
 				order: 0;
 			}
+		}
+	}
+
+	&.account {
+		text-align: center;
+
+		> * {
+			display: block;
+			margin: 0.5em auto;
+		}
+
+		input,
+		button {
+			padding: 1em;
+			border-radius: 10em;
+			border: 1px solid var(--default-border-color);
+		}
+
+		button {
+			color: #1e0038;
+			background: var(--color-secondary-dark);
+			border: 1px solid transparent;
+			margin-left: 1em;
+		}
+
+		.cs-avatar.cs-avatar--md {
+			width: 10em;
+			height: 10em;
+			margin: 0.5em auto;
+		}
+
+		.qrcode {
+			padding: 1em;
+			background: white;
+			width: 15em;
+			margin: 0.5em auto;
 		}
 	}
 }
