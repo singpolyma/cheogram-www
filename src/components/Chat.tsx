@@ -113,6 +113,7 @@ export const Chat = () => {
 	const previousConversation = useRef(null);
 	const currentlyShowing = useRef([]);
 	const inputRef = useRef<HTMLInputElement>();
+	const messageListContainer = useRef(null);
 	const messageList = useRef(null);
 
 	useEffect(() => {
@@ -590,6 +591,24 @@ export const Chat = () => {
 		return data;
 	};
 
+	const waitForImagesLoaded = useCallback(() => {
+		const content = messageListContainer.current;
+		if (!content) return Promise.resolve();
+
+		const images = content.getElementsByTagName("img");
+		if (images.length === 0) return Promise.resolve();
+
+		const promises = Array.from(images).map((img: HTMLImageElement) => {
+			if (img.complete) return Promise.resolve();
+			return new Promise((resolve) => {
+				img.onload = resolve;
+				img.onerror = resolve;
+			});
+		});
+
+		return Promise.all(promises);
+	}, []);
+
 	const onYReachStart = () => {
 		snikketService.loadMessagesBefore(activeConversation.id);
 	};
@@ -629,6 +648,15 @@ export const Chat = () => {
 			2;
 		if (atBottom !== stillAtBottom) setAtBottom(stillAtBottom);
 	};
+
+	useEffect(() => {
+		if (atBottom) {
+			(async () => {
+				await waitForImagesLoaded();
+				messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
+			})();
+		}
+	}, [currentMessages.slice(-1)?.[0]?.messages, atBottom]);
 
 	// Navigated here by URL by the state hasn't been updated yet
 	if (!activeConversation) return <div />;
@@ -748,7 +776,11 @@ export const Chat = () => {
 					/>
 				</ConversationHeader.Actions>
 			</ConversationHeader>
-			<div as={MessageList} className="cs-message-list">
+			<div
+				as={MessageList}
+				className="cs-message-list"
+				ref={messageListContainer}
+			>
 				<Virtuoso
 					key={`message-list-${activeConversation.id}-${jumpTo}`}
 					ref={messageList}
