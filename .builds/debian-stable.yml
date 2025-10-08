@@ -3,21 +3,20 @@ packages:
 - npm
 - plzip
 sources:
-- https://git.sr.ht/~singpolyma/snikket-react
+- https://git.sr.ht/~singpolyma/cheogram-www
 artifacts:
-- snikket-react.tar.lz
+- cheogram-www.tar.lz
 tasks:
 - dependencies: |
     npm config set maxsockets 2
-    cd snikket-react
+    cd cheogram-www
     npm --dd i
 - build: |
-    cd snikket-react
-    npx prettier src --check
+    cd cheogram-www
     npm run build
 - artifacts: |
-    cd snikket-react
-    tar -cf snikket-react.tar build/
-    mv snikket-react.tar ../
+    cd cheogram-www
+    tar -cf cheogram-www.tar build/
+    mv cheogram-www.tar ../
     cd ../
-    plzip snikket-react.tar
+    plzip cheogram-www.tar

@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 import type {
 	Element,
 	ComponentType,
@@ -22,4 +24,8 @@ declare module "react-img-placeholder" {
 
 declare module "~build/git" {
 	export const describe: string;
+}
+
+interface ImportMeta {
+	readonly env: Record<string, string>;
 }

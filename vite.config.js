@@ -2,41 +2,64 @@ import Info from "unplugin-info/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { compression } from "vite-plugin-compression2";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import eslint from "vite-plugin-eslint";
 
-export default defineConfig({
-	plugins: [
-		Info({
-			git: {
-				describe: async (git) =>
-					(await git.raw(["describe", "--always"])).trim(),
-			},
-		}),
-		react(),
-		eslint({ failOnError: false }),
-		VitePWA({
-			srcDir: "src",
-			strategies: "injectManifest",
-			injectManifest: {
-				maximumFileSizeToCacheInBytes: 3000000,
-			},
-			manifest: false,
-			registerType: "autoUpdate",
-			workbox: {
-				sourcemap: true,
-			},
-			integration: {
-				configureCustomSWViteBuild: (config) => {
-					config.define ??= {};
-					config.define["import.meta.url"] = "self.location.href";
+export default defineConfig(({ mode }) => {
+	const env = loadEnv(mode, process.cwd(), "");
+	return {
+		plugins: [
+			Info({
+				git: {
+					describe: async (git) =>
+						(await git.raw(["describe", "--always"])).trim(),
 				},
-			},
-		}),
-		compression(),
-	],
-	build: {
-		outDir: "build",
-		target: "es2022",
-	},
+			}),
+			react(),
+			eslint({ failOnError: false }),
+			VitePWA({
+				srcDir: "src",
+				strategies: "injectManifest",
+				injectManifest: {
+					maximumFileSizeToCacheInBytes: 3000000,
+				},
+				manifestFilename: "manifest.json",
+				manifest: {
+					short_name: env.VITE_APP_TITLE,
+					name: env.VITE_APP_TITLE,
+					icons: [
+						{
+							src: "/favicon.ico",
+							sizes: "64x64 32x32 24x24 16x16",
+							type: "image/x-icon",
+						},
+						{
+							src: "/logo.svg",
+							sizes: "any",
+							type: "image/svg+xml",
+						},
+					],
+					start_url: ".",
+					display: "standalone",
+					theme_color: "#7401cf",
+					background_color: "#ffffff",
+				},
+				registerType: "autoUpdate",
+				workbox: {
+					sourcemap: true,
+				},
+				integration: {
+					configureCustomSWViteBuild: (config) => {
+						config.define ??= {};
+						config.define["import.meta.url"] = "self.location.href";
+					},
+				},
+			}),
+			compression(),
+		],
+		build: {
+			outDir: "build",
+			target: "es2022",
+		},
+	};
 });

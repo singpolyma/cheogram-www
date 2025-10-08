@@ -7,7 +7,7 @@ export const About = () => {
 			<h1>About</h1>
 			<p>
 				This is AGPLv3 licensed software, version{" "}
-				<a href={`https://git.singpolyma.net/snikket-react/tree/${sha}`}>
+				<a href={import.meta.env.VITE_SOURCE_URL.replace(/%SHA%/, sha)}>
 					{describe}
 				</a>
 				. Based on{" "}
