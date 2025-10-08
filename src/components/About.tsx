@@ -13,6 +13,7 @@ export const About = () => {
 				. Based on{" "}
 				<a href="https://borogove.dev">Borogove {borogove.VERSION}</a>
 			</p>
+			<p>This is an alpha test version.</p>
 		</section>
 	);
 };
