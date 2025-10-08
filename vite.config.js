@@ -59,6 +59,7 @@ export default defineConfig(({ mode }) => {
 		],
 		build: {
 			outDir: "build",
+			sourcemap: true,
 			target: "es2022",
 		},
 	};
