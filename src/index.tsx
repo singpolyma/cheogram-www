@@ -1,6 +1,5 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "./index.css";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router";
 import { App } from "./App";
 import { Home } from "./components/Home";

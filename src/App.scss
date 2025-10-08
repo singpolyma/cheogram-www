@@ -1,8 +1,6 @@
 @use "sass:color";
 @import "@chatscope/chat-ui-kit-styles/themes/default/helpers/_functions.scss";
-$default-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
-	"Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-	sans-serif;
+$default-font-family: system-ui, sans-serif;
 $conversation-font-family: $default-font-family;
 $conversation-header-font-family: $default-font-family;
 $expansion-panel-font-family: $default-font-family;
@@ -113,6 +111,18 @@ html,
 body {
 	color: var(--color-text);
 	background-color: var(--default-bg-color);
+	font-family: system-ui, sans-serif;
+}
+
+body,
+html,
+#root {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+	font-size: 16px;
 }
 
 #root {
@@ -121,6 +131,53 @@ body {
 
 	> section {
 		margin: 0 auto;
+	}
+
+	> #login {
+		margin: auto;
+		min-width: 25em;
+		max-width: 100vw;
+		border: 1px solid var(--default-border-color);
+		border-radius: 2em;
+		text-align: center;
+		background: var(--color-primary-dark) url(/gloop01.svg) no-repeat;
+		background-size: 40%;
+		overflow: hidden;
+		color: white;
+
+		> form {
+			background: url(/gloop02.svg) no-repeat right bottom;
+			background-size: 60%;
+			padding: 2em;
+		}
+
+		h1 {
+			margin: 0 auto;
+			background: url(/cheogram.svg) center no-repeat;
+			background-size: contain;
+			width: 100%;
+			height: 15vh;
+			text-indent: -9999px;
+		}
+
+		input,
+		button {
+			display: block;
+			border-radius: 10em;
+			color: #1e0038;
+			background: var(--color-secondary-light);
+			padding: 1em;
+			width: 100%;
+			margin-top: 1em;
+		}
+
+		button {
+			background: var(--color-secondary-dark);
+		}
+
+		.MuiCircularProgress-root, .MuiAlert-standard {
+			margin-top: 1em;
+		}
 	}
 }
 
