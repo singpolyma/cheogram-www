@@ -42,6 +42,9 @@
 		"workbox-routing": "^6.6.0",
 		"workbox-strategies": "^6.6.0"
 	},
+	"overrides": {
+		"readable-stream": "3.6.2"
+	},
 	"scripts": {
 		"build": "prettier -c src ; tsc && vite build"
 	},
@@ -66,7 +69,7 @@
 		"globals": "^16.4.0",
 		"jiti": "^2.6.1",
 		"prettier": "3.3.3",
-		"sass": "^1.77.0",
+		"sass": "<=1.77.0",
 		"typescript": "^5.0.0",
 		"typescript-eslint": "^8.46.0",
 		"unplugin-info": "^1.2.4",
