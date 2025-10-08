@@ -16,7 +16,11 @@ tasks:
     npm run build
 - artifacts: |
     cd cheogram-www
-    tar -cf cheogram-www.tar build/
+    mkdir cheogram-www
+    cp -r build cheogram-www/
+    cp -r doc cheogram-www/
+    cp README.md COPYING serve.json cheogram-www/
+    tar -cf cheogram-www.tar cheogram-www/
     mv cheogram-www.tar ../
     cd ../
     plzip cheogram-www.tar
