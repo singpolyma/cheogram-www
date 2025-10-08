@@ -603,7 +603,8 @@ section.cs-message {
 }
 
 #account-nav {
-	background: $color-primary-dark;
+	background: var(--color-primary-dark) url(/gloop01.svg) no-repeat;
+	background-size: 40vh;
 	display: flex;
 	flex-direction: column;
 
