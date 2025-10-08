@@ -407,6 +407,7 @@ export const Chats = () => {
 					</ConversationHeader.Content>
 					<ConversationHeader.Actions>
 						<Button
+							title="Start new chat"
 							icon={<FontAwesomeIcon icon={faPencil} />}
 							onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
 						/>
@@ -437,6 +438,7 @@ export const Chats = () => {
 							</MenuItem>
 						</Menu>
 						<Button
+							title="Remove this account"
 							icon={<FontAwesomeIcon icon={faRightFromBracket} />}
 							onClick={() => logout()}
 						/>

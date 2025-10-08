@@ -697,12 +697,14 @@ export const Chat = () => {
 				<ConversationHeader.Actions>
 					{activeConversation.data.chat && (
 						<Button
+							title="Edit chat name"
 							icon={<FontAwesomeIcon icon={faPencil} />}
 							onClick={() => setEditChatName(true)}
 						/>
 					)}
 					{!activeConversation.data.chat.isTrusted() && (
 						<AddUserButton
+							title="Trust this chat"
 							onClick={() => {
 								activeConversation.data.chat.setTrusted(true);
 								activeConversation.data.chat.bookmark();
@@ -713,6 +715,7 @@ export const Chat = () => {
 						borogove.CallStatus.NoCall &&
 						activeConversation.data.chat.canVideoCall() && (
 							<Button
+								title="Start video call"
 								icon={
 									<FontAwesomeIcon
 										icon={faVideo}
@@ -727,6 +730,7 @@ export const Chat = () => {
 						borogove.CallStatus.NoCall &&
 						activeConversation.data.chat.canAudioCall() && (
 							<Button
+								title="Start audio call"
 								icon={
 									<FontAwesomeIcon
 										icon={faPhone}
@@ -738,6 +742,7 @@ export const Chat = () => {
 							/>
 						)}
 					<Button
+						title="Show chat details"
 						icon={<FontAwesomeIcon icon={faEllipsisVertical} />}
 						onClick={() => toggleDetails()}
 					/>
@@ -809,6 +814,7 @@ export const Chat = () => {
 													className={messageMenus[m.id] ? "active" : ""}
 												>
 													<Button
+														title="Open message menu"
 														icon={<FontAwesomeIcon icon={faSquareCaretDown} />}
 														onClick={(e) =>
 															setMessageMenus({
@@ -922,6 +928,7 @@ export const Chat = () => {
 													{m.data?.replyToMessage && (
 														<>
 															<Button
+																title="Jump to parent"
 																icon={<FontAwesomeIcon icon={faReply} />}
 																onClick={() =>
 																	snikketService.jumpTo(
@@ -1077,6 +1084,7 @@ export const Chat = () => {
 				/>
 				{getTypingIndicator()}
 				<Button
+					title="Jump to bottom"
 					className={"jump-to-bottom " + (atBottom ? "" : "visible")}
 					icon={
 						<FontAwesomeIcon
@@ -1141,7 +1149,7 @@ export const Chat = () => {
 					<Button
 						onClick={() => setSelectedThread(uuidv7())}
 						border
-						title="Thread selector"
+						title="Thread to send this message to, tap to start new"
 						style={{ fontSize: "1rem" }}
 						icon={
 							<img
@@ -1152,7 +1160,7 @@ export const Chat = () => {
 											)
 										: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"
 								}
-								alt="Thread selector"
+								alt="Thread icon"
 								style={{ width: "1em", height: "1em" }}
 							/>
 						}
