@@ -14,8 +14,6 @@ import { SearchMessages } from "./components/SearchMessages";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import "~build/console";
 
-export * from "core-js/stable";
-
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
 	<React.StrictMode>

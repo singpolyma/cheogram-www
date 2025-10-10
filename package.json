@@ -22,7 +22,6 @@
 		"@types/react-dom": "<= 18.2.0",
 		"borogove": "https://gitpkg-singpolyma.vercel.app/snikket-im/snikket-sdk/npm?compiled",
 		"buffer": "^6.0.3",
-		"core-js": "^3.38.1",
 		"dompurify": "^3.0.6",
 		"fuse.js": "^6.6.2",
 		"porter2": "^1.0.2",
