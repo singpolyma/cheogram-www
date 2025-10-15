@@ -26,6 +26,7 @@
 		"fuse.js": "^6.6.2",
 		"porter2": "^1.0.2",
 		"qr": "^0.5.2",
+		"quill-autoformat": "^0.1.2",
 		"quill-mention": "^6.1.1",
 		"react": "<= 18.2.0",
 		"react-dom": "<= 18.2.0",

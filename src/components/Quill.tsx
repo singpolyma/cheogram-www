@@ -12,11 +12,14 @@ import "quill/dist/quill.core.css";
 import "quill/dist/quill.snow.css";
 import "quill-mention/dist/quill.mention.css";
 import type { ScrollBlot, EmbedBlot } from "parchment";
+import Autoformat from "quill-autoformat";
 const Embed = QuillInner.import("blots/embed") as typeof EmbedBlot;
 
 (
 	QuillInner.import("formats/link") as { PROTOCOL_WHITELIST: string[] }
 ).PROTOCOL_WHITELIST = ["http", "https", "mailto", "tel", "sms", "xmpp"];
+
+Autoformat.DEFAULTS = {};
 
 export const Quill = forwardRef(
 	(
@@ -107,6 +110,24 @@ export const Quill = forwardRef(
 									return true;
 								},
 							},
+							exitQuote: {
+								key: "Backspace",
+								empty: true,
+								format: ["blockquote"],
+								handler: function () {
+									this.quill.format("blockquote", false);
+									return false;
+								},
+							},
+							enterQuote: {
+								key: ">",
+								empty: true,
+								shiftKey: null,
+								handler: function () {
+									this.quill.format("blockquote", true);
+									return false;
+								},
+							},
 						},
 					},
 					mention: {
@@ -118,6 +139,48 @@ export const Quill = forwardRef(
 							} else {
 								renderList([]);
 							}
+						},
+					},
+					autoformat: {
+						strong: {
+							trigger: /[\s]/,
+							find: /\*([^*]+)\*/g,
+							transform: function (value, text) {
+								return text;
+							},
+							format: "bold",
+						},
+						emphasis: {
+							trigger: /[\s]/,
+							find: /_([^_]+)_/g,
+							transform: function (value, text) {
+								return text;
+							},
+							format: "italic",
+						},
+						strike: {
+							trigger: /[\s]/,
+							find: /~([^~]+)~/g,
+							transform: function (value, text) {
+								return text;
+							},
+							format: "strike",
+						},
+						pre: {
+							trigger: /[\s]/,
+							find: /`([^`]+)`/g,
+							transform: function (value, text) {
+								return text;
+							},
+							format: "code",
+						},
+						link: {
+							trigger: /[\s]/,
+							find: /https?:\/\/[\S]+|([\S]+\.{com,net,org})/gi,
+							transform: function (value, noProtocol) {
+								return noProtocol ? "http://" + value : value;
+							},
+							format: "link",
 						},
 					},
 				},
