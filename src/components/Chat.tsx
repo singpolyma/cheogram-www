@@ -359,7 +359,14 @@ export const Chat = () => {
 		inputRef.current.setText("");
 		clearAttachments();
 		setReplyTo(null);
-	}, [editing, activeConversation, attachments, setReplyTo, clearAttachments]);
+	}, [
+		editing,
+		activeConversation,
+		attachments,
+		setReplyTo,
+		clearAttachments,
+		currentThread,
+	]);
 
 	const handleAttach = () => {
 		const conversation = activeConversation?.id;
