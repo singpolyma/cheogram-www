@@ -447,6 +447,10 @@ div.cs-message__content {
 		margin: auto 0;
 	}
 
+	.ql-mention-list-container {
+		max-height: 20em;
+	}
+
 	.ql-editor.ql-blank::before {
 		left: 0;
 	}

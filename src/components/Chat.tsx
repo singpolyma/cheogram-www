@@ -63,6 +63,7 @@ import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { SettingsContext } from "./Settings";
 import { Virtuoso } from "react-virtuoso";
+import Fuse from "fuse.js";
 
 import * as borogove from "borogove";
 
@@ -260,6 +261,27 @@ export const Chat = () => {
 			content: inputRef.current?.getText(),
 			throttle: true,
 		});
+	};
+
+	const mentionHandler = (searchTerm, renderList, mentionChar) => {
+		const participants =
+			activeConversation?.data?.chat?.getParticipants() || [];
+		const possibleMentions = participants.map((p) => ({
+			id: p,
+			value: activeConversation.data.chat.getParticipantDetails(p).displayName,
+		}));
+		if (mentionChar === "@" && participants.length > 2) {
+			renderList(
+				new Fuse(possibleMentions, {
+					useExtendedSearch: true,
+					keys: ["value"],
+				})
+					.search(searchTerm)
+					.map((x) => x.item),
+			);
+		} else {
+			renderList([]);
+		}
 	};
 
 	const getXHTML = () => {
@@ -1166,6 +1188,7 @@ export const Chat = () => {
 						toolbar={richTextToolbar}
 						onTextChange={handleChange}
 						enterIsSend={enterIsSend && handleSend}
+						mentionHandler={mentionHandler}
 						placeholder="Send message"
 					/>
 					<div className="cs-message-input__tools">

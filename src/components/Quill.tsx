@@ -28,6 +28,7 @@ export const Quill = forwardRef(
 			enterIsSend,
 			toolbar,
 			placeholder,
+			mentionHandler,
 			...rest
 		}: HTMLAttributes<HTMLDivElement> & {
 			readOnly?: boolean;
@@ -41,6 +42,18 @@ export const Quill = forwardRef(
 			enterIsSend?: false | (() => void);
 			toolbar?: boolean;
 			placeholder?: string;
+			mentionHandler?: (
+				searchTerm: string,
+				renderList: (
+					matches: {
+						id: string;
+						value: string;
+						[key: string]: string | undefined;
+					}[],
+					searchTerm: string,
+				) => void,
+				mentionChar: string,
+			) => void;
 		},
 		fwdRef,
 	) => {
@@ -48,6 +61,7 @@ export const Quill = forwardRef(
 		const defaultValueRef = useRef(defaultValue);
 		const onTextChangeRef = useRef(onTextChange);
 		const onSelectionChangeRef = useRef(onSelectionChange);
+		const mentionHandlerRef = useRef(mentionHandler);
 		const enterIsSendRef = useRef(enterIsSend);
 		const toolbarRef = useRef(toolbar);
 		const ref = useRef<QuillInner | null>(null);
@@ -57,6 +71,7 @@ export const Quill = forwardRef(
 			onSelectionChangeRef.current = onSelectionChange;
 			toolbarRef.current = toolbar;
 			enterIsSendRef.current = enterIsSend;
+			mentionHandlerRef.current = mentionHandler;
 		});
 
 		useEffect(() => {
@@ -98,7 +113,11 @@ export const Quill = forwardRef(
 						mentionDenotationChars: ["@"],
 						isolateCharacter: true,
 						source: async function (searchTerm, renderList, mentionChar) {
-							if (mentionChar === "@") renderList([]);
+							if (mentionHandlerRef.current) {
+								mentionHandlerRef.current(searchTerm, renderList, mentionChar);
+							} else {
+								renderList([]);
+							}
 						},
 					},
 				},
