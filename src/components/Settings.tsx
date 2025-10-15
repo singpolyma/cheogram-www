@@ -3,7 +3,7 @@ import { createContext, useContext } from "react";
 import { useOutletContext } from "react-router";
 import { Switch, FormControlLabel } from "@mui/material";
 
-export type SettingsData = { enterIsSend: boolean };
+export type SettingsData = { enterIsSend: boolean; richTextToolbar: boolean };
 export const SettingsContext = createContext<SettingsData | undefined>(
 	undefined,
 );
@@ -13,7 +13,8 @@ export const Settings = () => {
 		persistence: borogove.persistence.KeyValueStore;
 		setSettings: (SettingsData) => void;
 	}>();
-	const { enterIsSend } = useContext(SettingsContext);
+	const settings = useContext(SettingsContext);
+	const { enterIsSend, richTextToolbar } = settings;
 
 	return (
 		<section>
@@ -25,13 +26,29 @@ export const Settings = () => {
 						onChange={(e) => {
 							persistence.set(
 								"config#enterIsSend",
-								e.target.checked ? undefined : "false",
+								e.target.checked ? "true" : "false",
 							);
-							setSettings({ enterIsSend: e.target.checked });
+							setSettings({ ...settings, enterIsSend: e.target.checked });
 						}}
 					/>
 				}
 				label="Enter is Send"
+			/>
+
+			<FormControlLabel
+				control={
+					<Switch
+						checked={richTextToolbar}
+						onChange={(e) => {
+							persistence.set(
+								"config#richTextToolbar",
+								e.target.checked ? "true" : "false",
+							);
+							setSettings({ ...settings, richTextToolbar: e.target.checked });
+						}}
+					/>
+				}
+				label="Formatting toolbar"
 			/>
 		</section>
 	);

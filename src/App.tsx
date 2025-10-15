@@ -126,6 +126,8 @@ const initialP = (async () => {
 		initialSettings: {
 			enterIsSend:
 				"" + (await persistence.get("config#enterIsSend")) !== "false",
+			richTextToolbar:
+				"" + (await persistence.get("config#richTextToolbar")) === "true",
 		},
 	};
 })();

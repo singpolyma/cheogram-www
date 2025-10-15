@@ -1,0 +1,192 @@
+import {
+	forwardRef,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	HTMLAttributes,
+} from "react";
+import QuillInner from "quill";
+import Delta from "quill-delta";
+import { Mention } from "quill-mention";
+import "quill/dist/quill.core.css";
+import "quill/dist/quill.snow.css";
+import "quill-mention/dist/quill.mention.css";
+import type { ScrollBlot, EmbedBlot } from "parchment";
+const Embed = QuillInner.import("blots/embed") as typeof EmbedBlot;
+
+(
+	QuillInner.import("formats/link") as { PROTOCOL_WHITELIST: string[] }
+).PROTOCOL_WHITELIST = ["http", "https", "mailto", "tel", "sms", "xmpp"];
+
+export const Quill = forwardRef(
+	(
+		{
+			readOnly,
+			defaultValue,
+			onTextChange,
+			onSelectionChange,
+			enterIsSend,
+			toolbar,
+			placeholder,
+			...rest
+		}: HTMLAttributes<HTMLDivElement> & {
+			readOnly?: boolean;
+			defaultValue?: Delta;
+			onTextChange?: (delta: Delta, oldContents: Delta, source: string) => void;
+			onSelectionChange?: (
+				selection: { index: number; length: number },
+				oldSelection: { index: number; length: number },
+				source: string,
+			) => void;
+			enterIsSend?: false | (() => void);
+			toolbar?: boolean;
+			placeholder?: string;
+		},
+		fwdRef,
+	) => {
+		const containerRef = useRef(null);
+		const defaultValueRef = useRef(defaultValue);
+		const onTextChangeRef = useRef(onTextChange);
+		const onSelectionChangeRef = useRef(onSelectionChange);
+		const enterIsSendRef = useRef(enterIsSend);
+		const toolbarRef = useRef(toolbar);
+		const ref = useRef<QuillInner | null>(null);
+
+		useLayoutEffect(() => {
+			onTextChangeRef.current = onTextChange;
+			onSelectionChangeRef.current = onSelectionChange;
+			toolbarRef.current = toolbar;
+			enterIsSendRef.current = enterIsSend;
+		});
+
+		useEffect(() => {
+			ref.current?.enable(!readOnly);
+		}, [ref, readOnly]);
+
+		useEffect(() => {
+			const container = containerRef.current;
+			const editorContainer = container.appendChild(
+				container.ownerDocument.createElement("div"),
+			);
+			const quill = new QuillInner(editorContainer, {
+				modules: {
+					clipboard: true,
+					history: true,
+					toolbar: toolbarRef.current
+						? [
+								["bold", "italic", "strike", "link"],
+								["blockquote", "code-block"], // formula requires katex
+								["clean"],
+							]
+						: false,
+					keyboard: {
+						bindings: {
+							enter: {
+								key: "Enter",
+								shiftKey: false,
+								handler: function () {
+									if (enterIsSendRef.current) {
+										enterIsSendRef.current();
+										return false;
+									}
+									return true;
+								},
+							},
+						},
+					},
+					mention: {
+						mentionDenotationChars: ["@"],
+						isolateCharacter: true,
+						source: async function (searchTerm, renderList, mentionChar) {
+							if (mentionChar === "@") renderList([]);
+						},
+					},
+				},
+				placeholder,
+				theme: "snow",
+			});
+
+			ref.current = quill;
+			if (typeof fwdRef === "function") {
+				fwdRef(quill);
+			} else {
+				fwdRef.current = quill;
+			}
+
+			if (defaultValueRef.current) {
+				quill.setContents(defaultValueRef.current);
+			}
+
+			quill.on(QuillInner.events.TEXT_CHANGE, (...args) => {
+				onTextChangeRef.current?.(...args);
+			});
+
+			quill.on(QuillInner.events.SELECTION_CHANGE, (...args) => {
+				onSelectionChangeRef.current?.(...args);
+			});
+
+			return () => {
+				ref.current = null;
+				if (typeof fwdRef === "function") {
+					fwdRef(null);
+				} else {
+					fwdRef.current = null;
+				}
+				container.innerHTML = "";
+			};
+		}, [fwdRef]);
+
+		return <div {...rest} ref={containerRef}></div>;
+	},
+);
+
+Quill.displayName = "Quill";
+
+interface MentionBlotData {
+	value: string;
+	denotationChar: string;
+}
+
+class MentionBlot extends Embed {
+	static blotName = "mention";
+	static tagName = "span";
+	static className = "v-card";
+
+	private hoverHandler?: EventListener;
+	private clickHandler?: EventListener;
+
+	constructor(scroll: ScrollBlot, node: Node) {
+		super(scroll, node);
+	}
+
+	static render?(data: MentionBlotData): HTMLElement;
+
+	static create(data?: MentionBlotData) {
+		const node = super.create() as HTMLElement;
+
+		if (typeof this.render === "function") {
+			node.appendChild(this.render(data));
+		} else {
+			node.innerText = data.value;
+		}
+
+		return MentionBlot.setDataValues(node, data);
+	}
+
+	static setDataValues(element: HTMLElement, data: MentionBlotData) {
+		const domNode = element;
+		Object.keys(data).forEach((key) => {
+			domNode.dataset[key] = data[key as keyof MentionBlotData];
+		});
+		return domNode;
+	}
+
+	static value(domNode: HTMLElement) {
+		return domNode.dataset;
+	}
+}
+
+QuillInner.register({
+	"blots/mention": MentionBlot,
+	"modules/mention": Mention,
+});

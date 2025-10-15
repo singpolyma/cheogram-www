@@ -191,9 +191,9 @@ html,
 
 	.jump-to-bottom {
 		opacity: 0;
-		position: fixed;
+		position: absolute;
 		right: 1rem;
-		bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+		bottom: 1rem;
 		transition: opacity 0.5s ease-in-out;
 		z-index: 100;
 	}
@@ -377,6 +377,7 @@ div.cs-message__content {
 	&.cs-sidebar--left,
 	&.cs-sidebar--right {
 		flex-basis: 35%;
+		z-index: 0;
 	}
 
 	&.cs-sidebar--right {
@@ -441,9 +442,29 @@ div.cs-message__content {
 	}
 }
 
-.cs-message-input .cs-message-input__content-editor {
-	font-size: 1rem;
-	white-space: pre-wrap;
+.cs-message-input {
+	.cs-message-input__tools {
+		margin: auto 0;
+	}
+
+	.ql-editor.ql-blank::before {
+		left: 0;
+	}
+
+	.ql-container.ql-snow,
+	.ql-toolbar.ql-snow {
+		border: none;
+		padding: 0;
+		height: auto;
+	}
+
+	[contenteditable] {
+		font-size: 1rem;
+		white-space: pre-wrap;
+		padding: 0;
+		max-height: 5rem;
+		overflow: auto;
+	}
 }
 
 .cs-search input.cs-search__input {

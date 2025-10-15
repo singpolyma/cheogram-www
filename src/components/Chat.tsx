@@ -4,6 +4,9 @@ import DOMPurify from "dompurify";
 import emojiData from "@emoji-mart/data";
 import Picker from "@emoji-mart/react";
 import { useNavigate, useLocation, useOutletContext } from "react-router";
+import { Quill } from "./Quill";
+import QuillInner from "quill";
+import { Mention } from "quill-mention";
 
 import {
 	CircularProgress,
@@ -14,6 +17,7 @@ import {
 } from "@mui/material";
 import {
 	Button,
+	AttachmentButton,
 	AddUserButton,
 	Avatar,
 	ChatContainer,
@@ -22,6 +26,7 @@ import {
 	Message,
 	MessageList,
 	MessageInput,
+	SendButton,
 	TypingIndicator,
 } from "@chatscope/chat-ui-kit-react";
 import CallMissed from "@mui/icons-material/CallMissed";
@@ -82,7 +87,7 @@ function escapeHtml(unsafe) {
 }
 
 export const Chat = () => {
-	const { enterIsSend } = useContext(SettingsContext);
+	const { enterIsSend, richTextToolbar } = useContext(SettingsContext);
 	const navigate = useNavigate();
 	const { active } = useOutletContext<{ active: boolean }>();
 
@@ -91,8 +96,6 @@ export const Chat = () => {
 		activeConversation,
 		sendMessage,
 		getUser,
-		currentMessage,
-		setCurrentMessage,
 		sendTyping,
 		service,
 		removeMessagesFromConversation,
@@ -110,9 +113,10 @@ export const Chat = () => {
 	const [reactionPopovers, setReactionPopovers] = useState({});
 	const [messageMenus, setMessageMenus] = useState({});
 	const [editChatName, setEditChatName] = useState(false);
+	const [sendDisabled, setSendDisabled] = useState(true);
 	const previousConversation = useRef(null);
 	const currentlyShowing = useRef([]);
-	const inputRef = useRef<HTMLInputElement>();
+	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef(null);
 	const messageList = useRef(null);
 
@@ -154,20 +158,30 @@ export const Chat = () => {
 		setMessageMenus({});
 		if (editing) {
 			clearAttachments();
-			setCurrentMessage("");
 			setEditing(null);
 		}
 		setReplyTo(null);
 		if (previousConversation.current) {
-			previousConversation.current.draft = currentMessage;
+			const txt = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
+			previousConversation.current.draft = txt ? txt : null;
+			previousConversation.current.data.draft = txt
+				? inputRef.current?.getContents()
+				: null;
 		}
-		setCurrentMessage(activeConversation?.draft || "");
+		inputRef.current?.setContents(activeConversation?.data?.draft);
 		if (activeConversation) {
 			activeConversation.draft = "";
 		}
 		setEditChatName(false);
 		previousConversation.current = activeConversation;
 	}, [activeConversation]);
+
+	useEffect(() => {
+		if (inputRef.current) {
+			inputRef.current.focus();
+			inputRef.current.setSelection(inputRef.current.getLength());
+		}
+	}, [inputRef, activeConversation]);
 
 	const setSelectedThread = (threadId: string) => {
 		if (!activeConversation || !activeConversation.data) return;
@@ -180,28 +194,45 @@ export const Chat = () => {
 	};
 
 	const avatarClick = (group: MessageGroupData) => {
+		const mention = inputRef.current.getModule("mention") as Mention;
 		const user = getUser(group.sender?.id);
 		setSelectedThread(
 			(group.messages[0]?.data as borogove.ChatMessage)?.threadId,
 		);
-		const matchData = currentMessage.match(/^([^:]+):/);
-		if (matchData) {
-			setCurrentMessage(
-				matchData[1] +
-					", <span class='h-card'>" +
-					escapeHtml(user.username) +
-					"</span>: " +
-					currentMessage.replace(/^[^:]+:/, ""),
+
+		const sel = inputRef.current.getSelection();
+		const colonBefore = inputRef.current.getText(sel.index - 2, 2).indexOf(":");
+		if (inputRef.current.getLength() < 2) {
+			mention.insertItem(
+				{ denotationChar: "@", id: user.id, value: user.username },
+				true,
+				{ spaceAfterInsert: false },
 			);
+			inputRef.current.insertText(inputRef.current.getLength() - 1, ": ");
+		} else if (inputRef.current.getText(sel.index, 2).indexOf(":") >= 0) {
+			inputRef.current.insertText(sel.index, ", ");
+			inputRef.current.setSelection(sel.index + 2);
+			mention.insertItem(
+				{ denotationChar: "@", id: user.id, value: user.username },
+				true,
+				{ spaceAfterInsert: false },
+			);
+		} else if (colonBefore >= 0) {
+			const start = inputRef.current.getLength() - 1 - (2 - colonBefore);
+			inputRef.current.insertText(start, ", ");
+			inputRef.current.setSelection(start + 2);
+			mention.insertItem(
+				{ denotationChar: "@", id: user.id, value: user.username },
+				true,
+				{ spaceAfterInsert: false },
+			);
+			inputRef.current.setSelection(sel.index + 3);
 		} else {
-			setCurrentMessage(
-				"<span class='h-card'>" +
-					escapeHtml(user.username) +
-					"</span>: " +
-					currentMessage,
+			mention.insertItem(
+				{ denotationChar: "@", id: user.id, value: user.username },
+				true,
 			);
 		}
-		inputRef.current?.focus();
 	};
 
 	const location = useLocation();
@@ -213,124 +244,61 @@ export const Chat = () => {
 		}
 	}, [location, navigate]);
 
-	const handleChangeNode = (el: Node, index: number) => {
-		const conversation = activeConversation?.id;
-		if (el instanceof HTMLImageElement) {
-			(async function () {
-				let attachment;
-				if (el.src.startsWith("http")) {
-					let mime = "image/*";
-					let size = null;
-					try {
-						// Unfortunately this requires CORS and there is no way to get this data from the HTMLImageElement
-						// We also don't compute hashes, which we could if the fetch works but otherwise can't
-						const response = await fetch(el.src, { method: "HEAD" });
-						mime = response.headers.get("content-type");
-						size = response.headers.get("content-length");
-					} catch {}
-					attachment = new borogove.ChatAttachment(
-						el.src.split("/").pop(),
-						mime,
-						size,
-						[el.src],
-						[],
-					);
-				} else {
-					const response = await fetch(el.src);
-					const blob = await response.blob();
-					const file = new File([blob], "data", { type: blob.type });
-					setAttachmentProgress(true);
-					attachment = await snikketService.prepareAttachment(file);
-					setAttachmentProgress(false);
-				}
-				attachments[conversation] = (attachments[conversation] || []).concat([
-					{ attachment: attachment, uri: el.src },
-				]);
-				setAttachments({ ...attachments });
-			})();
-			return "";
-		} else if (
-			el instanceof HTMLDivElement &&
-			(el.className.match(/__/) ||
-				el.attributes.length < 1 ||
-				!!el.style.whiteSpaceCollapse)
-		) {
-			return (
-				(index > 0 ? "<br>" : "") +
-				Array.from(el.childNodes)
-					.map(handleChangeNode)
-					.join("")
-					.replace("\n", "")
-			);
-		} else if (
-			el instanceof HTMLSpanElement &&
-			(el.className.match(/__/) ||
-				el.attributes.length < 1 ||
-				!!el.style.whiteSpaceCollapse)
-		) {
-			return Array.from(el.childNodes).map(handleChangeNode).join("");
-		} else if (el instanceof Element) {
-			const outer = el.outerHTML;
-			const startTag = outer.substring(0, outer.indexOf(">") + 1);
-			const hasEndTag = outer.endsWith(
-				"</" + el.nodeName.toLocaleLowerCase() + ">",
-			);
-			return (
-				startTag +
-				Array.from(el.childNodes).map(handleChangeNode).join("") +
-				(hasEndTag ? "</" + el.nodeName.toLowerCase() + ">" : "")
-			);
-		} else {
-			return new XMLSerializer().serializeToString(el);
-		}
+	const updateSendDisabled = () => {
+		const newValue =
+			(inputRef.current?.getLength() || 0) < 2 &&
+			(attachments[activeConversation?.id] || []).length === 0;
+		if (newValue !== sendDisabled) setSendDisabled(newValue);
 	};
 
-	const handleChange = (
-		innerHTML: string,
-		textContent: string,
-		innerText: string,
-		content: NodeList,
-	) => {
-		// NOTE: innerHTML sometimes has trailing <br> or is just <br> when it should be blank
-		// Send typing indicator to the active conversation
-		// You can call this method on each onChange event
-		// because sendTyping method can throttle sending this event
-		// So typing event will not be send to often to the server
-		// NOTE: \u002b is a silly hack to work around https://github.com/chatscope/chat-ui-kit-react/issues/136
-		let html = "";
-		content.forEach((el, index) => {
-			html += handleChangeNode(el, index);
-		});
-		// Unfortunately it seems chrome sticks your cursor at the end due to the following
-		// if you shift+enter in the middle
-		html = html.replace(/^\u200b|\u200b$/, "").replace(/\n/, "<br>");
-		setCurrentMessage(html === "<br>" ? "" : html);
+	const handleChange = () => {
+		updateSendDisabled();
 		sendTyping({
-			conversationId: activeConversation?.id,
+			conversationId: activeConversation.id,
 			isTyping: true,
 			userId: currentUser.id,
-			content: textContent, // Note! Most often you don't want to send what the user types, as this can violate his privacy!
+			content: inputRef.current?.getText(),
 			throttle: true,
 		});
 	};
 
-	const handleSend = (
-		innerHTML: string,
-		textContent: string,
-		innerText: string,
-		content: NodeList,
-	) => {
-		const isPlainText = Array.from(content).every(
-			(node) =>
-				node.nodeName === "#text" ||
-				node.nodeName === "BR" ||
-				(node instanceof HTMLSpanElement && node.className === "h-card"),
-		);
+	const getXHTML = () => {
+		const html = inputRef.current.getSemanticHTML().replace(/&nbsp;/, " "); // Quill replaces *every* space with nbsp...
+		const doc = new DOMParser().parseFromString(html, "text/html");
+		for (const vcard of doc.querySelectorAll<HTMLElement>(".v-card")) {
+			if (vcard.children.length === 1) {
+				const child = vcard.children[0] as HTMLElement;
+				child.attributes.removeNamedItem("contenteditable");
+				if (
+					child.tagName.toLowerCase() == "span" &&
+					child.attributes.length < 1
+				) {
+					vcard.innerText = child.innerText;
+				}
+			}
+		}
+		return new XMLSerializer().serializeToString(doc);
+	};
 
-		const body = (isPlainText ? innerText : innerHTML)
-			.replace(/\n$/, "")
-			.replace(/^\u200b|\u200b$/, "");
-		const attaches = attachments[activeConversation?.id] || [];
+	const clearAttachments = useCallback(() => {
+		const conversation = activeConversation?.id;
+		if (!conversation) return;
+		for (const attachment of attachments[conversation] || []) {
+			URL.revokeObjectURL(attachment.uri);
+		}
+		setAttachments({ ...attachments, [conversation]: [] });
+		setAttachmentProgress(false);
+	}, [activeConversation, attachments, setAttachments, setAttachmentProgress]);
+
+	const handleSend = useCallback(() => {
+		const isPlainText = inputRef.current
+			.getContents()
+			.ops.every((op) => !op.attributes && typeof op.insert !== "object");
+
+		const body = isPlainText
+			? inputRef.current.getText().replace(/\n$/, "")
+			: getXHTML();
+		const attaches = attachments[activeConversation.id] || [];
 		if (body.length < 1 && attaches.length < 1) return;
 		const message = new ChatMessage({
 			id: uuidv7(),
@@ -356,7 +324,6 @@ export const Chat = () => {
 				message,
 				conversationId: activeConversation.id,
 			});
-			setCurrentMessage("");
 			setEditing(null);
 		} else {
 			sendMessage({
@@ -367,9 +334,10 @@ export const Chat = () => {
 			});
 		}
 
+		inputRef.current.setText("");
 		clearAttachments();
 		setReplyTo(null);
-	};
+	}, [editing, activeConversation, attachments, setReplyTo, clearAttachments]);
 
 	const handleAttach = () => {
 		const conversation = activeConversation?.id;
@@ -407,16 +375,6 @@ export const Chat = () => {
 				(attachment) => attachment.uri !== toRemove.uri,
 			),
 		});
-	};
-
-	const clearAttachments = () => {
-		const conversation = activeConversation?.id;
-		if (!conversation) return;
-		for (const attachment of attachments[conversation] || []) {
-			URL.revokeObjectURL(attachment.uri);
-		}
-		setAttachments({ ...attachments, [conversation]: [] });
-		setAttachmentProgress(false);
 	};
 
 	const attachmentContent = (attachment, size?) => {
@@ -458,12 +416,6 @@ export const Chat = () => {
 			m.contentType === MessageContentType.TextPlain
 				? escapeHtml(m.content.body)
 				: DOMPurify.sanitize(m.content.body);
-		handleChange(
-			content,
-			"",
-			"",
-			new DOMParser().parseFromString(content, "text/html").childNodes,
-		);
 		attachments[activeConversation?.id] = (m.data?.attachments || []).map(
 			(attachment) => ({ attachment: attachment, uri: attachment.uris[0] }),
 		);
@@ -471,6 +423,9 @@ export const Chat = () => {
 		setReplyTo(chatMessageFromSnikketMessage(m.data?.replyToMessage));
 		setSelectedThread(m.data?.threadId);
 		setEditing(m.data?.localId ?? m.id);
+		inputRef.current.clipboard.dangerouslyPasteHTML(content);
+		inputRef.current.focus();
+		inputRef.current.setSelection(inputRef.current.getLength());
 	};
 
 	const messageContent = (
@@ -636,6 +591,7 @@ export const Chat = () => {
 		}
 	};
 
+	updateSendDisabled();
 	const [atBottom, setAtBottom] = useState(true);
 	const onMessagesRangeChanged = (range) => {
 		activeConversation.data = {
@@ -815,6 +771,7 @@ export const Chat = () => {
 									photoUri={getUser(g.sender?.id)?.avatar}
 									placeholderUri={getUser(g.sender?.id)?.data?.placeholderUri}
 									displayName={getUser(g.sender?.id)?.username}
+									onMouseDown={(e) => e.preventDefault()}
 									onClick={() => avatarClick(g)}
 								/>
 							)}
@@ -1169,7 +1126,7 @@ export const Chat = () => {
 						<Button
 							onClick={() => {
 								setEditing(null);
-								setCurrentMessage("");
+								inputRef.current.setText("");
 								clearAttachments();
 							}}
 						>
@@ -1177,44 +1134,43 @@ export const Chat = () => {
 						</Button>
 					)}
 				</div>
-				<div style={{ display: "flex", flexDirection: "row" }}>
-					<Button
-						onClick={() => setSelectedThread(uuidv7())}
-						border
-						title="Thread to send this message to, tap to start new"
-						style={{ fontSize: "1rem" }}
-						icon={
-							<img
-								src={
-									currentThread[activeConversation?.id]
-										? borogove.Identicon.svg(
-												currentThread[activeConversation?.id],
-											)
-										: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"
-								}
-								alt="Thread icon"
-								style={{ width: "1em", height: "1em" }}
-							/>
-						}
-					/>
-					<MessageInput
+				<div
+					style={{ display: "flex", flexDirection: "row" }}
+					className="cs-message-input"
+				>
+					<div className="cs-message-input__tools">
+						<Button
+							onClick={() => setSelectedThread(uuidv7())}
+							border
+							title="Thread to send this message to, tap to start new"
+							style={{ fontSize: "1rem" }}
+							icon={
+								<img
+									src={
+										currentThread[activeConversation?.id]
+											? borogove.Identicon.svg(
+													currentThread[activeConversation?.id],
+												)
+											: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"
+									}
+									alt="Thread icon"
+									style={{ width: "1em", height: "1em" }}
+								/>
+							}
+						/>
+						<AttachmentButton onClick={handleAttach} />
+					</div>
+					<Quill
+						className="cs-message-input__content-editor-wrapper"
 						ref={inputRef}
-						fancyScroll={false}
-						autoFocus={true}
-						key={"MessageInput" + activeConversation?.id}
-						value={currentMessage || "\u200b"}
-						onChange={handleChange}
-						sendDisabled={
-							currentMessage.length === 0 &&
-							(attachments[activeConversation?.id] || []).length === 0
-						}
-						sendOnReturnDisabled={!enterIsSend}
-						onSend={handleSend}
-						onAttachClick={handleAttach}
-						attachButton={true}
+						toolbar={richTextToolbar}
+						onTextChange={handleChange}
+						enterIsSend={enterIsSend && handleSend}
 						placeholder="Send message"
-						style={{ flex: 1, borderTop: 0, flexShrink: "initital" }}
 					/>
+					<div className="cs-message-input__tools">
+						<SendButton onClick={handleSend} disabled={sendDisabled} />
+					</div>
 				</div>
 			</div>
 		</ChatContainer>
