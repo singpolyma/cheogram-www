@@ -17,7 +17,6 @@ export default defineConfig([
 			globals: { ...globals.browser, ...globals.serviceworker },
 		},
 		rules: {
-			"@typescript-eslint/no-unused-expressions": "off",
 			"no-unused-vars": "off", // redundant vs @typscript no-unused
 			"no-undef": "off", // redundant vs typscript
 			"react/no-unknown-property": "off", // redundant vs typescript

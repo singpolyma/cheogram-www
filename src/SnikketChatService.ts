@@ -848,7 +848,7 @@ export class SnikketChatService implements IChatService {
 						if (m) conversation.data.jumpToIndex = idx;
 					});
 				delete conversation.data.scrollRange;
-				callback ? callback() : this.doStateUpdate();
+				(callback ? callback : this.doStateUpdate)();
 			})
 			.catch((e) => {
 				console.error("XYZZY err", e);
