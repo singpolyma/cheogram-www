@@ -77,7 +77,6 @@ export const Chats = () => {
 		setActiveConversation,
 		service,
 		getConversation,
-		removeMessagesFromConversation,
 	} = useChat();
 
 	const navigate = useNavigate();
@@ -96,7 +95,6 @@ export const Chats = () => {
 		});
 	}, []);
 
-	const previousConversation = useRef(null);
 	const [showSidebar, setShowSidebar] = useState(true);
 	const [showRightSidebar, setShowRightSidebar] = useState(false);
 
@@ -139,25 +137,6 @@ export const Chats = () => {
 	}, [showRightSidebar]);
 
 	useEffect(() => {
-		if (
-			previousConversation.current &&
-			activeConversation?.id !== previousConversation.current.id
-		) {
-			const prevData = previousConversation.current.data || {};
-			delete prevData.jumpToIndex;
-			prevData?.chat?.setActive(false, prevData?.currentThread);
-			if (
-				Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) <
-				2
-			) {
-				delete prevData.scrollRange;
-				prevData.loadedToEnd = false;
-				removeMessagesFromConversation(previousConversation.current.id);
-			}
-		}
-
-		previousConversation.current = activeConversation;
-
 		if (didNav) return;
 		if (location.pathname.endsWith("/search") && !activeConversation) return;
 

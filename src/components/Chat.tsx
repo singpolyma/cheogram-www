@@ -149,6 +149,22 @@ export const Chat = () => {
 		setReplyTo(null);
 		inputRef.current?.setContents(activeConversation?.data?.draft);
 		setEditChatName(false);
+
+		return () => {
+			if (!activeConversation) return;
+
+			const prevData = activeConversation.data || {};
+			delete prevData.jumpToIndex;
+			prevData?.chat?.setActive(false, prevData?.currentThread);
+			if (
+				Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) <
+				2
+			) {
+				delete prevData.scrollRange;
+				prevData.loadedToEnd = false;
+				removeMessagesFromConversation(activeConversation.id);
+			}
+		};
 	}, [activeConversation]);
 
 	useEffect(() => {
