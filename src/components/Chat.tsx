@@ -115,6 +115,7 @@ export const Chat = () => {
 	const [messageMenus, setMessageMenus] = useState({});
 	const [editChatName, setEditChatName] = useState(false);
 	const [sendDisabled, setSendDisabled] = useState(true);
+	const [atBottom, setAtBottom] = useState(true);
 	const previousConversation = useRef(null);
 	const currentlyShowing = useRef([]);
 	const inputRef = useRef<QuillInner>();
@@ -122,6 +123,7 @@ export const Chat = () => {
 	const messageList = useRef(null);
 
 	useEffect(() => {
+		setAtBottom(!activeConversation?.data?.jumpToIndex);
 		if (
 			activeConversation &&
 			(currentMessages.length < 1 ||
@@ -609,7 +611,6 @@ export const Chat = () => {
 	};
 
 	updateSendDisabled();
-	const [atBottom, setAtBottom] = useState(true);
 	const onMessagesRangeChanged = (range) => {
 		activeConversation.data = {
 			...activeConversation?.data,
