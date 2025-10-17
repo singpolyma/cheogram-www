@@ -33,6 +33,7 @@ import {
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { Virtuoso } from "react-virtuoso";
+import { useEffectEvent } from "../util";
 
 import * as borogove from "borogove";
 
@@ -51,16 +52,17 @@ export const SearchMessages = () => {
 	const [messageMenus, setMessageMenus] = useState({});
 	const [searchMessageResults, setSearchMessageResults] = useState([]);
 	const debouncedSearch = useDebounce(searchParams.get("q"), 300);
-	useEffect(() => {
-		if (debouncedSearch) {
+	const doSearch = useEffectEvent(() => {
+		const search = searchParams.get("q");
+		if (search) {
 			let results = [];
 			// TODO: what about sqlite persistence?
 			(persistence as borogove.persistence.IDB).searchMessages(
 				snikketService.accountId(),
 				null,
-				debouncedSearch,
+				search,
 				(q, message) => {
-					if (q !== debouncedSearch || !message) return false;
+					if (q !== search || !message) return false;
 					const m = snikketService.useMessage(message);
 					const group = new MessageGroupData({
 						id: snikketService.storage.groupIdGenerator(),
@@ -78,6 +80,9 @@ export const SearchMessages = () => {
 				},
 			);
 		}
+	});
+	useEffect(() => {
+		doSearch();
 	}, [debouncedSearch]);
 
 	const messageContent = (

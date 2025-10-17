@@ -52,6 +52,7 @@ import {
 import {
 	useChat,
 	ChatMessage,
+	Conversation,
 	MessageContentType,
 	MessageDirection,
 	MessageStatus,
@@ -64,6 +65,7 @@ import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { SettingsContext } from "./Settings";
 import { Virtuoso } from "react-virtuoso";
 import Fuse from "fuse.js";
+import { useEffectEvent } from "../util";
 
 import * as borogove from "borogove";
 
@@ -121,24 +123,22 @@ export const Chat = () => {
 	const messageListContainer = useRef(null);
 	const messageList = useRef(null);
 
-	useEffect(() => {
-		setAtBottom(!activeConversation?.data?.jumpToIndex);
+	const newActiveConversation = useEffectEvent((conversation: Conversation) => {
+		setAtBottom(!conversation?.data?.jumpToIndex);
 		if (
-			activeConversation &&
+			conversation &&
 			(currentMessages.length < 1 ||
-				(activeConversation.data?.loadedToEnd && currentMessages.length < 50))
+				(conversation.data?.loadedToEnd && currentMessages.length < 50))
 		) {
-			snikketService.loadMessagesBefore(activeConversation.id);
+			snikketService.loadMessagesBefore(conversation.id);
 		}
-		const upTo = activeConversation?.data?.chat?.readUpTo();
+		const upTo = conversation?.data?.chat?.readUpTo();
 		setReadUpTo(
-			upTo !== activeConversation?.data?.chat?.lastMessageId()
-				? upTo
-				: undefined,
+			upTo !== conversation?.data?.chat?.lastMessageId() ? upTo : undefined,
 		);
-		activeConversation?.data?.chat?.setActive(
+		conversation?.data?.chat?.setActive(
 			true,
-			activeConversation?.data?.currentThread,
+			conversation?.data?.currentThread,
 		);
 		setReactionPopovers({});
 		setMessageMenus({});
@@ -147,23 +147,27 @@ export const Chat = () => {
 			setEditing(null);
 		}
 		setReplyTo(null);
-		inputRef.current?.setContents(activeConversation?.data?.draft);
+		inputRef.current?.setContents(conversation?.data?.draft);
 		setEditChatName(false);
+	});
+
+	const cleanupConversation = useEffectEvent((conversation: Conversation) => {
+		const prevData = conversation.data || {};
+		delete prevData.jumpToIndex;
+		prevData?.chat?.setActive(false, prevData?.currentThread);
+		if (Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) < 2) {
+			delete prevData.scrollRange;
+			prevData.loadedToEnd = false;
+			removeMessagesFromConversation(conversation.id);
+		}
+	});
+
+	useEffect(() => {
+		newActiveConversation(activeConversation);
 
 		return () => {
 			if (!activeConversation) return;
-
-			const prevData = activeConversation.data || {};
-			delete prevData.jumpToIndex;
-			prevData?.chat?.setActive(false, prevData?.currentThread);
-			if (
-				Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) <
-				2
-			) {
-				delete prevData.scrollRange;
-				prevData.loadedToEnd = false;
-				removeMessagesFromConversation(activeConversation.id);
-			}
+			cleanupConversation(activeConversation);
 		};
 	}, [activeConversation]);
 
@@ -350,6 +354,10 @@ export const Chat = () => {
 		setReplyTo,
 		clearAttachments,
 		currentThread,
+		currentUser,
+		replyTo,
+		sendMessage,
+		snikketService,
 	]);
 
 	const handleAttach = () => {
@@ -617,6 +625,7 @@ export const Chat = () => {
 		if (atBottom !== stillAtBottom) setAtBottom(stillAtBottom);
 	};
 
+	const lastMessage = currentMessages.slice(-1)?.[0]?.messages;
 	useEffect(() => {
 		if (atBottom) {
 			(async () => {
@@ -624,7 +633,7 @@ export const Chat = () => {
 				messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
 			})();
 		}
-	}, [currentMessages.slice(-1)?.[0]?.messages, atBottom]);
+	}, [lastMessage, atBottom, waitForImagesLoaded]);
 
 	// Navigated here by URL by the state hasn't been updated yet
 	if (!activeConversation) return <div />;

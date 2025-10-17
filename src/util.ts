@@ -1,4 +1,5 @@
 import { href as rhref } from "react-router";
+import { useRef, useCallback, useEffect } from "react";
 
 export const href = (
 	template: string,
@@ -12,3 +13,19 @@ export const href = (
 	const url = rhref(template, escapedParams);
 	return url + (query ? "?" + query : "");
 };
+
+export function useEffectEvent<T extends (...args: unknown[]) => unknown>(
+	fn: T,
+): T {
+	const ref = useRef(fn);
+
+	// Keep the latest function in ref
+	useEffect(() => {
+		ref.current = fn;
+	});
+
+	// Return a stable function that always calls the latest version
+	return useCallback((...args: Parameters<T>) => {
+		return ref.current(...args);
+	}, []) as T;
+}

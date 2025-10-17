@@ -32,7 +32,7 @@ export const Accounts = () => {
 
 	useEffect(() => {
 		persistence.set("ui#selectedAccount", params.accountId);
-	}, [params.accountId]);
+	}, [params.accountId, persistence]);
 
 	const accountsUnread = Object.fromEntries(
 		Object.keys(accounts).map((accountId) => [
@@ -156,7 +156,7 @@ export const Accounts = () => {
 						typingThrottleTime: 500,
 						typingDebounceTime: 30000,
 						debounceTyping: true,
-						autoDraft: AutoDraft.None
+						autoDraft: AutoDraft.None,
 					}}
 				>
 					<Outlet context={persistence} />

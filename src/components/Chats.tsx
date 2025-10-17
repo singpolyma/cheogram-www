@@ -53,12 +53,13 @@ import {
 	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
 
-import { useChat } from "@chatscope/use-chat";
+import { Conversation as ConversationData, useChat } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
 import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
+import { useEffectEvent } from "../util";
 
 import * as borogove from "borogove";
 
@@ -86,73 +87,76 @@ export const Chats = () => {
 	const [audioTracks, setAudioTracks] = useState([]);
 	useEffect(() => {
 		window.addEventListener("call-audio-track", (e: CustomEvent) => {
-			setAudioTracks(audioTracks.concat(e.detail));
+			setAudioTracks((audioTracks) => audioTracks.concat(e.detail));
 			e.detail.track.addEventListener("ended", () => {
-				setAudioTracks(
+				setAudioTracks((audioTracks) =>
 					audioTracks.filter((item) => item.track.id === e.detail.track.id),
 				);
 			});
 		});
 	}, []);
 
-	const [showSidebar, setShowSidebar] = useState(true);
-	const [showRightSidebar, setShowRightSidebar] = useState(false);
-
 	const params = useParams();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const location = useLocation();
-	let didNav = false;
-	useEffect(() => {
-		const chatId = params.chatId === "" ? null : params.chatId;
-		if (chatId === activeConversation?.id) return;
 
-		didNav = true;
-		if (chatId === null || chatId === undefined) {
-			setActiveConversation(null);
-			setShowSidebar(true);
-		} else {
-			snikketService.jumpTo(chatId, null, null);
+	const [showSidebar, setShowSidebar] = useState(true);
+	const [showRightSidebar, setShowRightSidebar] = useState(
+		location.pathname.endsWith("/details"),
+	);
+
+	const updateActiveConversation = useEffectEvent((chatId: string) => {
+		if (chatId !== activeConversation?.id) {
+			if (chatId === null || chatId === undefined) {
+				setActiveConversation(null);
+				setShowSidebar(true);
+			} else {
+				snikketService.jumpTo(chatId, null, null);
+			}
 		}
-	}, [params.chatId]);
-
+	});
 	useEffect(() => {
 		if (location.pathname.endsWith("/details") && !showRightSidebar) {
-			didNav = true;
 			setShowRightSidebar(true);
 		} else if (!location.pathname.endsWith("/details") && showRightSidebar) {
-			didNav = true;
 			setShowRightSidebar(false);
 		}
-	}, [location]);
 
+		const chatId = params.chatId === "" ? null : params.chatId;
+		updateActiveConversation(chatId);
+	}, [
+		location,
+		showRightSidebar,
+		params.chatId,
+		navigate,
+		searchParams,
+		setActiveConversation,
+		snikketService,
+	]);
+
+	const firstRender = useRef(true);
+	const updateUrl = useEffectEvent(
+		(activeConversation: ConversationData, showRightSidebar: boolean) => {
+			if (location.pathname.endsWith("/search") && !activeConversation) return;
+			let path = href("/accounts/:accountId/chats/:chatId", {
+				accountId: snikketService.accountId(),
+				chatId: activeConversation?.id || "",
+			});
+			if (showRightSidebar && activeConversation) path += "/details";
+			if (searchParams.size > 0) path += "?" + searchParams;
+			if (location.pathname + location.search !== path) navigate(path);
+		},
+	);
 	useEffect(() => {
-		if (didNav) return;
-
-		if (showRightSidebar) {
-			if (!location.pathname.endsWith("/details")) navigate("./details");
-		} else {
-			if (location.pathname.endsWith("/details"))
-				navigate(location.pathname.replace(/\/details$/, ""));
+		if (firstRender.current) {
+			firstRender.current = false;
+			return;
 		}
-	}, [showRightSidebar]);
-
-	useEffect(() => {
-		if (didNav) return;
-		if (location.pathname.endsWith("/search") && !activeConversation) return;
-
 		if (activeConversation) {
 			setShowSidebar(false);
-			setShowRightSidebar(false);
 		}
-
-		let path = href("/accounts/:accountId/chats/:chatId", {
-			accountId: snikketService.accountId(),
-			chatId: activeConversation?.id || "",
-		});
-		if (showRightSidebar && activeConversation) path += "/details";
-		if (searchParams.size > 0) path += "?" + searchParams;
-		navigate(path);
-	}, [activeConversation]);
+		updateUrl(activeConversation, showRightSidebar);
+	}, [activeConversation, showRightSidebar, setShowSidebar]);
 
 	const debouncedSearch = useDebounce(searchParams.get("q"), 300);
 	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
@@ -198,7 +202,7 @@ export const Chats = () => {
 				});
 			}
 		},
-		[scanQRCode],
+		[scanQRCode, setSearchParams],
 	);
 
 	const logout = () => {
@@ -258,12 +262,16 @@ export const Chats = () => {
 		],
 	});
 
-	useEffect(() => {
-		if (debouncedSearch) {
-			snikketService.findAvailableChats(debouncedSearch, (q, chats) => {
-				if (debouncedSearch === q) setAvailableChats({ q: q, chats: chats });
+	const searchChats = useEffectEvent(() => {
+		const search = searchParams.get("q");
+		if (search) {
+			snikketService.findAvailableChats(search, (q, chats) => {
+				if (search === q) setAvailableChats({ q: q, chats: chats });
 			});
 		}
+	});
+	useEffect(() => {
+		searchChats();
 	}, [debouncedSearch]);
 
 	const ringbackTimer = useRef(null);
@@ -329,7 +337,7 @@ export const Chats = () => {
 		}, duration);
 	};
 
-	const playRingback = () => {
+	const playRingback = useCallback(() => {
 		if (
 			!outgoingCall ||
 			outgoingCall.data.chat.callStatus() !== borogove.CallStatus.Outgoing
@@ -375,11 +383,20 @@ export const Chats = () => {
 		ringbackTimer.current = setTimeout(() => {
 			playRingback();
 		}, duration * 1.5);
-	};
+	}, [outgoingCall]);
 
-	if (outgoingCall && !ringbackTimer.current) {
-		playRingback();
-	}
+	useEffect(() => {
+		if (outgoingCall) {
+			playRingback();
+		}
+
+		return () => {
+			if (ringbackTimer.current) {
+				clearTimeout(ringbackTimer.current);
+				ringbackTimer.current = null;
+			}
+		};
+	}, [outgoingCall, playRingback]);
 
 	const activeConversationInfo =
 		activeConversation && conversationInfo(activeConversation);

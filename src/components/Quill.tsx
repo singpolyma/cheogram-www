@@ -216,7 +216,7 @@ export const Quill = forwardRef(
 				}
 				container.innerHTML = "";
 			};
-		}, [fwdRef]);
+		}, [fwdRef, placeholder]);
 
 		return <div {...rest} ref={containerRef}></div>;
 	},
