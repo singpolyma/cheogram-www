@@ -1,9 +1,10 @@
 import Info from "unplugin-info/vite";
+import eslint from "vite-plugin-eslint";
 import react from "@vitejs/plugin-react";
+import sri from "vite-plugin-sri-gen";
 import { VitePWA } from "vite-plugin-pwa";
 import { compression } from "vite-plugin-compression2";
 import { defineConfig, loadEnv } from "vite";
-import eslint from "vite-plugin-eslint";
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), "");
@@ -54,6 +55,9 @@ export default defineConfig(({ mode }) => {
 						config.define["import.meta.url"] = "self.location.href";
 					},
 				},
+			}),
+			sri({
+				crossorigin: "anonymous",
 			}),
 			compression(),
 		],
