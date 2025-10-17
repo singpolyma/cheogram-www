@@ -116,7 +116,6 @@ export const Chat = () => {
 	const [editChatName, setEditChatName] = useState(false);
 	const [sendDisabled, setSendDisabled] = useState(true);
 	const [atBottom, setAtBottom] = useState(true);
-	const previousConversation = useRef(null);
 	const currentlyShowing = useRef([]);
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef(null);
@@ -130,22 +129,6 @@ export const Chat = () => {
 				(activeConversation.data?.loadedToEnd && currentMessages.length < 50))
 		) {
 			snikketService.loadMessagesBefore(activeConversation.id);
-		}
-		if (
-			previousConversation.current &&
-			activeConversation?.id !== previousConversation.current.id
-		) {
-			const prevData = previousConversation.current.data || {};
-			delete prevData.jumpToIndex;
-			prevData?.chat?.setActive(false, prevData?.currentThread);
-			if (
-				Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) <
-				2
-			) {
-				delete prevData.scrollRange;
-				prevData.loadedToEnd = false;
-				removeMessagesFromConversation(previousConversation.current.id);
-			}
 		}
 		const upTo = activeConversation?.data?.chat?.readUpTo();
 		setReadUpTo(
@@ -164,19 +147,8 @@ export const Chat = () => {
 			setEditing(null);
 		}
 		setReplyTo(null);
-		if (previousConversation.current) {
-			const txt = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
-			previousConversation.current.draft = txt ? txt : null;
-			previousConversation.current.data.draft = txt
-				? inputRef.current?.getContents()
-				: null;
-		}
 		inputRef.current?.setContents(activeConversation?.data?.draft);
-		if (activeConversation) {
-			activeConversation.draft = "";
-		}
 		setEditChatName(false);
-		previousConversation.current = activeConversation;
 	}, [activeConversation]);
 
 	useEffect(() => {
@@ -263,6 +235,12 @@ export const Chat = () => {
 			content: inputRef.current?.getText(),
 			throttle: true,
 		});
+
+		const txt = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
+		activeConversation.draft = txt ? txt : null;
+		activeConversation.data.draft = txt
+			? inputRef.current?.getContents()
+			: null;
 	};
 
 	const mentionHandler = (searchTerm, renderList, mentionChar) => {

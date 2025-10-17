@@ -1,4 +1,5 @@
 import {
+	AutoDraft,
 	ChatProvider,
 	IStorage,
 	UpdateState,
@@ -155,6 +156,7 @@ export const Accounts = () => {
 						typingThrottleTime: 500,
 						typingDebounceTime: 30000,
 						debounceTyping: true,
+						autoDraft: AutoDraft.None
 					}}
 				>
 					<Outlet context={persistence} />

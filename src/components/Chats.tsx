@@ -77,6 +77,7 @@ export const Chats = () => {
 		setActiveConversation,
 		service,
 		getConversation,
+		removeMessagesFromConversation,
 	} = useChat();
 
 	const navigate = useNavigate();
@@ -95,6 +96,7 @@ export const Chats = () => {
 		});
 	}, []);
 
+	const previousConversation = useRef(null);
 	const [showSidebar, setShowSidebar] = useState(true);
 	const [showRightSidebar, setShowRightSidebar] = useState(false);
 
@@ -137,6 +139,25 @@ export const Chats = () => {
 	}, [showRightSidebar]);
 
 	useEffect(() => {
+		if (
+			previousConversation.current &&
+			activeConversation?.id !== previousConversation.current.id
+		) {
+			const prevData = previousConversation.current.data || {};
+			delete prevData.jumpToIndex;
+			prevData?.chat?.setActive(false, prevData?.currentThread);
+			if (
+				Number.MAX_SAFE_INTEGER - (prevData?.scrollRange?.endIndex || 0) <
+				2
+			) {
+				delete prevData.scrollRange;
+				prevData.loadedToEnd = false;
+				removeMessagesFromConversation(previousConversation.current.id);
+			}
+		}
+
+		previousConversation.current = activeConversation;
+
 		if (didNav) return;
 		if (location.pathname.endsWith("/search") && !activeConversation) return;
 
@@ -212,10 +233,8 @@ export const Chats = () => {
 
 	const conversationInfo = (c) => {
 		let info = c.data.chat.preview();
-		if (c.draft) {
-			const mkText = document.createElement("div");
-			mkText.innerHTML = c.draft;
-			info = "Draft: " + mkText.textContent;
+		if (c.id !== activeConversation?.id && c.draft) {
+			info = "Draft: " + c.draft;
 		}
 		if (c.data.chat.syncing()) {
 			info = `Syncing (${c.data.chat.inSync ? "S" : "s"}${c.data.chat.livePresence() ? "L" : "l"}) ...`;
