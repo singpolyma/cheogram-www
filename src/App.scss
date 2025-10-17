@@ -462,6 +462,11 @@ div.cs-message__content {
 		height: auto;
 	}
 
+	.ql-toolbar {
+		white-space: nowrap;
+		overflow: hidden;
+	}
+
 	[contenteditable] {
 		font-size: 1rem;
 		white-space: pre-wrap;
