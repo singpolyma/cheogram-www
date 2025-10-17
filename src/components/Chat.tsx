@@ -285,7 +285,7 @@ export const Chat = () => {
 	};
 
 	const getXHTML = () => {
-		const html = inputRef.current.getSemanticHTML().replace(/&nbsp;/, " "); // Quill replaces *every* space with nbsp...
+		const html = inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
 		const doc = new DOMParser().parseFromString(html, "text/html");
 		for (const vcard of doc.querySelectorAll<HTMLElement>(".v-card")) {
 			if (vcard.children.length === 1) {
