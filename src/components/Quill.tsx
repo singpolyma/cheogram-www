@@ -266,6 +266,14 @@ class MentionBlot extends Embed {
 	static value(domNode: HTMLElement) {
 		return domNode.dataset;
 	}
+
+	html() {
+		const data = this.value();
+		const node = document.createElement("span");
+		node.className = "v-card";
+		node.innerText = data.mention.value;
+		return node.outerHTML;
+	}
 }
 
 QuillInner.register({

@@ -287,18 +287,6 @@ export const Chat = () => {
 	const getXHTML = () => {
 		const html = inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
 		const doc = new DOMParser().parseFromString(html, "text/html");
-		for (const vcard of doc.querySelectorAll<HTMLElement>(".v-card")) {
-			if (vcard.children.length === 1) {
-				const child = vcard.children[0] as HTMLElement;
-				child.attributes.removeNamedItem("contenteditable");
-				if (
-					child.tagName.toLowerCase() == "span" &&
-					child.attributes.length < 1
-				) {
-					vcard.innerText = child.innerText;
-				}
-			}
-		}
 		return new XMLSerializer().serializeToString(doc);
 	};
 
