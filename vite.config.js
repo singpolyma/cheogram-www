@@ -53,6 +53,7 @@ export default defineConfig(({ mode }) => {
 					configureCustomSWViteBuild: (config) => {
 						config.define ??= {};
 						config.define["import.meta.url"] = "self.location.href";
+						config.build.chunkSizeWarningLimit = 300000;
 					},
 				},
 			}),
@@ -62,6 +63,7 @@ export default defineConfig(({ mode }) => {
 			compression(),
 		],
 		build: {
+			chunkSizeWarningLimit: 3000000,
 			outDir: "build",
 			sourcemap: true,
 			target: "es2022",
