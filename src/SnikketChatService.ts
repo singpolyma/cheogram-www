@@ -391,7 +391,8 @@ export class SnikketChatService implements IChatService {
 			}
 
 			let updated = false;
-			this.storage.getState().messages[message.chatId()]?.forEach((g) => {
+			const groups = this.storage.getState().messages[message.chatId()] || [];
+			groups.forEach((g) => {
 				const [existingMessage, idx] = g.getMessage(message.serverId);
 				if (existingMessage && message.serverId) {
 					g.replaceMessage(chatMessage, idx as number);
@@ -409,6 +410,7 @@ export class SnikketChatService implements IChatService {
 				}
 			});
 			if (updated) {
+				this.storage.getState().messages[message.chatId()] = [...groups];
 				this.doStateUpdate();
 				return;
 			}
