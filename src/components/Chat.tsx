@@ -2,7 +2,7 @@ import * as borogove from "borogove";
 import DOMPurify from "dompurify";
 import Fuse from "fuse.js";
 import QuillInner from "quill";
-import { CircularProgress } from "@mui/material";
+import { CircularProgress, Divider } from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
@@ -489,10 +489,10 @@ export const Chat = () => {
 
 		if (!document.hidden || !document.hasFocus()) {
 			const showingMessages = currentlyShowing.current.findLast((g) =>
-				g.data?.messages?.findLast((m) => m.data.serverId),
+				g.data?.messages?.findLast((m) => m.data?.serverId),
 			)?.data?.messages;
 			const mostRecentMessage = showingMessages
-				? showingMessages.findLast((m) => m.data.serverId)?.data
+				? showingMessages.findLast((m) => m.data?.serverId)?.data
 				: null;
 			if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
 				setTimeout(async () => {
@@ -515,6 +515,15 @@ export const Chat = () => {
 			}
 		}
 	});
+
+	const itemsToList = (currentMessages || []).map((g) => ({
+		id: g.id,
+		sender: g.sender,
+		direction: g.direction,
+		messages: g.messages.flatMap((m) =>
+			m.id === readUpTo ? [m, "readUpToMarker"] : [m],
+		),
+	}));
 
 	// Navigated here by URL but the state hasn't been updated yet
 	if (!activeConversation) return <div />;
@@ -621,18 +630,18 @@ export const Chat = () => {
 					endReached={onYReachEnd}
 					rangeChanged={onMessagesRangeChanged}
 					itemsRendered={onItemsRendered}
-					firstItemIndex={Number.MAX_SAFE_INTEGER - currentMessages.length}
+					firstItemIndex={Number.MAX_SAFE_INTEGER - itemsToList.length}
 					initialTopMostItemIndex={
 						jumpTo
 							? jumpTo
 							: (activeConversation?.data?.scrollRange?.startIndex || -1) >= 0
-								? currentMessages.length -
+								? itemsToList.length -
 									(Number.MAX_SAFE_INTEGER -
 										(activeConversation?.data?.scrollRange?.startIndex || 0))
 								: { index: "LAST" }
 					}
-					data={currentMessages}
-					itemContent={(index, g) => (
+					data={itemsToList}
+					itemContent={(index, g: MessageGroupData) => (
 						<MessageGroup
 							key={g.id}
 							direction={g.direction}
@@ -653,10 +662,20 @@ export const Chat = () => {
 							<MessageGroup.Messages>
 								{g.messages.map(
 									(
-										m: ChatMessage<MessageContentType, borogove.ChatMessage>,
+										m:
+											| ChatMessage<MessageContentType, borogove.ChatMessage>
+											| "readUpToMarker",
 										mIdx,
 									) =>
-										m.data?.type === borogove.MessageType.MessageCall ? (
+										m === "readUpToMarker" ? (
+											<Divider
+												key="readUpToMarker"
+												variant="middle"
+												textAlign="center"
+											>
+												you read up to this point
+											</Divider>
+										) : m.data?.type === borogove.MessageType.MessageCall ? (
 											<CallMessage key={m.id} m={m.data} />
 										) : (
 											<MessageBubble
@@ -670,7 +689,6 @@ export const Chat = () => {
 													getUser(m.data.replyToMessage.senderId)
 												}
 												snikketService={snikketService}
-												readUpTo={readUpTo}
 												setSelectedThread={setSelectedThread}
 												setReplyTo={setReplyTo}
 												editMessage={editMessage}

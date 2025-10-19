@@ -575,7 +575,9 @@ export const Chats = () => {
 				<Sidebar position="right" className={showRightSidebar ? "active" : ""}>
 					<Button
 						icon={<FontAwesomeIcon icon={faXmark} />}
-						onClick={() => navigate(location.pathname.replace(/\/details$/, ""))}
+						onClick={() =>
+							navigate(location.pathname.replace(/\/details$/, ""))
+						}
 						style={{ float: "right" }}
 					/>
 					<h2>Chat details</h2>

@@ -118,7 +118,6 @@ export const MessageBubble = ({
 	direction,
 	isLast,
 	snikketService,
-	readUpTo,
 	setSelectedThread,
 	setReplyTo,
 	editMessage,
@@ -131,7 +130,6 @@ export const MessageBubble = ({
 	direction: MessageDirection;
 	isLast: boolean;
 	snikketService: SnikketChatService;
-	readUpTo: string;
 	setSelectedThread: (string) => void;
 	setReplyTo: (
 		m: ChatMessage<MessageContentType, borogove.ChatMessage>,
@@ -168,10 +166,9 @@ export const MessageBubble = ({
 				direction: m.direction,
 				position: "normal",
 			}}
+			id={`message:${m.id}`}
 			className={
-				(m.id === readUpTo ? "read-up-to" : m.id) +
-				" " +
-				(m.content.body.length < 25 && !m.data.replyToMessage ? "small" : "")
+				m.content.body.length < 25 && !m.data.replyToMessage ? "small" : ""
 			}
 		>
 			<Message.Header className={menu ? "active" : ""}>

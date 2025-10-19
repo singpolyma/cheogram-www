@@ -213,6 +213,10 @@ html,
 			margin-bottom: 0;
 		}
 
+		.cs-message-group__content {
+			flex: 1;
+		}
+
 		.cs-message:not(:only-child) {
 			margin: 0;
 			padding-top: 0.2em;
@@ -236,14 +240,6 @@ html,
 			* fixing that requires changing BasicStorage to not group them
 			*/
 			padding: 0.5em 0;
-		}
-
-		.read-up-to .cs-message__content {
-			background-color: color-mix(in srgb, var(--color-primary), black 10%);
-		}
-
-		.read-up-to.cs-message--outgoing .cs-message__content {
-			background-color: color-mix(in srgb, var(--color-secondary), black 10%);
 		}
 
 		button.cs-button:has(~ .u-in-reply-to) {
