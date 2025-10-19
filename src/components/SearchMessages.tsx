@@ -63,7 +63,7 @@ export const SearchMessages = () => {
 				search,
 				(q, message) => {
 					if (q !== search || !message) return false;
-					const m = snikketService.useMessage(message);
+					const m = snikketService.fromBorogove(message);
 					const group = new MessageGroupData({
 						id: snikketService.storage.groupIdGenerator(),
 						sender: m.sender,

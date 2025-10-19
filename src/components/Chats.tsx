@@ -101,9 +101,7 @@ export const Chats = () => {
 	const location = useLocation();
 
 	const [showSidebar, setShowSidebar] = useState(true);
-	const [showRightSidebar, setShowRightSidebar] = useState(
-		location.pathname.endsWith("/details"),
-	);
+	const showRightSidebar = location.pathname.endsWith("/details");
 
 	const updateActiveConversation = useEffectEvent((chatId: string) => {
 		if (chatId !== activeConversation?.id) {
@@ -116,12 +114,6 @@ export const Chats = () => {
 		}
 	});
 	useEffect(() => {
-		if (location.pathname.endsWith("/details") && !showRightSidebar) {
-			setShowRightSidebar(true);
-		} else if (!location.pathname.endsWith("/details") && showRightSidebar) {
-			setShowRightSidebar(false);
-		}
-
 		const chatId = params.chatId === "" ? null : params.chatId;
 		updateActiveConversation(chatId);
 	}, [
@@ -145,15 +137,16 @@ export const Chats = () => {
 			if (showRightSidebar && activeConversation) path += "/details";
 			if (searchParams.size > 0) path += "?" + searchParams;
 			if (location.pathname + location.search !== path) navigate(path);
+
+			if (activeConversation) {
+				setShowSidebar(false);
+			}
 		},
 	);
 	useEffect(() => {
 		if (firstRender.current) {
 			firstRender.current = false;
 			return;
-		}
-		if (activeConversation) {
-			setShowSidebar(false);
 		}
 		updateUrl(activeConversation, showRightSidebar);
 	}, [activeConversation, showRightSidebar, setShowSidebar]);
@@ -338,51 +331,58 @@ export const Chats = () => {
 	};
 
 	const playRingback = useCallback(() => {
-		if (
-			!outgoingCall ||
-			outgoingCall.data.chat.callStatus() !== borogove.CallStatus.Outgoing
-		) {
-			ringbackTimer.current = null;
-			return;
-		}
+		const play = () => {
+			if (
+				!outgoingCall ||
+				outgoingCall.data.chat.callStatus() !== borogove.CallStatus.Outgoing
+			) {
+				ringbackTimer.current = null;
+				return;
+			}
 
-		const audioContext = new AudioContext();
-		const duration = 2000; // Duration in milliseconds for each tone
-		const volume = 0.2; // Adjust the volume as needed
+			const audioContext = new AudioContext();
+			const duration = 2000; // Duration in milliseconds for each tone
+			const volume = 0.2; // Adjust the volume as needed
 
-		// Define the frequencies for the ringback tone (e.g., 440Hz and 480Hz)
-		const frequency1 = 440;
-		const frequency2 = 480;
+			// Define the frequencies for the ringback tone (e.g., 440Hz and 480Hz)
+			const frequency1 = 440;
+			const frequency2 = 480;
 
-		const gainNode = audioContext.createGain();
-		gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
+			const gainNode = audioContext.createGain();
+			gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
 
-		const oscillator1 = audioContext.createOscillator();
-		oscillator1.type = "sine";
-		oscillator1.frequency.setValueAtTime(frequency1, audioContext.currentTime);
+			const oscillator1 = audioContext.createOscillator();
+			oscillator1.type = "sine";
+			oscillator1.frequency.setValueAtTime(
+				frequency1,
+				audioContext.currentTime,
+			);
 
-		const oscillator2 = audioContext.createOscillator();
-		oscillator2.type = "sine";
-		oscillator2.frequency.setValueAtTime(frequency2, audioContext.currentTime);
+			const oscillator2 = audioContext.createOscillator();
+			oscillator2.type = "sine";
+			oscillator2.frequency.setValueAtTime(
+				frequency2,
+				audioContext.currentTime,
+			);
 
-		oscillator1.connect(gainNode);
-		oscillator2.connect(gainNode);
-		gainNode.connect(audioContext.destination);
+			oscillator1.connect(gainNode);
+			oscillator2.connect(gainNode);
+			gainNode.connect(audioContext.destination);
 
-		// Start the oscillators
-		oscillator1.start();
-		oscillator2.start();
+			// Start the oscillators
+			oscillator1.start();
+			oscillator2.start();
 
-		// Stop the oscillators and close the audio context after the duration
-		setTimeout(() => {
-			oscillator1.stop();
-			oscillator2.stop();
-			audioContext.close();
-		}, duration);
+			// Stop the oscillators and close the audio context after the duration
+			setTimeout(() => {
+				oscillator1.stop();
+				oscillator2.stop();
+				audioContext.close();
+			}, duration);
 
-		ringbackTimer.current = setTimeout(() => {
-			playRingback();
-		}, duration * 1.5);
+			ringbackTimer.current = setTimeout(play, duration * 1.5);
+		};
+		play();
 	}, [outgoingCall]);
 
 	useEffect(() => {
@@ -575,7 +575,7 @@ export const Chats = () => {
 				<Sidebar position="right" className={showRightSidebar ? "active" : ""}>
 					<Button
 						icon={<FontAwesomeIcon icon={faXmark} />}
-						onClick={() => setShowRightSidebar(false)}
+						onClick={() => navigate(location.pathname.replace(/\/details$/, ""))}
 						style={{ float: "right" }}
 					/>
 					<h2>Chat details</h2>

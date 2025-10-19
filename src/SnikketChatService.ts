@@ -522,6 +522,16 @@ export class SnikketChatService implements IChatService {
 		return this.xmppClient.accountId();
 	}
 
+	setup(
+		cb: UpdateState,
+		storage?: IStorage,
+		removeAccount: (string) => void = () => {},
+	) {
+		this.updateState = cb;
+		if (storage) this.storage = storage;
+		this.removeAccount = removeAccount;
+	}
+
 	doStateUpdate() {
 		if (this.stateTimeout) clearTimeout(this.stateTimeout);
 		this.stateTimeout = setTimeout(this.updateState, 100);
@@ -752,7 +762,7 @@ export class SnikketChatService implements IChatService {
 			?.getMessagesBefore(messageId, messageTime?.toISOString())
 			?.then((messages) => {
 				messages.reverse().forEach((message) => {
-					this.prependMessage(this.useMessage(message), conversationId);
+					this.prependMessage(this.fromBorogove(message), conversationId);
 				});
 				if (!messageId && !messageTime) conversationData.loadedToEnd = true;
 				this.loadingMessagesFor.delete(conversationId);
@@ -786,7 +796,7 @@ export class SnikketChatService implements IChatService {
 				messages.forEach((message) => {
 					if (message.versions.length < 1) {
 						this.storage.addMessage(
-							this.useMessage(message),
+							this.fromBorogove(message),
 							conversationId,
 							false,
 						);
@@ -827,6 +837,7 @@ export class SnikketChatService implements IChatService {
 			conversationId,
 			messageId,
 			messageTime,
+			chat,
 		);
 		chat
 			?.getMessagesAround(messageId, messageTime)
@@ -838,7 +849,7 @@ export class SnikketChatService implements IChatService {
 					messageTime,
 				);
 				messages.reverse().forEach((message) => {
-					this.prependMessage(this.useMessage(message), conversationId);
+					this.prependMessage(this.fromBorogove(message), conversationId);
 				});
 				this.loadingMessagesFor.delete(conversationId);
 				this.storage
@@ -897,7 +908,7 @@ export class SnikketChatService implements IChatService {
 		}
 	}
 
-	useMessage(message: borogove.ChatMessage) {
+	fromBorogove(message: borogove.ChatMessage) {
 		let status = MessageStatus.DeliveredToCloud;
 		if (message.status === borogove.MessageStatus.MessagePending)
 			status = MessageStatus.Sent;
@@ -959,6 +970,19 @@ export class SnikketChatService implements IChatService {
 		chat.bookmark();
 		this.storage.setActiveConversation(chat.chatId);
 		this.doStateUpdate();
+	}
+
+	setDraft(txt: string | null, delta: unknown) {
+		const activeConversation = this.storage.getState().activeConversation;
+		activeConversation.draft = txt ? txt : null;
+		activeConversation.data.draft = txt ? delta : null;
+	}
+
+	attachKeysToActiveConversation(data: Record<string, unknown>) {
+		const activeConversation = this.storage.getState().activeConversation;
+		for (const key of Object.keys(data)) {
+			activeConversation.data[key] = data[key];
+		}
 	}
 
 	// The ChatProvider registers callbacks with the service.

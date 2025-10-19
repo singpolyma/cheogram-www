@@ -1,20 +1,15 @@
+import * as borogove from "borogove";
+import DOMPurify from "dompurify";
+import Fuse from "fuse.js";
+import QuillInner from "quill";
+import { CircularProgress } from "@mui/material";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Mention } from "quill-mention";
+import { Quill } from "./Quill";
+import { Virtuoso } from "react-virtuoso";
+import { useNavigate, useLocation, useOutletContext } from "react-router";
 import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import { uuidv7 } from "uuidv7";
-import DOMPurify from "dompurify";
-import emojiData from "@emoji-mart/data";
-import Picker from "@emoji-mart/react";
-import { useNavigate, useLocation, useOutletContext } from "react-router";
-import { Quill } from "./Quill";
-import QuillInner from "quill";
-import { Mention } from "quill-mention";
-
-import {
-	CircularProgress,
-	Menu,
-	MenuItem,
-	ListItemIcon,
-	Popover,
-} from "@mui/material";
 import {
 	Button,
 	AttachmentButton,
@@ -29,26 +24,13 @@ import {
 	SendButton,
 	TypingIndicator,
 } from "@chatscope/chat-ui-kit-react";
-import CallMissed from "@mui/icons-material/CallMissed";
-import CallMade from "@mui/icons-material/CallMade";
-import CallReceived from "@mui/icons-material/CallReceived";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPencil,
 	faPhone,
 	faVideo,
-	faClock,
-	faCheck,
-	faCheckDouble,
-	faSquareCaretDown,
-	faPenToSquare,
-	faReply,
-	faFaceSmile,
 	faAnglesDown,
-	faShareNodes,
 	faEllipsisVertical,
 } from "@fortawesome/free-solid-svg-icons";
-
 import {
 	useChat,
 	ChatMessage,
@@ -60,27 +42,16 @@ import {
 	Sender,
 	SenderType,
 } from "@chatscope/use-chat";
+
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { MessageBubble, attachmentContent } from "./MessageBubble";
+import { CallMessage } from "./CallMessage";
 import { SettingsContext } from "./Settings";
-import { Virtuoso } from "react-virtuoso";
-import Fuse from "fuse.js";
 import { useEffectEvent } from "../util";
-
-import * as borogove from "borogove";
 
 borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
-
-function shortDateTimeOnlyToday(date: Date) {
-	const today =
-		new Date().toLocaleString([], { dateStyle: "short" }) ===
-		date.toLocaleString([], { dateStyle: "short" });
-	return date.toLocaleString([], {
-		dateStyle: today ? undefined : "short",
-		timeStyle: "short",
-	});
-}
 
 function escapeHtml(unsafe) {
 	return unsafe
@@ -113,8 +84,6 @@ export const Chat = () => {
 	const [editing, setEditing] = useState(null);
 	const [replyTo, setReplyTo] = useState(null);
 	const [readUpTo, setReadUpTo] = useState(undefined);
-	const [reactionPopovers, setReactionPopovers] = useState({});
-	const [messageMenus, setMessageMenus] = useState({});
 	const [editChatName, setEditChatName] = useState(false);
 	const [sendDisabled, setSendDisabled] = useState(true);
 	const [atBottom, setAtBottom] = useState(true);
@@ -122,6 +91,25 @@ export const Chat = () => {
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef(null);
 	const messageList = useRef(null);
+
+	const clearAttachments = () => {
+		const conversation = activeConversation ? activeConversation.id : null;
+		if (!conversation) return;
+		for (const attachment of attachments[conversation] || []) {
+			URL.revokeObjectURL(attachment.uri);
+		}
+		setAttachments({ ...attachments, [conversation]: [] });
+		setAttachmentProgress(false);
+	};
+
+	const updateSendDisabled = () => {
+		if (!activeConversation) return;
+
+		const newValue =
+			(inputRef.current?.getLength() || 0) < 2 &&
+			(attachments[activeConversation.id] || []).length === 0;
+		if (newValue !== sendDisabled) setSendDisabled(newValue);
+	};
 
 	const newActiveConversation = useEffectEvent((conversation: Conversation) => {
 		setAtBottom(!conversation?.data?.jumpToIndex);
@@ -140,8 +128,6 @@ export const Chat = () => {
 			true,
 			conversation?.data?.currentThread,
 		);
-		setReactionPopovers({});
-		setMessageMenus({});
 		if (editing) {
 			clearAttachments();
 			setEditing(null);
@@ -149,6 +135,7 @@ export const Chat = () => {
 		setReplyTo(null);
 		inputRef.current?.setContents(conversation?.data?.draft);
 		setEditChatName(false);
+		updateSendDisabled();
 	});
 
 	const cleanupConversation = useEffectEvent((conversation: Conversation) => {
@@ -180,7 +167,7 @@ export const Chat = () => {
 
 	const setSelectedThread = (threadId: string) => {
 		if (!activeConversation || !activeConversation.data) return;
-		activeConversation.data.currentThread = threadId;
+		snikketService.attachKeysToActiveConversation({ threadId });
 		activeConversation.data?.chat?.setActive(
 			true,
 			activeConversation.data?.currentThread,
@@ -239,14 +226,9 @@ export const Chat = () => {
 		}
 	}, [location, navigate]);
 
-	const updateSendDisabled = () => {
-		const newValue =
-			(inputRef.current?.getLength() || 0) < 2 &&
-			(attachments[activeConversation?.id] || []).length === 0;
-		if (newValue !== sendDisabled) setSendDisabled(newValue);
-	};
-
 	const handleChange = () => {
+		if (!activeConversation) return;
+
 		updateSendDisabled();
 		sendTyping({
 			conversationId: activeConversation.id,
@@ -257,13 +239,12 @@ export const Chat = () => {
 		});
 
 		const txt = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
-		activeConversation.draft = txt ? txt : null;
-		activeConversation.data.draft = txt
-			? inputRef.current?.getContents()
-			: null;
+		snikketService.setDraft(txt, inputRef.current?.getContents());
 	};
 
 	const mentionHandler = (searchTerm, renderList, mentionChar) => {
+		if (!activeConversation) return;
+
 		const participants =
 			activeConversation?.data?.chat?.getParticipants() || [];
 		const possibleMentions = participants.map((p) => ({
@@ -290,17 +271,9 @@ export const Chat = () => {
 		return new XMLSerializer().serializeToString(doc);
 	};
 
-	const clearAttachments = useCallback(() => {
-		const conversation = activeConversation?.id;
-		if (!conversation) return;
-		for (const attachment of attachments[conversation] || []) {
-			URL.revokeObjectURL(attachment.uri);
-		}
-		setAttachments({ ...attachments, [conversation]: [] });
-		setAttachmentProgress(false);
-	}, [activeConversation, attachments, setAttachments, setAttachmentProgress]);
+	const handleSend = () => {
+		if (!activeConversation) return;
 
-	const handleSend = useCallback(() => {
 		const isPlainText = inputRef.current
 			.getContents()
 			.ops.every((op) => !op.attributes && typeof op.insert !== "object");
@@ -347,20 +320,11 @@ export const Chat = () => {
 		inputRef.current.setText("");
 		clearAttachments();
 		setReplyTo(null);
-	}, [
-		editing,
-		activeConversation,
-		attachments,
-		setReplyTo,
-		clearAttachments,
-		currentThread,
-		currentUser,
-		replyTo,
-		sendMessage,
-		snikketService,
-	]);
+	};
 
 	const handleAttach = () => {
+		if (!activeConversation) return;
+
 		const conversation = activeConversation?.id;
 		if (!conversation) return;
 		const input = document.createElement("input");
@@ -387,6 +351,8 @@ export const Chat = () => {
 	};
 
 	const removeAttachment = (toRemove) => {
+		if (!activeConversation) return;
+
 		const conversation = activeConversation?.id;
 		if (!conversation) return;
 		URL.revokeObjectURL(toRemove.uri);
@@ -398,50 +364,20 @@ export const Chat = () => {
 		});
 	};
 
-	const attachmentContent = (attachment, size?) => {
-		if (attachment?.mime?.indexOf("image/") === 0) {
-			return (
-				<a href={attachment.uris[0]}>
-					<img
-						alt="attachment"
-						crossOrigin="anonymous"
-						src={attachment.uris[0]}
-						style={{ height: size || "15em", objectFit: "scale-down" }}
-					/>
-				</a>
-			);
-		} else if (attachment?.mime?.indexOf("audio/") === 0) {
-			return (
-				<audio
-					crossOrigin="anonymous"
-					src={attachment.uris[0]}
-					controls
-				></audio>
-			);
-		} else if (attachment?.mime?.indexOf("video/") === 0) {
-			return (
-				<video
-					crossOrigin="anonymous"
-					src={attachment.uris[0]}
-					style={{ height: size || "15em", objectFit: "scale-down" }}
-					controls
-				></video>
-			);
-		} else {
-			return <a href={attachment.uris[0]}>attachment</a>;
-		}
-	};
-
 	const editMessage = (m) => {
+		if (!activeConversation) return;
+
 		const content =
 			m.contentType === MessageContentType.TextPlain
 				? escapeHtml(m.content.body)
 				: DOMPurify.sanitize(m.content.body);
-		attachments[activeConversation?.id] = (m.data?.attachments || []).map(
-			(attachment) => ({ attachment: attachment, uri: attachment.uris[0] }),
-		);
-		setAttachments(attachments);
-		setReplyTo(chatMessageFromSnikketMessage(m.data?.replyToMessage));
+		setAttachments({
+			...attachments,
+			[activeConversation.id]: (m.data?.attachments || []).map(
+				(attachment) => ({ attachment: attachment, uri: attachment.uris[0] }),
+			),
+		});
+		setReplyTo(snikketService.fromBorogove(m.data?.replyToMessage));
 		setSelectedThread(m.data?.threadId);
 		setEditing(m.data?.localId ?? m.id);
 		inputRef.current.clipboard.dangerouslyPasteHTML(content);
@@ -449,75 +385,9 @@ export const Chat = () => {
 		inputRef.current.setSelection(inputRef.current.getLength());
 	};
 
-	const messageContent = (
-		m: ChatMessage<MessageContentType, borogove.ChatMessage>,
-	) => {
-		return [
-			m.contentType === MessageContentType.TextHtml && (
-				<Message.HtmlContent html={DOMPurify.sanitize(m.content.body)} />
-			),
-			m.contentType === MessageContentType.TextPlain && (
-				<Message.TextContent text={m.content.body} />
-			),
-			m.data?.attachments?.map((attachment) => attachmentContent(attachment)),
-		];
-	};
-
-	const renderCall = (m) => {
-		const missedCall = m.callStatus() === "retract";
-		const duration = m.callDuration();
-		return (
-			<div className="call">
-				{missedCall && <CallMissed />}
-				{!missedCall && m.isIncoming() && <CallReceived />}
-				{!missedCall && !m.isIncoming() && <CallMade />}
-				{duration && [
-					"(",
-					<time
-						key={`callDuration-${m.id}`}
-						dateTime={"PT0H" + duration.replace(/:/, "M") + "S"}
-					>
-						{duration}
-					</time>,
-					") · ",
-				]}
-				<time dateTime={m.timestamp}>
-					{new Date(m.timestamp).toLocaleString([], { timeStyle: "short" })}
-				</time>
-			</div>
-		);
-	};
-
-	const chatMessageFromSnikketMessage = (data) => {
-		if (!data) return null;
-
-		return new ChatMessage({
-			id: data.serverId || data.localId, // Sometimes we don't know the serverId of a sent message
-			status: MessageStatus.DeliveredToDevice,
-			sender: new Sender({ id: data.senderId, type: SenderType.User }),
-			direction: data.isIncoming()
-				? MessageDirection.Incoming
-				: MessageDirection.Outgoing,
-			content: { body: data.html() },
-			contentType: MessageContentType.TextHtml,
-			createdTime: new Date(data.timestamp),
-			data: data,
-		});
-	};
-
-	const toggleReaction = (m, reaction: borogove.Reaction) => {
-		const myReaction = (m.data.reactions.get(reaction.key) || []).find(
-			(r: borogove.Reaction) =>
-				activeConversation.data.chat.getParticipantDetails(r.senderId).isSelf,
-		);
-		if (myReaction) {
-			activeConversation.data.chat.removeReaction(m.data, myReaction);
-		} else {
-			activeConversation.data.chat.addReaction(m.data, reaction);
-		}
-	};
-
 	const getTypingIndicator = () => {
+		if (!activeConversation) return;
+
 		return activeConversation.typingUsers.items.map((typingUser) => {
 			const typingUserId = typingUser.userId;
 			// Check if typing user participates in the conversation
@@ -540,33 +410,6 @@ export const Chat = () => {
 		});
 	};
 
-	const renderReaction = (reaction) => {
-		return reaction.render(
-			(text) => text,
-			(alt, uri) => <img crossOrigin="anonymous" alt={alt} src={uri} />,
-		);
-	};
-
-	const canShare = (m) => {
-		return navigator.canShare && navigator.canShare(shareData(m));
-	};
-
-	const share = (m) => {
-		navigator.share(shareData(m));
-	};
-
-	const shareData = (m) => {
-		const data: ShareData = { text: m.data?.text };
-		if (m.data?.attachments?.length === 1) {
-			data.url = m.data.attachments[0].uris[0];
-		} else if (m.data?.attachments?.length > 1) {
-			for (const attach of m.data.attachments) {
-				data.text += "\n" + attach.uris[0];
-			}
-		}
-		return data;
-	};
-
 	const waitForImagesLoaded = useCallback(() => {
 		const content = messageListContainer.current;
 		if (!content) return Promise.resolve();
@@ -586,10 +429,14 @@ export const Chat = () => {
 	}, []);
 
 	const onYReachStart = () => {
+		if (!activeConversation) return;
+
 		snikketService.loadMessagesBefore(activeConversation.id);
 	};
 
 	const onYReachEnd = () => {
+		if (!activeConversation) return;
+
 		snikketService.loadMessagesAfter(activeConversation.id);
 	};
 
@@ -604,6 +451,8 @@ export const Chat = () => {
 	}
 
 	const jumpToBottom = () => {
+		if (!activeConversation) return;
+
 		if (activeConversation?.data?.loadedToEnd && messageList.current) {
 			messageList.current.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
 		} else if (activeConversation) {
@@ -612,12 +461,12 @@ export const Chat = () => {
 		}
 	};
 
-	updateSendDisabled();
 	const onMessagesRangeChanged = (range) => {
-		activeConversation.data = {
-			...activeConversation?.data,
+		if (!activeConversation) return;
+
+		snikketService.attachKeysToActiveConversation({
 			scrollRange: { ...range },
-		};
+		});
 		const stillAtBottom =
 			Number.MAX_SAFE_INTEGER -
 				(activeConversation?.data?.scrollRange?.endIndex || 0) <
@@ -635,35 +484,40 @@ export const Chat = () => {
 		}
 	}, [lastMessage, atBottom, waitForImagesLoaded]);
 
-	// Navigated here by URL by the state hasn't been updated yet
-	if (!activeConversation) return <div />;
+	useEffect(() => {
+		if (!activeConversation) return;
 
-	if (!document.hidden || !document.hasFocus()) {
-		const showingMessages = currentlyShowing.current.findLast((g) =>
-			g.data?.messages?.findLast((m) => m.data.serverId),
-		)?.data?.messages;
-		const mostRecentMessage = showingMessages
-			? showingMessages.findLast((m) => m.data.serverId)?.data
-			: null;
-		if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
-			setTimeout(async () => {
-				activeConversation.data.chat.markReadUpTo(mostRecentMessage);
-				activeConversation.data.notifications?.forEach((notif) =>
-					notif.close(),
-				);
-				activeConversation.data.notifications = [];
-				if (navigator.serviceWorker) {
-					const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-					if (serviceWorkerRegistration.getNotifications) {
-						const notifs = await serviceWorkerRegistration.getNotifications({
-							tag: snikketService.accountId() + ">" + activeConversation.id,
-						});
-						notifs.forEach((notif) => notif.close());
+		if (!document.hidden || !document.hasFocus()) {
+			const showingMessages = currentlyShowing.current.findLast((g) =>
+				g.data?.messages?.findLast((m) => m.data.serverId),
+			)?.data?.messages;
+			const mostRecentMessage = showingMessages
+				? showingMessages.findLast((m) => m.data.serverId)?.data
+				: null;
+			if (mostRecentMessage !== null && mostRecentMessage !== undefined) {
+				setTimeout(async () => {
+					activeConversation.data.chat.markReadUpTo(mostRecentMessage);
+					activeConversation.data.notifications?.forEach((notif) =>
+						notif.close(),
+					);
+					snikketService.attachKeysToActiveConversation({ notifications: [] });
+					if (navigator.serviceWorker) {
+						const serviceWorkerRegistration =
+							await navigator.serviceWorker.ready;
+						if (serviceWorkerRegistration.getNotifications) {
+							const notifs = await serviceWorkerRegistration.getNotifications({
+								tag: snikketService.accountId() + ">" + activeConversation.id,
+							});
+							notifs.forEach((notif) => notif.close());
+						}
 					}
-				}
-			}, 0);
+				}, 0);
+			}
 		}
-	}
+	});
+
+	// Navigated here by URL but the state hasn't been updated yet
+	if (!activeConversation) return <div />;
 
 	return (
 		<ChatContainer className={active && "active"}>
@@ -803,289 +657,26 @@ export const Chat = () => {
 										mIdx,
 									) =>
 										m.data?.type === borogove.MessageType.MessageCall ? (
-											renderCall(m.data)
+											<CallMessage key={m.id} m={m.data} />
 										) : (
-											<Message
-												onClick={() => setSelectedThread(m.data?.threadId)}
+											<MessageBubble
 												key={m.id}
-												model={{
-													direction: m.direction,
-													position: "normal",
-												}}
-												className={
-													(m.id === readUpTo ? "read-up-to" : m.id) +
-													" " +
-													(m.content.body.length < 25 && !m.data.replyToMessage
-														? "small"
-														: "")
+												activeConversation={activeConversation}
+												isLast={mIdx >= g.messages.length - 1}
+												currentUser={currentUser}
+												sender={getUser(g.sender?.id)}
+												parentSender={
+													m.data?.replyToMessage &&
+													getUser(m.data.replyToMessage.senderId)
 												}
-											>
-												<Message.Header
-													className={messageMenus[m.id] ? "active" : ""}
-												>
-													<Button
-														title="Open message menu"
-														icon={<FontAwesomeIcon icon={faSquareCaretDown} />}
-														onClick={(e) =>
-															setMessageMenus({
-																...messageMenus,
-																[m.id]: e.currentTarget,
-															})
-														}
-													/>
-													<Menu
-														open={!!messageMenus[m.id]}
-														anchorEl={messageMenus[m.id]}
-														onClose={() =>
-															setMessageMenus({
-																...messageMenus,
-																[m.id]: undefined,
-															})
-														}
-													>
-														<MenuItem
-															onClick={() => {
-																setReplyTo(m);
-																setSelectedThread(m.data?.threadId);
-																setMessageMenus({
-																	...messageMenus,
-																	[m.id]: undefined,
-																});
-															}}
-														>
-															<ListItemIcon>
-																<FontAwesomeIcon icon={faReply} />
-															</ListItemIcon>
-															Reply
-														</MenuItem>
-														<MenuItem
-															onClick={() => {
-																setReactionPopovers({
-																	...reactionPopovers,
-																	[m.id]: messageMenus[m.id],
-																});
-																setMessageMenus({
-																	...messageMenus,
-																	[m.id]: undefined,
-																});
-															}}
-														>
-															<ListItemIcon>
-																<FontAwesomeIcon icon={faFaceSmile} />
-															</ListItemIcon>
-															React
-														</MenuItem>
-														{m.direction === MessageDirection.Outgoing && (
-															<MenuItem
-																onClick={() => {
-																	editMessage(m);
-																	setMessageMenus({
-																		...messageMenus,
-																		[m.id]: undefined,
-																	});
-																}}
-															>
-																<ListItemIcon>
-																	<FontAwesomeIcon icon={faPenToSquare} />
-																</ListItemIcon>
-																Edit
-															</MenuItem>
-														)}
-														{canShare(m) && (
-															<MenuItem
-																onClick={() => {
-																	share(m);
-																	setMessageMenus({
-																		...messageMenus,
-																		[m.id]: undefined,
-																	});
-																}}
-															>
-																<ListItemIcon>
-																	<FontAwesomeIcon icon={faShareNodes} />
-																</ListItemIcon>
-																Share
-															</MenuItem>
-														)}
-													</Menu>
-													<Popover
-														open={!!reactionPopovers[m.id]}
-														anchorEl={reactionPopovers[m.id]}
-														onClose={() =>
-															setReactionPopovers({
-																...reactionPopovers,
-																[m.id]: undefined,
-															})
-														}
-													>
-														<Picker
-															data={emojiData}
-															maxFrequentRows={1}
-															onEmojiSelect={(emoji) => {
-																toggleReaction(
-																	m,
-																	borogove.Reaction.unicode(emoji.native),
-																);
-																setReactionPopovers({
-																	...reactionPopovers,
-																	[m.id]: undefined,
-																});
-															}}
-														/>
-													</Popover>
-												</Message.Header>
-												<Message.CustomContent>
-													{m.data?.replyToMessage && (
-														<>
-															<Button
-																title="Jump to parent"
-																icon={<FontAwesomeIcon icon={faReply} />}
-																onClick={() =>
-																	snikketService.jumpTo(
-																		activeConversation.id,
-																		m.data.replyToMessage.serverId,
-																		m.data.replyToMessage.timestamp,
-																	)
-																}
-															>
-																{
-																	getUser(m.data.replyToMessage.senderId)
-																		?.username
-																}
-															</Button>
-															<blockquote className="u-in-reply-to">
-																{messageContent(
-																	chatMessageFromSnikketMessage(
-																		m.data.replyToMessage,
-																	),
-																)}
-															</blockquote>
-														</>
-													)}
-													{messageContent(m)}
-													<div className="meta">
-														<div>
-															{m.data?.threadId && m.data?.threadIcon && (
-																<img
-																	src={m.data.threadIcon()}
-																	alt={
-																		"thread " + m.data.threadId.substring(0, 5)
-																	}
-																	className="thread"
-																/>
-															)}
-															{m.data?.timestamp &&
-																mIdx >= g.messages.length - 1 && (
-																	<time dateTime={m.data?.timestamp}>
-																		{shortDateTimeOnlyToday(
-																			new Date(m.data?.timestamp),
-																		)}
-																	</time>
-																)}
-															{m.data?.versions?.length > 0 && (
-																<FontAwesomeIcon
-																	icon={faPencil}
-																	title={
-																		"Edited " +
-																		(m.data.versions.length - 1) +
-																		" times"
-																	}
-																/>
-															)}
-															{m.direction === MessageDirection.Outgoing &&
-																m.status === MessageStatus.Pending && (
-																	<FontAwesomeIcon
-																		icon={faClock}
-																		title="Waiting..."
-																	/>
-																)}
-															{m.direction === MessageDirection.Outgoing &&
-																m.status === MessageStatus.Sent && (
-																	<FontAwesomeIcon
-																		icon={faClock}
-																		title="Sending..."
-																	/>
-																)}
-															{m.direction === MessageDirection.Outgoing &&
-																m.status === MessageStatus.DeliveredToCloud && (
-																	<FontAwesomeIcon
-																		icon={faCheck}
-																		title="Sent"
-																	/>
-																)}
-															{m.direction === MessageDirection.Outgoing &&
-																m.status ===
-																	MessageStatus.DeliveredToDevice && (
-																	<FontAwesomeIcon
-																		icon={faCheckDouble}
-																		title="Received"
-																	/>
-																)}
-															{m.direction === MessageDirection.Outgoing &&
-																m.status === MessageStatus.Seen && (
-																	<FontAwesomeIcon
-																		icon={faCheckDouble}
-																		title="Seen"
-																		style={{
-																			fill: "var(--color-primary)",
-																		}}
-																	/>
-																)}
-														</div>
-
-														{(!activeConversation ||
-															activeConversation.participants.length > 2 ||
-															g.sender?.id !== activeConversation.id) &&
-															mIdx >= g.messages.length - 1 &&
-															g.direction === MessageDirection.Incoming && (
-																<div className="v-card sender">
-																	{getUser(g.sender?.id)?.username}
-																</div>
-															)}
-													</div>
-												</Message.CustomContent>
-												<Message.Footer className="reactions">
-													{activeConversation &&
-														[...(m.data?.reactions?.entries() || [])].map(
-															([key, reactions]) => (
-																<Button
-																	border
-																	onClick={() =>
-																		toggleReaction(
-																			m,
-																			reactions.find(
-																				(r) => r.senderId === currentUser.id,
-																			) || reactions[0],
-																		)
-																	}
-																	key={m.id + ":reaction:" + key}
-																	className={
-																		reactions.find(
-																			(r) => r.senderId === currentUser.id,
-																		)
-																			? "reaction mine"
-																			: "reaction"
-																	}
-																	title={reactions
-																		.map(
-																			(r) =>
-																				activeConversation.data.chat.getParticipantDetails(
-																					r.senderId,
-																				).displayName +
-																				" @ " +
-																				shortDateTimeOnlyToday(
-																					new Date(r.timestamp),
-																				),
-																		)
-																		.join("\n")}
-																>
-																	{renderReaction(reactions[0])}{" "}
-																	{" " + reactions.length}
-																</Button>
-															),
-														)}
-												</Message.Footer>
-											</Message>
+												snikketService={snikketService}
+												readUpTo={readUpTo}
+												setSelectedThread={setSelectedThread}
+												setReplyTo={setReplyTo}
+												editMessage={editMessage}
+												m={m}
+												direction={g.direction}
+											/>
 										),
 								)}
 							</MessageGroup.Messages>

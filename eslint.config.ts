@@ -22,7 +22,6 @@ export default defineConfig([
 			"no-unused-vars": "off", // redundant vs @typscript no-unused
 			"no-undef": "off", // redundant vs typscript
 			"react/no-unknown-property": "off", // redundant vs typescript
-			"react-hooks/immutability": "off", // We mutate activeConversation.data which comes from the useChat hook
 			"no-empty": "off",
 		},
 		settings: {

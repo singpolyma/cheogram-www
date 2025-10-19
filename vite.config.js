@@ -16,7 +16,11 @@ export default defineConfig(({ mode }) => {
 						(await git.raw(["describe", "--always"])).trim(),
 				},
 			}),
-			react(),
+			react({
+				babel: {
+					plugins: [["babel-plugin-react-compiler", { target: "18" }]],
+				},
+			}),
 			eslint({ failOnError: false }),
 			VitePWA({
 				srcDir: "src",

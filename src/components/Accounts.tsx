@@ -79,15 +79,17 @@ export const Accounts = () => {
 			if (!accounts[accountId]?.service)
 				throw "Cannot get service without account";
 
-			accounts[accountId].service.removeAccount = (accountId: string) => {
-				delete accounts[accountId];
-				setAccounts({ ...accounts });
-			};
-			accounts[accountId].service.storage = storage;
-			accounts[accountId].service.updateState = () => {
-				updateState();
-				setAccounts({ ...accounts });
-			};
+			accounts[accountId].service.setup(
+				() => {
+					updateState();
+					setAccounts({ ...accounts });
+				},
+				storage,
+				(accountId: string) => {
+					delete accounts[accountId];
+					setAccounts({ ...accounts });
+				},
+			);
 			return accounts[accountId].service;
 		},
 		[accounts, setAccounts],
@@ -95,9 +97,9 @@ export const Accounts = () => {
 
 	if (!account) {
 		for (const accountId of Object.keys(accounts)) {
-			accounts[accountId].service.updateState = () => {
+			accounts[accountId].service.setup(() => {
 				setAccounts({ ...accounts });
-			};
+			});
 		}
 	}
 

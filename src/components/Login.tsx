@@ -52,7 +52,7 @@ export const Login = () => {
 	const login = (accountId: string) => {
 		const theAccount =
 			accounts[accountId] || newAccount(accountId, idbp, persistence);
-		theAccount.service.updateState = () => setUpdate(new Date().getTime());
+		theAccount.service.setup(() => setUpdate(new Date().getTime()));
 		setAccount(theAccount);
 		setAccounts({ ...accounts, [accountId]: theAccount });
 	};
