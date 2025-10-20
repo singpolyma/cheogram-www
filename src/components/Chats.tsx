@@ -100,14 +100,13 @@ export const Chats = () => {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const location = useLocation();
 
-	const [showSidebar, setShowSidebar] = useState(true);
+	const showSidebar = !activeConversation;
 	const showRightSidebar = location.pathname.endsWith("/details");
 
 	const updateActiveConversation = useEffectEvent((chatId: string) => {
 		if (chatId !== activeConversation?.id) {
 			if (chatId === null || chatId === undefined) {
 				setActiveConversation(null);
-				setShowSidebar(true);
 			} else {
 				snikketService.jumpTo(chatId, null, null);
 			}
@@ -137,10 +136,6 @@ export const Chats = () => {
 			if (showRightSidebar && activeConversation) path += "/details";
 			if (searchParams.size > 0) path += "?" + searchParams;
 			if (location.pathname + location.search !== path) navigate(path);
-
-			if (activeConversation) {
-				setShowSidebar(false);
-			}
 		},
 	);
 	useEffect(() => {
@@ -149,7 +144,7 @@ export const Chats = () => {
 			return;
 		}
 		updateUrl(activeConversation, showRightSidebar);
-	}, [activeConversation, showRightSidebar, setShowSidebar]);
+	}, [activeConversation, showRightSidebar]);
 
 	const debouncedSearch = useDebounce(searchParams.get("q"), 300);
 	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
@@ -470,7 +465,6 @@ export const Chats = () => {
 						name={"Search messages for"}
 						info={searchParams.get("q")}
 						onClick={() => {
-							setShowSidebar(false);
 							navigate(
 								href(
 									"/accounts/:accountId/search",
@@ -486,7 +480,6 @@ export const Chats = () => {
 							<Button
 								icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />}
 								onClick={() => {
-									setShowSidebar(false);
 									navigate(
 										href(
 											"/accounts/:accountId/search",
@@ -544,15 +537,9 @@ export const Chats = () => {
 								unreadCnt={c.unreadCounter}
 								accessKey={index < 10 ? "" + (index + 1) : undefined}
 								onClick={() =>
-									activeConversation?.id === c.id
-										? setShowSidebar(false)
-										: getConversation(c.id)?.data?.scrollRange?.startIndex
-											? setActiveConversation(c.id)
-											: snikketService.jumpTo(
-													c.id,
-													c.data?.chat?.readUpTo(),
-													null,
-												)
+									getConversation(c.id)?.data?.scrollRange?.startIndex
+										? setActiveConversation(c.id)
+										: snikketService.jumpTo(c.id, c.data?.chat?.readUpTo(), null)
 								}
 							>
 								<AvatarWithPlaceholder
