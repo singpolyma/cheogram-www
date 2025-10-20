@@ -161,7 +161,7 @@ export const Accounts = () => {
 						autoDraft: AutoDraft.None,
 					}}
 				>
-					<Outlet context={persistence} />
+					<Outlet context={{ persistence, client: account?.client }} />
 				</ChatProvider>
 			) : (
 				<Outlet context={{ persistence, setSettings }} />

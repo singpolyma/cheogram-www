@@ -11,7 +11,7 @@ export const href = (
 		escapedParams[k] = encodeURIComponent(v).replace(/%40/, "@");
 	}
 	const url = rhref(template, escapedParams);
-	return url + (query ? "?" + query : "");
+	return url + (query?.size ? "?" + query : "");
 };
 
 export function useEffectEvent<T extends (...args: unknown[]) => unknown>(
@@ -29,3 +29,13 @@ export function useEffectEvent<T extends (...args: unknown[]) => unknown>(
 		return ref.current(...args);
 	}, []) as T;
 }
+
+// We never show this while it is changing so it doesn't need to be reactive
+export const useDrafts = () => {
+	const drafts = useRef({});
+
+	return {
+		getDraft: (id) => drafts.current[id],
+		setDraft: (id, draft) => (drafts.current[id] = draft),
+	};
+};

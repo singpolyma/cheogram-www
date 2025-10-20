@@ -33,7 +33,7 @@ import {
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { Virtuoso } from "react-virtuoso";
-import { useEffectEvent } from "../util";
+import { href, useEffectEvent } from "../util";
 
 import * as borogove from "borogove";
 
@@ -216,10 +216,10 @@ export const SearchMessages = () => {
 												>
 													<MenuItem
 														onClick={() => {
-															snikketService.jumpTo(
-																m.data?.chatId(),
-																m.id,
-																m.data.timestamp,
+															navigate(
+																href("../chats/:chatId", {
+																	chatId: m.data?.chatId(),
+																}) + `#message:${m.id}`,
 															);
 															setMessageMenus({
 																...messageMenus,
@@ -237,10 +237,11 @@ export const SearchMessages = () => {
 														<Button
 															icon={<FontAwesomeIcon icon={faReply} />}
 															onClick={() =>
-																snikketService.jumpTo(
-																	m.data?.chatId(),
-																	m.data.replyToMessage.serverId,
-																	m.data.replyToMessage.timestamp,
+																navigate(
+																	href("../chats/:chatId", {
+																		chatId: m.data?.chatId(),
+																	}) +
+																		`#message:${m.data.replyToMessage.serverId}`,
 																)
 															}
 														>

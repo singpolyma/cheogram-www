@@ -5,6 +5,7 @@ import emojiData from "@emoji-mart/data";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Menu, MenuItem, ListItemIcon, Popover } from "@mui/material";
+import { useNavigate } from "react-router";
 import { useState } from "react";
 import {
 	faPencil,
@@ -19,7 +20,6 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import {
 	ChatMessage,
-	Conversation,
 	MessageContentType,
 	MessageDirection,
 	MessageStatus,
@@ -110,7 +110,7 @@ const messageContent = (
 };
 
 export const MessageBubble = ({
-	activeConversation,
+	chat,
 	currentUser,
 	sender,
 	parentSender,
@@ -122,7 +122,7 @@ export const MessageBubble = ({
 	setReplyTo,
 	editMessage,
 }: {
-	activeConversation: Conversation;
+	chat: borogove.Chat;
 	currentUser: User;
 	sender: User;
 	parentSender: User | null;
@@ -140,22 +140,20 @@ export const MessageBubble = ({
 }) => {
 	const [reactionPopover, setReactionPopover] = useState(null);
 	const [menu, setMenu] = useState(null);
+	const navigate = useNavigate();
 
 	const closeMenu = () => {
 		setMenu(null);
 	};
 
 	const toggleReaction = (m, reaction: borogove.Reaction) => {
-		if (!activeConversation) return;
-
 		const myReaction = (m.data.reactions.get(reaction.key) || []).find(
-			(r: borogove.Reaction) =>
-				activeConversation.data.chat.getParticipantDetails(r.senderId).isSelf,
+			(r: borogove.Reaction) => chat.getParticipantDetails(r.senderId).isSelf,
 		);
 		if (myReaction) {
-			activeConversation.data.chat.removeReaction(m.data, myReaction);
+			chat.removeReaction(m.data, myReaction);
 		} else {
-			activeConversation.data.chat.addReaction(m.data, reaction);
+			chat.addReaction(m.data, reaction);
 		}
 	};
 
@@ -250,11 +248,7 @@ export const MessageBubble = ({
 							title="Jump to parent"
 							icon={<FontAwesomeIcon icon={faReply} />}
 							onClick={() =>
-								snikketService.jumpTo(
-									activeConversation.id,
-									m.data.replyToMessage.serverId,
-									m.data.replyToMessage.timestamp,
-								)
+								navigate(`#message:${m.data.replyToMessage.serverId}`)
 							}
 						>
 							{parentSender?.username}
@@ -315,8 +309,7 @@ export const MessageBubble = ({
 							)}
 					</div>
 
-					{(activeConversation.participants.length > 2 ||
-						sender?.id !== activeConversation.id) &&
+					{(chat.getParticipants().length > 2 || sender?.id !== chat.chatId) &&
 						isLast &&
 						direction === MessageDirection.Incoming && (
 							<div className="v-card sender">{sender?.username}</div>
@@ -324,37 +317,34 @@ export const MessageBubble = ({
 				</div>
 			</Message.CustomContent>
 			<Message.Footer className="reactions">
-				{activeConversation &&
-					[...(m.data?.reactions?.entries() || [])].map(([key, reactions]) => (
-						<Button
-							border
-							onClick={() =>
-								toggleReaction(
-									m,
-									reactions.find((r) => r.senderId === currentUser.id) ||
-										reactions[0],
-								)
-							}
-							key={m.id + ":reaction:" + key}
-							className={
-								reactions.find((r) => r.senderId === currentUser.id)
-									? "reaction mine"
-									: "reaction"
-							}
-							title={reactions
-								.map(
-									(r) =>
-										activeConversation.data.chat.getParticipantDetails(
-											r.senderId,
-										).displayName +
-										" @ " +
-										shortDateTimeOnlyToday(new Date(r.timestamp)),
-								)
-								.join("\n")}
-						>
-							{renderReaction(reactions[0])} {" " + reactions.length}
-						</Button>
-					))}
+				{[...(m.data?.reactions?.entries() || [])].map(([key, reactions]) => (
+					<Button
+						border
+						onClick={() =>
+							toggleReaction(
+								m,
+								reactions.find((r) => r.senderId === currentUser.id) ||
+									reactions[0],
+							)
+						}
+						key={m.id + ":reaction:" + key}
+						className={
+							reactions.find((r) => r.senderId === currentUser.id)
+								? "reaction mine"
+								: "reaction"
+						}
+						title={reactions
+							.map(
+								(r) =>
+									chat.getParticipantDetails(r.senderId).displayName +
+									" @ " +
+									shortDateTimeOnlyToday(new Date(r.timestamp)),
+							)
+							.join("\n")}
+					>
+						{renderReaction(reactions[0])} {" " + reactions.length}
+					</Button>
+				))}
 			</Message.Footer>
 		</Message>
 	);

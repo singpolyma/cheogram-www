@@ -1,4 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import {
+	useState,
+	useEffect,
+	useRef,
+	useSyncExternalStore,
+	useCallback,
+} from "react";
 import { useDebounce } from "usehooks-ts";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
 import {
@@ -53,27 +59,83 @@ import {
 	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
 
-import { Conversation as ConversationData, useChat } from "@chatscope/use-chat";
+import { useChat } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
 import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
-import { useEffectEvent } from "../util";
+import { useEffectEvent, useDrafts } from "../util";
 
 import * as borogove from "borogove";
 
 borogove.Config.relativeHashUri = true;
 
 export const Chats = () => {
-	const persistence = useOutletContext<
-		borogove.Persistence & borogove.persistence.KeyValueStore
-	>();
+	const { persistence, client } = useOutletContext<{
+		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
+		client: borogove.Client;
+	}>();
+
+	const chatProxies = useRef(new WeakMap()).current;
+	const chatsRef = useRef([]);
+	const chats: borogove.Chat[] = useSyncExternalStore(
+		(callback) => {
+			const token = client.addChatsUpdatedListener((updatedChats) => {
+				for (const chat of updatedChats) {
+					chatProxies.delete(chat);
+				}
+
+				chatsRef.current = null;
+				callback();
+			});
+
+			return () => {
+				client.removeEventListener(token);
+			};
+		},
+		() => {
+			if (chatsRef.current != null) return chatsRef.current;
+
+			return (chatsRef.current = client.getChats().map((chat) => {
+				if (!chatProxies.has(chat)) {
+					chatProxies.set(chat, new Proxy(chat, {}));
+				}
+				return chatProxies.get(chat);
+			}));
+		},
+	);
+
+	const [typingUsers, setTypingUsers] = useState({});
+	useEffect(() => {
+		const token = client.addUserStateListener(
+			(userId, chatId, threadId, state) => {
+				void threadId;
+
+				if (state === borogove.UserState.Composing) {
+					setTypingUsers((existing) => ({
+						...existing,
+						[chatId]: [...existing[chatId], userId],
+					}));
+				} else {
+					setTypingUsers((existing) => ({
+						...existing,
+						[chatId]: (existing[chatId] || []).filter((id) => id !== userId),
+					}));
+				}
+			},
+		);
+
+		return () => {
+			client.removeEventListener(token);
+		};
+	}, [client]);
+
+	const { getDraft, setDraft } = useDrafts();
 
 	// Get all chat related values and methods from useChat hook
 	const {
 		currentMessages,
-		conversations,
 		activeConversation,
 		setActiveConversation,
 		service,
@@ -100,7 +162,7 @@ export const Chats = () => {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const location = useLocation();
 
-	const showSidebar = !activeConversation;
+	const showSidebar = !params.chatId;
 	const showRightSidebar = location.pathname.endsWith("/details");
 
 	const updateActiveConversation = useEffectEvent((chatId: string) => {
@@ -108,43 +170,18 @@ export const Chats = () => {
 			if (chatId === null || chatId === undefined) {
 				setActiveConversation(null);
 			} else {
-				snikketService.jumpTo(chatId, null, null);
+				snikketService.jumpTo(
+					chatId,
+					location.hash.startsWith("#message:") ? location.hash.slice(9) : null,
+					null,
+				);
 			}
 		}
 	});
 	useEffect(() => {
 		const chatId = params.chatId === "" ? null : params.chatId;
 		updateActiveConversation(chatId);
-	}, [
-		location,
-		showRightSidebar,
-		params.chatId,
-		navigate,
-		searchParams,
-		setActiveConversation,
-		snikketService,
-	]);
-
-	const firstRender = useRef(true);
-	const updateUrl = useEffectEvent(
-		(activeConversation: ConversationData, showRightSidebar: boolean) => {
-			if (location.pathname.endsWith("/search") && !activeConversation) return;
-			let path = href("/accounts/:accountId/chats/:chatId", {
-				accountId: snikketService.accountId(),
-				chatId: activeConversation?.id || "",
-			});
-			if (showRightSidebar && activeConversation) path += "/details";
-			if (searchParams.size > 0) path += "?" + searchParams;
-			if (location.pathname + location.search !== path) navigate(path);
-		},
-	);
-	useEffect(() => {
-		if (firstRender.current) {
-			firstRender.current = false;
-			return;
-		}
-		updateUrl(activeConversation, showRightSidebar);
-	}, [activeConversation, showRightSidebar]);
+	}, [params.chatId]);
 
 	const debouncedSearch = useDebounce(searchParams.get("q"), 300);
 	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
@@ -203,50 +240,37 @@ export const Chats = () => {
 	};
 
 	const conversationInfo = (c) => {
-		let info = c.data.chat.preview();
-		if (c.id !== activeConversation?.id && c.draft) {
-			info = "Draft: " + c.draft;
+		let info = c.preview();
+		const draft = getDraft(c.chatId);
+		if (c.chatId !== params.chatId && draft?.text) {
+			info = "Draft: " + draft.text;
 		}
-		if (c.data.chat.syncing()) {
-			info = `Syncing (${c.data.chat.inSync ? "S" : "s"}${c.data.chat.livePresence() ? "L" : "l"}) ...`;
+		if (c.syncing()) {
+			info = `Syncing (${c.inSync ? "S" : "s"}${c.livePresence() ? "L" : "l"}) ...`;
 		}
-		if (c.data.chat.callStatus() === borogove.CallStatus.Incoming) {
+		if (c.callStatus() === borogove.CallStatus.Incoming) {
 			info = "📲 " + info;
 		}
-		if (c.data.chat.callStatus() === borogove.CallStatus.Ongoing) {
+		if (c.callStatus() === borogove.CallStatus.Ongoing) {
 			info = "📞 " + info;
 		}
-		if (
-			c.typingUsers.items.filter((typingUser) => typingUser.isTyping).length > 0
-		) {
+		if ((typingUsers[c.chatId] || []).length > 0) {
 			info = <TypingIndicator content={info} />;
 		}
 
-		let notificationSettings: "all" | "mute" | "mention" | "reply" = "all";
-		if (c.data.chat.notificationsFiltered()) {
-			if (c.data.chat.notifyReply()) {
-				notificationSettings = "reply";
-			} else if (c.data.chat.notifyMention()) {
-				notificationSettings = "mention";
-			} else {
-				notificationSettings = "mute";
-			}
-		}
-
 		return {
-			fn: c.data.chat.getDisplayName(),
-			photo: c.data.chat.getPhoto(),
-			placeholder: c.data.chat.getPlaceholder(),
+			fn: c.getDisplayName(),
+			photo: c.getPhoto(),
+			placeholder: c.getPlaceholder(),
 			info,
-			notificationSettings,
 		};
 	};
 
-	const conversationSearch = new Fuse(conversations, {
+	const conversationSearch = new Fuse(chats, {
 		useExtendedSearch: true,
 		keys: [
-			{ name: "fn", weight: 2, getFn: (c) => c.data?.chat?.getDisplayName() },
-			"id",
+			{ name: "fn", weight: 2, getFn: (c) => c.getDisplayName() },
+			"chatId",
 		],
 	});
 
@@ -263,14 +287,14 @@ export const Chats = () => {
 	}, [debouncedSearch]);
 
 	const ringbackTimer = useRef(null);
-	const ongoingCall = conversations.find(
-		(c) => c.data.chat.callStatus() === borogove.CallStatus.Ongoing,
+	const ongoingCall = chats.find(
+		(c) => c.callStatus() === borogove.CallStatus.Ongoing,
 	);
-	const outgoingCall = conversations.find(
-		(c) => c.data.chat.callStatus() === borogove.CallStatus.Outgoing,
+	const outgoingCall = chats.find(
+		(c) => c.callStatus() === borogove.CallStatus.Outgoing,
 	);
-	const incomingCall = conversations.find(
-		(c) => c.data.chat.callStatus() === borogove.CallStatus.Incoming,
+	const incomingCall = chats.find(
+		(c) => c.callStatus() === borogove.CallStatus.Incoming,
 	);
 
 	const oneDtmf = (digit: string) => {
@@ -316,7 +340,7 @@ export const Chats = () => {
 		oscillator1.start();
 		oscillator2.start();
 
-		ongoingCall.data.chat.dtmf().insertDTMF(digit, duration);
+		ongoingCall.dtmf().insertDTMF(digit, duration);
 
 		setTimeout(() => {
 			oscillator1.stop();
@@ -329,7 +353,7 @@ export const Chats = () => {
 		const play = () => {
 			if (
 				!outgoingCall ||
-				outgoingCall.data.chat.callStatus() !== borogove.CallStatus.Outgoing
+				outgoingCall.callStatus() !== borogove.CallStatus.Outgoing
 			) {
 				ringbackTimer.current = null;
 				return;
@@ -393,8 +417,19 @@ export const Chats = () => {
 		};
 	}, [outgoingCall, playRingback]);
 
-	const activeConversationInfo =
-		activeConversation && conversationInfo(activeConversation);
+	const activeChat = params.chatId && client.getChat(params.chatId);
+	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
+	if (activeChat) {
+		if (activeChat.notificationsFiltered()) {
+			if (activeChat.notifyReply()) {
+				activeChatNotifications = "reply";
+			} else if (activeChat.notifyMention()) {
+				activeChatNotifications = "mention";
+			} else {
+				activeChatNotifications = "mute";
+			}
+		}
+	}
 
 	const renderConversations = searchParams.get("q")
 		? (searchParams.get("q") === availableChats.q
@@ -403,7 +438,7 @@ export const Chats = () => {
 					)
 				: []
 			).concat(conversationSearch.search(searchParams.get("q")))
-		: conversations.map((c) => ({ item: c }));
+		: chats.map((c) => ({ item: c }));
 	return (
 		<MainContainer responsive>
 			<Sidebar
@@ -504,18 +539,51 @@ export const Chats = () => {
 									key={result.chatId}
 									name={result.displayName}
 									info={result.note}
-									onClick={() => snikketService.startChat(result, false)}
+									onClick={() =>
+										navigate(
+											href(
+												"./chats/:chatId",
+												{
+													chatId: snikketService.startChat(result, false)
+														?.chatId,
+												},
+												searchParams,
+											),
+										)
+									}
 								>
 									<Conversation.Operations visible>
 										{!result.caps.isChannel(result.chatId) && (
 											<AddUserButton
-												onClick={() => snikketService.startChat(result, true)}
+												onClick={() =>
+													navigate(
+														href(
+															"./chats/:chatId",
+															{
+																chatId: snikketService.startChat(result, true)
+																	?.chatId,
+															},
+															searchParams,
+														),
+													)
+												}
 											/>
 										)}
 										{result.caps.isChannel(result.chatId) && (
 											<ArrowButton
 												direction="right"
-												onClick={() => snikketService.startChat(result, true)}
+												onClick={() =>
+													navigate(
+														href(
+															"./chats/:chatId",
+															{
+																chatId: snikketService.startChat(result, true)
+																	?.chatId,
+															},
+															searchParams,
+														),
+													)
+												}
 											/>
 										)}
 									</Conversation.Operations>
@@ -523,23 +591,31 @@ export const Chats = () => {
 							);
 						}
 
-						const c = result.item;
+						const c: borogove.Chat = result.item;
 
 						// Helper for getting the data of the first participant
 						const info = conversationInfo(c);
 
 						return (
 							<Conversation
-								key={c.id}
+								key={c.chatId}
 								name={info.fn}
 								info={info.info}
-								active={activeConversation?.id === c.id}
-								unreadCnt={c.unreadCounter}
+								active={params.chatId === c.chatId}
+								unreadCnt={c.unreadCount()}
 								accessKey={index < 10 ? "" + (index + 1) : undefined}
 								onClick={() =>
-									getConversation(c.id)?.data?.scrollRange?.startIndex
-										? setActiveConversation(c.id)
-										: snikketService.jumpTo(c.id, c.data?.chat?.readUpTo(), null)
+									navigate(
+										href(
+											"./chats/:chatId",
+											{ chatId: c.chatId },
+											searchParams,
+										) +
+											(getConversation(c.chatId)?.data?.jumpToIndex ||
+											!c.readUpTo()
+												? ""
+												: `#message:${c.readUpTo()}`),
+									)
 								}
 							>
 								<AvatarWithPlaceholder
@@ -555,10 +631,18 @@ export const Chats = () => {
 			</Sidebar>
 
 			<Outlet
-				context={{ active: !showSidebar && !showRightSidebar, persistence }}
+				context={{
+					active: !showSidebar && !showRightSidebar,
+					activeChat,
+					persistence,
+					getDraft,
+					setDraft,
+					client,
+					typingUsers: typingUsers[params.chatId] || [],
+				}}
 			/>
 
-			{activeConversation && (
+			{activeChat && (
 				<Sidebar position="right" className={showRightSidebar ? "active" : ""}>
 					<Button
 						icon={<FontAwesomeIcon icon={faXmark} />}
@@ -568,7 +652,7 @@ export const Chats = () => {
 						style={{ float: "right" }}
 					/>
 					<h2>Chat details</h2>
-					<code>{activeConversation.id}</code>
+					<code>{activeChat.chatId}</code>
 
 					<section>
 						<h3>Settings</h3>
@@ -576,21 +660,20 @@ export const Chats = () => {
 							icon={
 								<FontAwesomeIcon
 									icon={
-										activeConversation.data.chat.uiState ===
-										borogove.UiState.Pinned
+										activeChat.uiState === borogove.UiState.Pinned
 											? faThumbtackSlash
 											: faThumbtack
 									}
 								/>
 							}
-							onClick={() => activeConversation.data.chat.togglePinned()}
+							onClick={() => activeChat.togglePinned()}
 						>
-							{activeConversation.data.chat.uiState === borogove.UiState.Pinned
+							{activeChat.uiState === borogove.UiState.Pinned
 								? "Unpin Chat"
 								: "Pin Chat"}
 						</Button>
-						<Button onClick={() => activeConversation.data.chat.close()}>
-							{activeConversation.participants.length > 2
+						<Button onClick={() => activeChat.close()}>
+							{activeChat.getParticipants().length > 2
 								? "Leave chat"
 								: "Archive chat"}
 						</Button>
@@ -600,85 +683,55 @@ export const Chats = () => {
 							<select
 								onChange={(e) => {
 									if (e.target.value === "all") {
-										activeConversation.data.chat.setNotifications(
-											false,
-											true,
-											true,
-										);
+										activeChat.setNotifications(false, true, true);
 									} else if (e.target.value === "mute") {
-										activeConversation.data.chat.setNotifications(
-											true,
-											false,
-											false,
-										);
+										activeChat.setNotifications(true, false, false);
 									} else if (e.target.value === "mention") {
-										activeConversation.data.chat.setNotifications(
-											true,
-											true,
-											false,
-										);
+										activeChat.setNotifications(true, true, false);
 									} else if (e.target.value === "reply") {
-										activeConversation.data.chat.setNotifications(
-											true,
-											true,
-											true,
-										);
+										activeChat.setNotifications(true, true, true);
 									}
 								}}
 							>
 								<option
 									value="all"
-									selected={
-										activeConversationInfo.notificationSettings === "all"
-									}
+									selected={activeChatNotifications === "all"}
 								>
 									All Messages
 								</option>
 								<option
 									value="mention"
-									selected={
-										activeConversationInfo.notificationSettings === "mention"
-									}
+									selected={activeChatNotifications === "mention"}
 								>
 									Mentions Only
 								</option>
 								<option
 									value="reply"
-									selected={
-										activeConversationInfo.notificationSettings === "reply"
-									}
+									selected={activeChatNotifications === "reply"}
 								>
 									Mentions and Replies Only
 								</option>
 								<option
 									value="mute"
-									selected={
-										activeConversationInfo.notificationSettings === "mute"
-									}
+									selected={activeChatNotifications === "mute"}
 								>
 									Mute
 								</option>
 							</select>
 						</label>
 
-						{activeConversation.data.chat.isBlocked && (
-							<Button
-								onClick={() => activeConversation.data.chat.unblock(true)}
-							>
-								Unblock
-							</Button>
+						{activeChat.isBlocked && (
+							<Button onClick={() => activeChat.unblock(true)}>Unblock</Button>
 						)}
-						{!activeConversation.data.chat.isBlocked && (
-							<Button
-								onClick={() => activeConversation.data.chat.block(null, true)}
-							>
+						{!activeChat.isBlocked && (
+							<Button onClick={() => activeChat.block(null, true)}>
 								Block
 							</Button>
 						)}
-						{!activeConversation.data.chat.isBlocked && (
+						{!activeChat.isBlocked && (
 							<Button
 								onClick={() =>
-									activeConversation.data.chat.block(
+									activeChat.block(
 										currentMessages
 											.findLast(() => true)
 											?.messages?.findLast(() => true)?.data,
@@ -690,18 +743,18 @@ export const Chats = () => {
 							</Button>
 						)}
 
-						{activeConversation.participants.length > 2 && (
+						{activeChat.getParticipants().length > 2 && (
 							<>
 								<h3>Members</h3>
 								<ul>
-									{activeConversation.participants.sort().map((p) => (
-										<li key={`participant-${p.id}`}>
-											{
-												activeConversation.data.chat.getParticipantDetails(p.id)
-													.displayName
-											}
-										</li>
-									))}
+									{activeChat
+										.getParticipants()
+										.sort()
+										.map((p) => (
+											<li key={`participant-${p}`}>
+												{activeChat.getParticipantDetails(p).displayName}
+											</li>
+										))}
 								</ul>
 							</>
 						)}
@@ -741,10 +794,10 @@ export const Chats = () => {
 								borderRadius: "1em",
 							}}
 						>
-							{ongoingCall.data.chat.videoTracks().length > 0 && (
+							{ongoingCall.videoTracks().length > 0 && (
 								<div className="container">
 									<div className="row">
-										{ongoingCall.data.chat.videoTracks().map((track) => (
+										{ongoingCall.videoTracks().map((track) => (
 											<div key={`video-${track.id}`} className="col">
 												<div className="embed-responsive embed-responsive-4by3">
 													<video
@@ -831,12 +884,18 @@ export const Chats = () => {
 								style={{ marginRight: "1em" }}
 							/>
 							<AvatarWithPlaceholder
-								photoUri={ongoingCall.data.chat.getPhoto()}
-								placeholderUri={ongoingCall.data.chat.getPlaceholder()}
-								displayName={ongoingCall.data.chat.getDisplayName()}
+								photoUri={ongoingCall.getPhoto()}
+								placeholderUri={ongoingCall.getPlaceholder()}
+								displayName={ongoingCall.getDisplayName()}
 								style={{ display: "inline-block", marginRight: "1em" }}
 								onClick={() =>
-									snikketService.jumpTo(ongoingCall.id, null, null)
+									navigate(
+										href(
+											"./chats/:chatId",
+											{ chatId: ongoingCall.chatId },
+											searchParams,
+										),
+									)
 								}
 							/>
 							<span
@@ -850,7 +909,7 @@ export const Chats = () => {
 								On call…
 							</span>
 
-							{ongoingCall.data.chat.dtmf() && (
+							{ongoingCall.dtmf() && (
 								<Button
 									icon={<Dialpad />}
 									onClick={() => setShowDtmf(!showDtmf)}
@@ -863,16 +922,14 @@ export const Chats = () => {
 								onClick={() =>
 									navigator.mediaDevices
 										.getDisplayMedia()
-										.then((stream) =>
-											activeConversation.data.chat.addMedia([stream]),
-										)
+										.then((stream) => activeChat.addMedia([stream]))
 								}
 								style={{ margin: 0 }}
 							/>
 
 							<Button
 								icon={<FontAwesomeIcon icon={faPhone} />}
-								onClick={() => ongoingCall.data.chat.hangup()}
+								onClick={() => ongoingCall.hangup()}
 								style={{
 									background: "red",
 									borderRadius: "100%",
@@ -910,19 +967,25 @@ export const Chats = () => {
 
 							<div style={{ marginTop: "1.5em" }}>
 								<AvatarWithPlaceholder
-									photoUri={outgoingCall.data.chat.getPhoto()}
-									placeholderUri={outgoingCall.data.chat.getPlaceholder()}
-									displayName={outgoingCall.data.chat.getDisplayName()}
+									photoUri={outgoingCall.getPhoto()}
+									placeholderUri={outgoingCall.getPlaceholder()}
+									displayName={outgoingCall.getDisplayName()}
 									style={{ display: "inline-block", marginRight: "1em" }}
 									onClick={() =>
-										snikketService.jumpTo(outgoingCall.id, null, null)
+										navigate(
+											href(
+												"./chats/:chatId",
+												{ chatId: outgoingCall.chatId },
+												searchParams,
+											),
+										)
 									}
 								/>
-								{outgoingCall.data.chat.getDisplayName()}
+								{outgoingCall.getDisplayName()}
 							</div>
 
 							<Button
-								onClick={() => outgoingCall.data.chat.hangup()}
+								onClick={() => outgoingCall.hangup()}
 								style={{
 									background: "red",
 									borderRadius: "10em",
@@ -961,23 +1024,29 @@ export const Chats = () => {
 
 							<div style={{ marginTop: "1.5em" }}>
 								<AvatarWithPlaceholder
-									photoUri={incomingCall.data.chat.getPhoto()}
-									placeholderUri={incomingCall.data.chat.getPlaceholder()}
-									displayName={incomingCall.data.chat.getDisplayName()}
+									photoUri={incomingCall.getPhoto()}
+									placeholderUri={incomingCall.getPlaceholder()}
+									displayName={incomingCall.getDisplayName()}
 									style={{ display: "inline-block", marginRight: "1em" }}
 									onClick={() =>
-										snikketService.jumpTo(incomingCall.id, null, null)
+										navigate(
+											href(
+												"./chats/:chatId",
+												{ chatId: incomingCall.chatId },
+												searchParams,
+											),
+										)
 									}
 								/>
-								{incomingCall.data.chat.getDisplayName()}
+								{incomingCall.getDisplayName()}
 							</div>
 
 							<div style={{ marginTop: "1.5em" }}>
 								<Button
 									border
 									onClick={() => {
-										incomingCall.data.chat.acceptCall();
-										snikketService.stopCallRinging(incomingCall.id);
+										incomingCall.acceptCall();
+										snikketService.stopCallRinging(incomingCall.chatId);
 									}}
 									style={{
 										borderRadius: "10em",
@@ -988,8 +1057,8 @@ export const Chats = () => {
 								</Button>
 								<Button
 									onClick={() => {
-										incomingCall.data.chat.hangup();
-										snikketService.stopCallRinging(incomingCall.id);
+										incomingCall.hangup();
+										snikketService.stopCallRinging(incomingCall.chatId);
 									}}
 									style={{
 										background: "red",

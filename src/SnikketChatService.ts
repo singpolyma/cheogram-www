@@ -24,8 +24,9 @@ import { IStorage } from "@chatscope/use-chat";
 import { ChatEvent, MessageEvent, UserTypingEvent } from "@chatscope/use-chat";
 import { ChatMessage } from "@chatscope/use-chat";
 import { uuidv7 } from "uuidv7";
-
 import * as borogove from "borogove";
+
+import { href } from "./util";
 
 type EventHandlers = {
 	onMessage: ChatEventHandler<
@@ -65,6 +66,7 @@ export class SnikketChatService implements IChatService {
 	loadingMessagesFor: Set<string> = new Set();
 	removeAccount: (string) => void = () => {};
 	needAuth = false;
+	notifications = [];
 
 	eventHandlers: EventHandlers = {
 		onMessage: () => {},
@@ -506,17 +508,17 @@ export class SnikketChatService implements IChatService {
 		} else {
 			const notif = new Notification(title, options);
 			notif.addEventListener("click", () => {
-				this.jumpTo(
-					message.chatId(),
-					message.serverId || message.localId,
-					message.timestamp,
+				history.pushState(
+					null,
+					"",
+					href("/accounts/:accountId/chats/:chatId", {
+						accountId: this.accountId(),
+						chatId: message.chatId(),
+					}) + `#message:${message.serverId || message.localId}`,
 				);
+				window.dispatchEvent(new PopStateEvent("popstate")); // Notify React Router
 			});
-			conversation.data = {
-				...conversation.data,
-				notifications: conversation.data?.notifications || [],
-			};
-			conversation.data.notifications.push(notif);
+			this.notifications.push();
 		}
 	}
 
@@ -849,6 +851,7 @@ export class SnikketChatService implements IChatService {
 					conversationId,
 					messageId,
 					messageTime,
+					callback,
 				);
 				messages.reverse().forEach((message) => {
 					this.prependMessage(this.fromBorogove(message), conversationId);
@@ -860,8 +863,11 @@ export class SnikketChatService implements IChatService {
 						const [m] = group.getMessage(messageId);
 						if (m) conversation.data.jumpToIndex = idx;
 					});
-				delete conversation.data.scrollRange;
-				(callback ? callback : this.doStateUpdate)();
+				if (callback) {
+					callback();
+				} else {
+					this.doStateUpdate();
+				}
 			})
 			.catch((e) => {
 				console.error("XYZZY err", e);
@@ -888,22 +894,10 @@ export class SnikketChatService implements IChatService {
 			return;
 		}
 		if (!messageId && !messageTime) {
-			console.log(
-				"XYZZY setActiveConversation",
-				conversationId,
-				messageId,
-				messageTime,
-			);
 			this.storage.setActiveConversation(conversationId);
 			this.doStateUpdate();
 		} else {
 			this.loadMessagesAround(conversationId, messageId, messageTime, () => {
-				console.log(
-					"XYZZY load done setActiveConversation",
-					conversationId,
-					messageId,
-					messageTime,
-				);
 				this.storage.setActiveConversation(conversationId);
 				this.doStateUpdate();
 			});
@@ -970,14 +964,7 @@ export class SnikketChatService implements IChatService {
 		const chat = this.xmppClient.startChat(availableChat);
 		if (trust) chat.setTrusted(trust);
 		chat.bookmark();
-		this.storage.setActiveConversation(chat.chatId);
-		this.doStateUpdate();
-	}
-
-	setDraft(txt: string | null, delta: unknown) {
-		const activeConversation = this.storage.getState().activeConversation;
-		activeConversation.draft = txt ? txt : null;
-		activeConversation.data.draft = txt ? delta : null;
+		return chat;
 	}
 
 	attachKeysToActiveConversation(data: Record<string, unknown>) {

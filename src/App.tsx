@@ -68,12 +68,8 @@ const AppInner = () => {
 			const chatId = event.data?.data?.chatId;
 			if (event.data.event === "notificationclick") {
 				navigate(
-					href("/accounts/:accountId/chats/:chatId", { accountId, chatId }),
-				);
-				accounts[accountId]?.service?.jumpTo(
-					chatId,
-					event.data.data.messageId,
-					event.data.data.timestamp,
+					href("/accounts/:accountId/chats/:chatId", { accountId, chatId }) +
+						`#message:${event.data.data.messageId}`,
 				);
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
 					accounts[accountId]?.service?.stopCallRinging(chatId);
