@@ -43,6 +43,7 @@ export const newAccount = (
 };
 
 export const Login = () => {
+	"use no memo"; // Because of the needsauth on service hack is mutation
 	const { accounts, setAccounts, persistence, idbp } =
 		useOutletContext<Context>();
 	const [account, setAccount] = useState(undefined);
