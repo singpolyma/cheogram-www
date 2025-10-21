@@ -8,25 +8,18 @@ import { Menu, MenuItem, ListItemIcon, Popover } from "@mui/material";
 import { useNavigate } from "react-router";
 import { useState } from "react";
 import {
-	faPencil,
-	faClock,
 	faCheck,
 	faCheckDouble,
-	faSquareCaretDown,
-	faPenToSquare,
-	faReply,
+	faCircleExclamation,
+	faClock,
 	faFaceSmile,
+	faPenToSquare,
+	faPencil,
+	faReply,
 	faShareNodes,
+	faSquareCaretDown,
 } from "@fortawesome/free-solid-svg-icons";
-import {
-	ChatMessage,
-	MessageContentType,
-	MessageDirection,
-	MessageStatus,
-	User,
-} from "@chatscope/use-chat";
-
-import { SnikketChatService } from "../SnikketChatService";
+import { User } from "@chatscope/use-chat";
 
 function shortDateTimeOnlyToday(date: Date) {
 	const today =
@@ -95,29 +88,13 @@ export const attachmentContent = (attachment, size?) => {
 	}
 };
 
-const messageContent = (
-	m: ChatMessage<MessageContentType, borogove.ChatMessage>,
-) => {
-	return [
-		m.contentType === MessageContentType.TextHtml && (
-			<Message.HtmlContent html={DOMPurify.sanitize(m.content.body)} />
-		),
-		m.contentType === MessageContentType.TextPlain && (
-			<Message.TextContent text={m.content.body} />
-		),
-		m.data?.attachments?.map((attachment) => attachmentContent(attachment)),
-	];
-};
-
 export const MessageBubble = ({
 	chat,
 	currentUser,
 	sender,
 	parentSender,
 	m,
-	direction,
-	isLast,
-	snikketService,
+	position,
 	setSelectedThread,
 	setReplyTo,
 	editMessage,
@@ -126,17 +103,11 @@ export const MessageBubble = ({
 	currentUser: User;
 	sender: User;
 	parentSender: User | null;
-	m: ChatMessage<MessageContentType, borogove.ChatMessage>;
-	direction: MessageDirection;
-	isLast: boolean;
-	snikketService: SnikketChatService;
+	m: borogove.ChatMessage;
+	position: "first" | "last" | "single" | "normal";
 	setSelectedThread: (string) => void;
-	setReplyTo: (
-		m: ChatMessage<MessageContentType, borogove.ChatMessage>,
-	) => void;
-	editMessage: (
-		m: ChatMessage<MessageContentType, borogove.ChatMessage>,
-	) => void;
+	setReplyTo: (m: borogove.ChatMessage) => void;
+	editMessage: (m: borogove.ChatMessage) => void;
 }) => {
 	const [reactionPopover, setReactionPopover] = useState(null);
 	const [menu, setMenu] = useState(null);
@@ -147,27 +118,26 @@ export const MessageBubble = ({
 	};
 
 	const toggleReaction = (m, reaction: borogove.Reaction) => {
-		const myReaction = (m.data.reactions.get(reaction.key) || []).find(
+		const myReaction = (m.reactions.get(reaction.key) || []).find(
 			(r: borogove.Reaction) => chat.getParticipantDetails(r.senderId).isSelf,
 		);
 		if (myReaction) {
-			chat.removeReaction(m.data, myReaction);
+			chat.removeReaction(m, myReaction);
 		} else {
-			chat.addReaction(m.data, reaction);
+			chat.addReaction(m, reaction);
 		}
 	};
 
+	const body = DOMPurify.sanitize(m.html());
+
 	return (
 		<Message
-			onClick={() => setSelectedThread(m.data?.threadId)}
-			model={{
-				direction: m.direction,
-				position: "normal",
-			}}
-			id={`message:${m.id}`}
-			className={
-				m.content.body.length < 25 && !m.data.replyToMessage ? "small" : ""
-			}
+			model={{ direction: m.isIncoming() ? "incoming" : "outgoing", position }}
+			onClick={() => setSelectedThread(m.threadId)}
+			id={`message:${m.serverId || m.localId}`}
+			data-server-id={m.serverId}
+			data-local-id={m.localId}
+			className={body.length < 25 && !m.replyToMessage ? "small" : ""}
 		>
 			<Message.Header className={menu ? "active" : ""}>
 				<Button
@@ -179,7 +149,7 @@ export const MessageBubble = ({
 					<MenuItem
 						onClick={() => {
 							setReplyTo(m);
-							setSelectedThread(m.data?.threadId);
+							setSelectedThread(m.threadId);
 							closeMenu();
 						}}
 					>
@@ -199,7 +169,7 @@ export const MessageBubble = ({
 						</ListItemIcon>
 						React
 					</MenuItem>
-					{m.direction === MessageDirection.Outgoing && (
+					{!m.isIncoming() && (
 						<MenuItem
 							onClick={() => {
 								editMessage(m);
@@ -242,82 +212,74 @@ export const MessageBubble = ({
 				</Popover>
 			</Message.Header>
 			<Message.CustomContent>
-				{m.data?.replyToMessage && (
+				{m.replyToMessage && (
 					<>
 						<Button
 							title="Jump to parent"
 							icon={<FontAwesomeIcon icon={faReply} />}
-							onClick={() =>
-								navigate(`#message:${m.data.replyToMessage.serverId}`)
-							}
+							onClick={() => navigate(`#message:${m.replyToMessage.serverId}`)}
 						>
 							{parentSender?.username}
 						</Button>
 						<blockquote className="u-in-reply-to">
-							{messageContent(
-								snikketService.fromBorogove(m.data.replyToMessage),
+							<Message.HtmlContent
+								html={DOMPurify.sanitize(m.replyToMessage.html())}
+							/>
+							{m.replyToMessage.attachments.map((attachment) =>
+								attachmentContent(attachment),
 							)}
 						</blockquote>
 					</>
 				)}
-				{messageContent(m)}
+				<Message.HtmlContent html={body} />
+				{m.attachments.map((attachment) => attachmentContent(attachment))}
 				<div className="meta">
 					<div>
-						{m.data?.threadId && m.data?.threadIcon && (
+						{m.threadId && (
 							<img
-								src={m.data.threadIcon()}
-								alt={"thread " + m.data.threadId.substring(0, 5)}
+								src={m.threadIcon()}
+								alt={"thread " + m.threadId.substring(0, 5)}
 								className="thread"
 							/>
 						)}
-						{m.data?.timestamp && isLast && (
-							<time dateTime={m.data?.timestamp}>
-								{shortDateTimeOnlyToday(new Date(m.data?.timestamp))}
+						{m.timestamp && ["last", "single"].includes(position) && (
+							<time dateTime={m.timestamp} title={m.timestamp}>
+								{shortDateTimeOnlyToday(new Date(m.timestamp))}
 							</time>
 						)}
-						{m.data?.versions?.length > 0 && (
+						{m.versions.length > 0 && (
 							<FontAwesomeIcon
 								icon={faPencil}
-								title={"Edited " + (m.data.versions.length - 1) + " times"}
+								title={"Edited " + (m.versions.length - 1) + " times"}
 							/>
 						)}
-						{m.direction === MessageDirection.Outgoing &&
-							m.status === MessageStatus.Pending && (
-								<FontAwesomeIcon icon={faClock} title="Waiting..." />
-							)}
-						{m.direction === MessageDirection.Outgoing &&
-							m.status === MessageStatus.Sent && (
+						{!m.isIncoming() &&
+							m.status === borogove.MessageStatus.MessagePending && (
 								<FontAwesomeIcon icon={faClock} title="Sending..." />
 							)}
-						{m.direction === MessageDirection.Outgoing &&
-							m.status === MessageStatus.DeliveredToCloud && (
+						{!m.isIncoming() &&
+							m.status === borogove.MessageStatus.MessageFailedToSend && (
+								<FontAwesomeIcon icon={faCircleExclamation} title="Error" />
+							)}
+						{!m.isIncoming() &&
+							m.status === borogove.MessageStatus.MessageDeliveredToServer && (
 								<FontAwesomeIcon icon={faCheck} title="Sent" />
 							)}
-						{m.direction === MessageDirection.Outgoing &&
-							m.status === MessageStatus.DeliveredToDevice && (
+						{!m.isIncoming() &&
+							m.status === borogove.MessageStatus.MessageDeliveredToDevice && (
 								<FontAwesomeIcon icon={faCheckDouble} title="Received" />
-							)}
-						{m.direction === MessageDirection.Outgoing &&
-							m.status === MessageStatus.Seen && (
-								<FontAwesomeIcon
-									icon={faCheckDouble}
-									title="Seen"
-									style={{
-										fill: "var(--color-primary)",
-									}}
-								/>
 							)}
 					</div>
 
 					{(chat.getParticipants().length > 2 || sender?.id !== chat.chatId) &&
-						isLast &&
-						direction === MessageDirection.Incoming && (
+						["last", "single"].includes(position) &&
+						m.isIncoming() && (
 							<div className="v-card sender">{sender?.username}</div>
 						)}
 				</div>
 			</Message.CustomContent>
 			<Message.Footer className="reactions">
-				{[...(m.data?.reactions?.entries() || [])].map(([key, reactions]) => (
+				{[...(m.reactions?.entries() || [])].map(([key, reactions]) => (
 					<Button
 						border
 						onClick={() =>
@@ -327,7 +289,7 @@ export const MessageBubble = ({
 									reactions[0],
 							)
 						}
-						key={m.id + ":reaction:" + key}
+						key={key}
 						className={
 							reactions.find((r) => r.senderId === currentUser.id)
 								? "reaction mine"

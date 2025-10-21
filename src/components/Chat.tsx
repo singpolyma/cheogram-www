@@ -9,11 +9,21 @@ import { Quill } from "./Quill";
 import Delta from "quill-delta";
 import { Virtuoso } from "react-virtuoso";
 import {
+	Await,
 	useNavigate,
 	useLocation,
 	useOutletContext,
+	useAsyncValue,
 } from "react-router";
-import { useState, useEffect, useRef, useCallback, useContext } from "react";
+import {
+	Suspense,
+	useState,
+	useEffect,
+	useRef,
+	useCallback,
+	useContext,
+	useMemo,
+} from "react";
 import { uuidv7 } from "uuidv7";
 import {
 	Button,
@@ -39,11 +49,9 @@ import {
 import {
 	useChat,
 	ChatMessage,
-	Conversation,
 	MessageContentType,
 	MessageDirection,
 	MessageStatus,
-	MessageGroup as MessageGroupData,
 	Sender,
 	SenderType,
 } from "@chatscope/use-chat";
@@ -58,13 +66,6 @@ import { useEffectEvent } from "../util";
 borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
 
-function escapeHtml(unsafe) {
-	return unsafe
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;");
-}
-
 type Attachment = { attachment: borogove.ChatAttachment; uri: string };
 type Draft = {
 	text: string;
@@ -72,45 +73,97 @@ type Draft = {
 	attachments: Attachment[];
 	currentThread: string | null;
 };
+type Group = {
+	senderId: string;
+	threadId: string;
+	incoming: boolean;
+	messages: borogove.ChatMessage[];
+};
 
-export const Chat = () => {
+export const ChatInner = () => {
 	const { enterIsSend, richTextToolbar } = useContext(SettingsContext);
 	const navigate = useNavigate();
 	const location = useLocation();
-	const { active, activeChat, getDraft, setDraft, typingUsers } =
+	const { active, activeChat, client, getDraft, setDraft, typingUsers } =
 		useOutletContext<{
-			activeChat: borogove.Chat;
 			active: boolean;
+			activeChat: borogove.Chat;
+			client: borogove.Client;
 			getDraft: (string) => Draft;
 			setDraft: (string, Draft) => void;
 			typingUsers: Array<string>;
 		}>();
 
-	const {
-		currentMessages,
-		activeConversation,
-		sendMessage,
-		getUser,
-		sendTyping,
-		service,
-		removeMessagesFromConversation,
-		currentUser,
-	} = useChat();
-
-	const snikketService = service as SnikketChatService;
-
 	const [attachments, setAttachments] = useState<Attachment[]>([]);
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
 	const [currentThread, setCurrentThread] = useState(null);
 	const [editing, setEditing] = useState(null);
-	const [replyTo, setReplyTo] = useState(null);
+	const [replyTo, setReplyTo] = useState<borogove.ChatMessage | null>(null);
 	const [readUpTo, setReadUpTo] = useState(undefined);
 	const [editChatName, setEditChatName] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
-	const [atBottom, setAtBottom] = useState(true);
+	const [atBottom, setAtBottom] = useState(null);
+	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
+	const scrollTop = useRef(null);
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef(null);
 	const messageList = useRef(null);
+
+	const [messages, setMessages] = useState(
+		useAsyncValue() as borogove.ChatMessage[],
+	);
+	const lastMessage = messages.at(-1);
+	const groups: Group[] = messages.reduce((groups, message) => {
+		const lastGroup = groups.at(-1);
+		const toAdd =
+			readUpTo && [message.serverId, message.localId].includes(readUpTo)
+				? [message, "readUpToMarker"]
+				: [message];
+		// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
+		if (
+			lastGroup &&
+			lastGroup.messages.length < 5 &&
+			lastGroup.senderId === message.senderId &&
+			lastGroup.threadId === message.threadId &&
+			new Date(lastGroup.messages[0].timestamp).getTime() -
+				new Date(message.timestamp).getTime() <
+				120000
+		) {
+			return [
+				...groups.slice(0, -1),
+				{ ...lastGroup, messages: [...lastGroup.messages, ...toAdd] },
+			];
+		} else {
+			return [
+				...groups,
+				{
+					senderId: message.senderId,
+					threadId: message.threadId,
+					incoming: message.isIncoming(),
+					messages: toAdd,
+				},
+			];
+		}
+	}, []);
+
+	const messageGroupIndex = (messageId: string) => {
+		for (const [idx, group] of groups.entries()) {
+			if (
+				group.messages.some((m) => [m.serverId, m.localId].includes(messageId))
+			) {
+				return idx;
+			}
+		}
+
+		return null;
+	};
+	const hashIndex = location.hash.startsWith("#message:")
+		? messageGroupIndex(location.hash.slice(9))
+		: null;
+
+	const { sendMessage, getUser, sendTyping, service, currentUser } = useChat();
+
+	const snikketService = service as SnikketChatService;
 
 	const clearAttachments = () => {
 		for (const attachment of attachments) {
@@ -125,23 +178,40 @@ export const Chat = () => {
 		if (newValue !== inputEmpty) setInputEmpty(newValue);
 	};
 
-	const hashChanged = useEffectEvent((messageId: string) => {
-		if (
-			!activeChat ||
-			!activeConversation ||
-			activeChat.chatId !== activeConversation.id
-		)
-			return;
-
-		for (const [idx, group] of currentMessages.entries()) {
-			const [m] = group.getMessage(messageId);
-			if (m) {
-				messageList.current.scrollToIndex({ index: idx });
-				return;
-			}
+	const onYReachStart = async () => {
+		if (messages[0]) {
+			const newMessages = await activeChat.getMessagesBefore(
+				messages[0].serverId || messages[0].localId,
+				messages[0].timestamp,
+			);
+			setMessages([...newMessages, ...messages]);
 		}
+	};
 
-		snikketService.loadMessagesAround(activeChat.chatId, messageId, null);
+	const onYReachEnd = async () => {
+		if (
+			lastMessage &&
+			lastMessage.serverId !== activeChat.lastMessageId() &&
+			lastMessage.localId !== activeChat.lastMessageId()
+		) {
+			const newMessages = await activeChat.getMessagesAfter(
+				lastMessage.serverId || lastMessage.localId,
+				lastMessage.timestamp,
+			);
+			setMessages([...messages, ...newMessages]);
+		}
+	};
+
+	const hashChanged = useEffectEvent(async (messageId: string) => {
+		if (!messageList.current) return;
+
+		if (hashIndex) {
+			messageList.current.scrollToIndex({ index: hashIndex });
+		} else {
+			setMessages(await activeChat.getMessagesAround(messageId, null));
+			setAtBottom(null);
+			setVirtuosoGeneration((g) => g + 1);
+		}
 	});
 	useEffect(() => {
 		if (location.hash.startsWith("#message:")) {
@@ -149,75 +219,44 @@ export const Chat = () => {
 		}
 	}, [location]);
 
-	const newActiveConversation = useEffectEvent((conversation: Conversation) => {
-		if (conversation) {
-			snikketService.attachKeysToActiveConversation({
-				jumpToIndex: conversation.data?.returnToIndex,
-			});
-			setAtBottom(!conversation.data?.jumpToIndex);
-		}
-		if (conversation && currentMessages.length < 1) {
-			if (location.hash.startsWith("#message:")) {
-				snikketService.loadMessagesAround(
-					conversation.id,
-					location.hash.slice(9),
-					null,
-				);
-			} else {
-				snikketService.loadMessagesBefore(conversation.id);
-			}
-		} else if (
-			conversation &&
-			conversation.data?.loadedToEnd &&
-			currentMessages.length < 50
-		) {
-			snikketService.loadMessagesBefore(conversation.id);
-		}
-		const upTo = conversation?.data?.chat?.readUpTo();
-		setReadUpTo(
-			upTo !== conversation?.data?.chat?.lastMessageId() ? upTo : undefined,
-		);
-		if (editing) {
-			clearAttachments();
-			setEditing(null);
-		}
+	const newActiveConversation = useEffectEvent((chat: borogove.Chat) => {
+		const upTo = chat.readUpTo();
+		setReadUpTo(upTo !== chat.lastMessageId() ? upTo : undefined);
+		setEditing(null);
 		setReplyTo(null);
-		const draft = getDraft(conversation?.id);
+		const draft = getDraft(chat.chatId);
 		inputRef.current?.setContents(draft?.delta);
 		setAttachments(draft?.attachments || []);
 		setCurrentThread(draft?.currentThread);
-		conversation?.data?.chat?.setActive(true, draft?.currentThread);
+		chat.setActive(true, draft?.currentThread);
 		setEditChatName(false);
 		updateInputEmpty();
 	});
 
-	const cleanupConversation = useEffectEvent((conversation: Conversation) => {
+	const cleanupConversation = useEffectEvent((chat: borogove.Chat) => {
 		const text = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
 		const delta = inputRef.current.getContents();
-		const hasDraft = text || attachments.length > 0 || currentThread;
+		// scrollTo isn't really part of the user's draft but it's part of the
+		// user's UI state and is needed in the same places
+		// Use window.location to get any updates that we didn't tell router about
+		const scrollTo = !atBottom && scrollTop.current ? scrollTop.current : null;
+		const hasDraft =
+			text || attachments.length > 0 || currentThread || scrollTo;
 		setDraft(
-			conversation.id,
-			hasDraft ? { text, delta, attachments, currentThread } : null,
+			chat.chatId,
+			hasDraft ? { text, delta, attachments, currentThread, scrollTo } : null,
 		);
 
-		const prevData = conversation.data || {};
-		prevData?.chat?.setActive(false, prevData?.currentThread);
-		if (atBottom) {
-			delete prevData.jumpToIndex;
-			delete prevData.returnToIndex;
-			prevData.loadedToEnd = false;
-			removeMessagesFromConversation(conversation.id);
-		}
+		chat.setActive(false, currentThread);
 	});
 
 	useEffect(() => {
-		newActiveConversation(activeConversation);
+		newActiveConversation(activeChat);
 
 		return () => {
-			if (!activeConversation) return;
-			cleanupConversation(activeConversation);
+			cleanupConversation(activeChat);
 		};
-	}, [activeConversation]);
+	}, [activeChat]);
 
 	useEffect(() => {
 		if (inputRef.current) {
@@ -226,17 +265,54 @@ export const Chat = () => {
 		}
 	}, [inputRef, activeChat]);
 
+	const onlineEvent = useEffectEvent(() => {
+		onYReachEnd();
+	});
+	useEffect(() => {
+		const messageToken = client.addChatMessageListener(
+			(message: borogove.ChatMessage, eventType: borogove.ChatMessageEvent) => {
+				if (message.chatId() !== activeChat.chatId) return;
+
+				setMessages((messages) => {
+					const updateIdx = messages.findIndex(
+						(m) =>
+							(m.serverId && m.serverId === message.serverId) ||
+							(m.localId === message.localId &&
+								(!message.isIncoming() || message.versions.length > 0)),
+					);
+					if (updateIdx > -1) {
+						return [
+							...messages.slice(0, updateIdx),
+							message,
+							...messages.slice(updateIdx + 1),
+						];
+					}
+
+					if (eventType !== borogove.ChatMessageEvent.DeliveryEvent)
+						return messages;
+
+					return [...messages, message];
+				});
+			},
+		);
+
+		const onlineToken = client.addStatusOnlineListener(onlineEvent);
+
+		return () => {
+			client.removeEventListener(messageToken);
+			client.removeEventListener(onlineToken);
+		};
+	}, [client, activeChat]);
+
 	const setSelectedThread = (threadId: string) => {
 		activeChat.setActive(true, threadId);
 		setCurrentThread(threadId);
 	};
 
-	const avatarClick = (group: MessageGroupData) => {
+	const avatarClick = (group: Group) => {
 		const mention = inputRef.current.getModule("mention") as Mention;
-		const user = getUser(group.sender?.id);
-		setSelectedThread(
-			(group.messages[0]?.data as borogove.ChatMessage)?.threadId,
-		);
+		const user = getUser(group.senderId);
+		setSelectedThread(group.messages[0].threadId);
 
 		const sel = inputRef.current.getSelection();
 		const colonBefore = inputRef.current.getText(sel.index - 2, 2).indexOf(":");
@@ -344,7 +420,7 @@ export const Chat = () => {
 			data: {
 				threadId: currentThread,
 				attachments: attachments.map((x) => x.attachment),
-				replyToMessage: replyTo?.data,
+				replyToMessage: replyTo,
 				// The library has a bug in the types where this must be undefined here
 				// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			} as any,
@@ -400,23 +476,17 @@ export const Chat = () => {
 		);
 	};
 
-	const editMessage = (m) => {
-		const content =
-			m.contentType === MessageContentType.TextPlain
-				? escapeHtml(m.content.body)
-				: DOMPurify.sanitize(m.content.body);
+	const editMessage = (m: borogove.ChatMessage) => {
+		const content = DOMPurify.sanitize(m.html());
 		setAttachments(
-			(m.data?.attachments || []).map((attachment) => ({
+			m.attachments.map((attachment) => ({
 				attachment,
 				uri: attachment.uris[0],
 			})),
 		);
-		setReplyTo(
-			m.data?.replyToMessage &&
-				snikketService.fromBorogove(m.data?.replyToMessage),
-		);
-		setCurrentThread(m.data?.threadId);
-		setEditing(m.data?.localId ?? m.id);
+		setReplyTo(m.replyToMessage);
+		setCurrentThread(m.threadId);
+		setEditing(m.localId);
 		inputRef.current.clipboard.dangerouslyPasteHTML(content);
 		inputRef.current.focus();
 		inputRef.current.setSelection(inputRef.current.getLength());
@@ -457,30 +527,20 @@ export const Chat = () => {
 		return Promise.all(promises);
 	}, []);
 
-	const onYReachStart = () => {
-		if (!activeConversation) return;
-
-		snikketService.loadMessagesBefore(activeConversation.id);
-	};
-
-	const onYReachEnd = () => {
-		if (!activeConversation) return;
-
-		snikketService.loadMessagesAfter(activeConversation.id);
-	};
-
 	const onItemsRendered = (items) => {
-		const topId = items[0]?.data?.messages?.[0]?.id;
+		const topMessage = items[0]?.data?.messages?.[0];
+		const topId = topMessage?.serverId || topMessage?.localId;
 		if (topId) {
 			history.replaceState(null, "", `#message:${topId}`);
+			scrollTop.current = topId;
 		}
 
 		if (!document.hidden && document.hasFocus()) {
 			const showingMessages = items.findLast((g) =>
-				g.data?.messages?.findLast((m) => m.data?.serverId),
+				g.data?.messages?.findLast((m) => m.serverId),
 			)?.data?.messages;
 			const mostRecentMessage = showingMessages
-				? showingMessages.findLast((m) => m.data?.serverId)?.data
+				? showingMessages.findLast((m) => m.serverId)
 				: null;
 			if (mostRecentMessage) {
 				setTimeout(async () => {
@@ -489,7 +549,9 @@ export const Chat = () => {
 					snikketService.notifications.forEach((notif) => {
 						if (notif.tag === tag) notif.close();
 					});
-					snikketService.attachKeysToActiveConversation({ notifications: [] });
+					snikketService.notifications = snikketService.notifications.filter(
+						(notif) => notif.tag !== tag,
+					);
 					if (navigator.serviceWorker) {
 						const serviceWorkerRegistration =
 							await navigator.serviceWorker.ready;
@@ -505,51 +567,32 @@ export const Chat = () => {
 		}
 	};
 
-	const jumpTo = activeConversation?.data?.jumpToIndex;
-
-	const jumpToBottom = () => {
-		if (!activeConversation) return;
-
-		if (activeConversation?.data?.loadedToEnd && messageList.current) {
+	const jumpToBottom = async () => {
+		if (
+			lastMessage &&
+			lastMessage.serverId !== activeChat.lastMessageId() &&
+			lastMessage.localId !== activeChat.lastMessageId()
+		) {
+			// We haven't loaded all messages so we need to load not just scroll
+			setMessages(await activeChat.getMessagesBefore(null, null));
+			setAtBottom(true);
+		} else {
 			messageList.current.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
-		} else if (activeConversation) {
-			removeMessagesFromConversation(activeConversation.id);
-			snikketService.loadMessagesBefore(activeConversation.id);
 		}
 	};
 
 	const onMessagesRangeChanged = (range) => {
-		if (!activeConversation) return;
-
-		const returnToIndex =
-			itemsToList.length - (Number.MAX_SAFE_INTEGER - range.startIndex);
-		snikketService.attachKeysToActiveConversation({ returnToIndex });
-
-		const stillAtBottom = Number.MAX_SAFE_INTEGER - range.endIndex < 2;
-		if (atBottom !== stillAtBottom) setAtBottom(stillAtBottom);
+		setAtBottom(Number.MAX_SAFE_INTEGER - range.endIndex < 2);
 	};
 
-	const lastMessage = currentMessages.slice(-1)?.[0]?.messages;
 	useEffect(() => {
-		if (atBottom) {
+		if (atBottom === true) {
 			(async () => {
 				await waitForImagesLoaded();
 				messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
 			})();
 		}
 	}, [lastMessage, atBottom, waitForImagesLoaded]);
-
-	const itemsToList = currentMessages.map((g) => ({
-		id: g.id,
-		sender: g.sender,
-		direction: g.direction,
-		messages: g.messages.flatMap((m) =>
-			m.id === readUpTo ? [m, "readUpToMarker"] : [m],
-		),
-	}));
-
-	// Navigated here by URL but the state hasn't been updated yet
-	if (!activeConversation) return <div />;
 
 	return (
 		<ChatContainer className={active && "active"}>
@@ -635,7 +678,7 @@ export const Chat = () => {
 				ref={messageListContainer}
 			>
 				<Virtuoso
-					key={`message-list-${activeConversation.id}-${jumpTo}`}
+					key={virtuosoGeneration}
 					ref={messageList}
 					followOutput={true}
 					alignToBottom={true}
@@ -643,35 +686,28 @@ export const Chat = () => {
 					endReached={onYReachEnd}
 					rangeChanged={onMessagesRangeChanged}
 					itemsRendered={onItemsRendered}
-					firstItemIndex={Number.MAX_SAFE_INTEGER - itemsToList.length}
-					initialTopMostItemIndex={{ index: jumpTo ?? "LAST" }}
-					data={itemsToList}
-					itemContent={(index, g: MessageGroupData) => (
+					firstItemIndex={Number.MAX_SAFE_INTEGER - groups.length}
+					initialTopMostItemIndex={{ index: hashIndex || "LAST" }}
+					data={groups}
+					itemContent={(index, g: Group) => (
 						<MessageGroup
-							key={g.id}
-							direction={g.direction}
-							sender={g.sender?.id}
+							direction={g.incoming ? "incoming" : "outgoing"}
+							sender={g.senderId}
 						>
 							{(activeChat.getParticipants().length > 2 ||
-								(g.sender?.id !== activeChat.chatId &&
-									g.direction === MessageDirection.Incoming)) && (
+								(g.senderId !== activeChat.chatId && g.incoming)) && (
 								<AvatarWithPlaceholder
 									as={Avatar}
-									photoUri={getUser(g.sender?.id)?.avatar}
-									placeholderUri={getUser(g.sender?.id)?.data?.placeholderUri}
-									displayName={getUser(g.sender?.id)?.username}
+									photoUri={getUser(g.senderId)?.avatar}
+									placeholderUri={getUser(g.senderId)?.data?.placeholderUri}
+									displayName={getUser(g.senderId)?.username}
 									onMouseDown={(e) => e.preventDefault()}
 									onClick={() => avatarClick(g)}
 								/>
 							)}
 							<MessageGroup.Messages>
 								{g.messages.map(
-									(
-										m:
-											| ChatMessage<MessageContentType, borogove.ChatMessage>
-											| "readUpToMarker",
-										mIdx,
-									) =>
+									(m: borogove.ChatMessage | "readUpToMarker", mIdx) =>
 										m === "readUpToMarker" ? (
 											<Divider
 												key="readUpToMarker"
@@ -680,25 +716,30 @@ export const Chat = () => {
 											>
 												you read up to this point
 											</Divider>
-										) : m.data?.type === borogove.MessageType.MessageCall ? (
-											<CallMessage key={m.id} m={m.data} />
+										) : m.type === borogove.MessageType.MessageCall ? (
+											<CallMessage key={m.serverId || m.localId} m={m} />
 										) : (
 											<MessageBubble
-												key={m.id}
+												key={m.serverId || m.localId}
 												chat={activeChat}
-												isLast={mIdx >= g.messages.length - 1}
-												currentUser={currentUser}
-												sender={getUser(g.sender?.id)}
-												parentSender={
-													m.data?.replyToMessage &&
-													getUser(m.data.replyToMessage.senderId)
+												position={
+													g.messages.length === 1
+														? "single"
+														: mIdx >= g.messages.length - 1
+															? "last"
+															: mIdx < 1
+																? "first"
+																: "normal"
 												}
-												snikketService={snikketService}
+												currentUser={currentUser}
+												sender={getUser(g.senderId)}
+												parentSender={
+													m.replyToMessage && getUser(m.replyToMessage.senderId)
+												}
 												setSelectedThread={setSelectedThread}
 												setReplyTo={setReplyTo}
 												editMessage={editMessage}
 												m={m}
-												direction={g.direction}
 											/>
 										),
 								)}
@@ -709,7 +750,7 @@ export const Chat = () => {
 				{getTypingIndicator()}
 				<Button
 					title="Jump to bottom"
-					className={"jump-to-bottom " + (atBottom ? "" : "visible")}
+					className={"jump-to-bottom " + (atBottom === false ? "visible" : "")}
 					icon={
 						<FontAwesomeIcon
 							icon={faAnglesDown}
@@ -722,15 +763,8 @@ export const Chat = () => {
 			<div as={MessageInput} style={{ borderTop: "1px solid #d1dbe3" }}>
 				{replyTo && (
 					<div style={{ borderBottom: "2px dotted #d1dbe3", padding: "1em" }}>
-						{replyTo.contentType === MessageContentType.TextHtml && (
-							<Message.HtmlContent
-								html={DOMPurify.sanitize(replyTo.content.body)}
-							/>
-						)}
-						{replyTo.contentType === MessageContentType.TextPlain && (
-							<Message.TextContent text={replyTo.content.body} />
-						)}
-						{replyTo.data?.attachments?.map((attachment) =>
+						<Message.HtmlContent html={DOMPurify.sanitize(replyTo.html())} />
+						{replyTo.attachments.map((attachment) =>
 							attachmentContent(attachment, "5em"),
 						)}
 					</div>
@@ -811,5 +845,26 @@ export const Chat = () => {
 				</div>
 			</div>
 		</ChatContainer>
+	);
+};
+
+export const Chat = () => {
+	const { activeChat } = useOutletContext<{ activeChat: borogove.Chat }>();
+
+	const messages = useMemo(() => {
+		const messageId = location.hash.startsWith("#message:")
+			? location.hash.slice(9)
+			: null;
+		return messageId
+			? activeChat.getMessagesAround(messageId, null)
+			: activeChat.getMessagesBefore(null, null);
+	}, [activeChat]);
+
+	return (
+		<Suspense key={activeChat.chatId} fallback={<CircularProgress />}>
+			<Await resolve={messages}>
+				<ChatInner />
+			</Await>
+		</Suspense>
 	);
 };

@@ -115,7 +115,7 @@ export const Chats = () => {
 				if (state === borogove.UserState.Composing) {
 					setTypingUsers((existing) => ({
 						...existing,
-						[chatId]: [...existing[chatId], userId],
+						[chatId]: [...(existing[chatId] || []), userId],
 					}));
 				} else {
 					setTypingUsers((existing) => ({
@@ -604,19 +604,19 @@ export const Chats = () => {
 								active={params.chatId === c.chatId}
 								unreadCnt={c.unreadCount()}
 								accessKey={index < 10 ? "" + (index + 1) : undefined}
-								onClick={() =>
+								onClick={() => {
+									const scrollTo = getDraft(c.chatId)?.scrollTo;
 									navigate(
 										href(
 											"./chats/:chatId",
 											{ chatId: c.chatId },
 											searchParams,
 										) +
-											(getConversation(c.chatId)?.data?.jumpToIndex ||
-											!c.readUpTo()
-												? ""
-												: `#message:${c.readUpTo()}`),
-									)
-								}
+											(scrollTo || c.readUpTo()
+												? `#message:${scrollTo || c.readUpTo()}`
+												: ""),
+									);
+								}}
 							>
 								<AvatarWithPlaceholder
 									as={Avatar}

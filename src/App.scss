@@ -600,6 +600,10 @@ section.cs-message {
 			display: block;
 		}
 	}
+
+	> .MuiCircularProgress-root {
+		margin: auto;
+	}
 }
 
 @media (max-width: 576px) {

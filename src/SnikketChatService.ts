@@ -1,14 +1,15 @@
-import { IChatService, MessageStatus } from "@chatscope/use-chat";
 import {
-	ChatEventType,
-	MessageContentType,
-	MessageDirection,
-} from "@chatscope/use-chat";
-import {
-	ConversationId,
+	ChatEvent,
 	ChatEventHandler,
+	ChatEventType,
+	ChatMessage,
 	Conversation,
 	ConversationRole,
+	IChatService,
+	IStorage,
+	MessageContentType,
+	MessageDirection,
+	MessageStatus,
 	Participant,
 	Presence,
 	SendMessageServiceParams,
@@ -18,12 +19,8 @@ import {
 	UpdateState,
 	User,
 	UserStatus,
+	UserTypingEvent,
 } from "@chatscope/use-chat";
-import { MessageGroup } from "@chatscope/use-chat/dist/MessageGroup";
-import { IStorage } from "@chatscope/use-chat";
-import { ChatEvent, MessageEvent, UserTypingEvent } from "@chatscope/use-chat";
-import { ChatMessage } from "@chatscope/use-chat";
-import { uuidv7 } from "uuidv7";
 import * as borogove from "borogove";
 
 import { href } from "./util";
@@ -204,21 +201,6 @@ export class SnikketChatService implements IChatService {
 					144,
 				);
 			})();
-
-			// Refresh active conversation after sync is done
-			const activeConversation = this.storage.getState().activeConversation;
-			if (activeConversation) {
-				activeConversation.data = {
-					...activeConversation.data,
-					loadedToEnd: false,
-				};
-				try {
-					this.storage.removeMessagesFromConversation(activeConversation.id);
-				} catch {}
-				this.loadMessagesBefore(activeConversation.id);
-			} else {
-				this.doStateUpdate();
-			}
 		});
 
 		this.xmppClient.addStatusOfflineListener(() => {
@@ -309,14 +291,6 @@ export class SnikketChatService implements IChatService {
 					}
 					this.storage.setUnread(chat.chatId, chat.unreadCount());
 				}
-
-				if (
-					this.storage.getState().activeConversation?.id === chat.chatId &&
-					(this.storage.getState().messages[chat.chatId]?.[0]?.messages
-						?.length ?? 0) < 1
-				) {
-					this.loadMessagesBefore(chat.chatId);
-				}
 			});
 
 			const allChats = this.xmppClient.getChats();
@@ -341,107 +315,9 @@ export class SnikketChatService implements IChatService {
 			);
 		});
 
-		this.xmppClient.addChatMessageListener((message, eventType) => {
-			let status = MessageStatus.DeliveredToCloud;
-			if (message.status === borogove.MessageStatus.MessagePending)
-				status = MessageStatus.Sent;
-			if (message.status === borogove.MessageStatus.MessageDeliveredToServer)
-				status = MessageStatus.DeliveredToCloud;
-			if (message.status === borogove.MessageStatus.MessageDeliveredToDevice)
-				status = MessageStatus.DeliveredToDevice;
-			if (message.status === borogove.MessageStatus.MessageFailedToSend)
-				status = MessageStatus.Pending;
-			const chatMessage = new ChatMessage({
-				id: message.serverId
-					? message.serverId
-					: message.isIncoming()
-						? uuidv7()
-						: message.localId,
-				status: status,
-				sender: new Sender({ id: message.senderId, type: SenderType.User }),
-				direction: message.isIncoming()
-					? MessageDirection.Incoming
-					: MessageDirection.Outgoing,
-				content: { body: message.html() },
-				contentType: MessageContentType.TextHtml,
-				// The library has a bug in the types where this must be undefined here
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				data: message as any,
-			});
-
-			const [user] = storage.getUser(chatMessage.sender.id);
-			if (!user) {
-				const participant = this.storage
-					.getConversation(message.chatId())?.[0]
-					?.data?.chat?.getParticipantDetails(chatMessage.sender.id);
-				storage.addUser(
-					new User({
-						id: chatMessage.sender.id,
-						presence: new Presence({
-							status: UserStatus.Unknown,
-							description: "",
-						}),
-						firstName: "",
-						lastName: "",
-						username: participant.displayName,
-						email: "",
-						avatar: participant.photoUri ?? participant.placeholderUri,
-						bio: "",
-						data: participant,
-					}),
-				);
-			}
-
-			let updated = false;
-			const groups = this.storage.getState().messages[message.chatId()] || [];
-			groups.forEach((g) => {
-				const [existingMessage, idx] = g.getMessage(message.serverId);
-				if (existingMessage && message.serverId) {
-					g.replaceMessage(chatMessage, idx as number);
-					updated = true;
-				} else {
-					const [existingMessage, idx] = g.getMessage(message.localId);
-					if (
-						existingMessage &&
-						message.localId &&
-						(!message.isIncoming() || message.versions.length > 0)
-					) {
-						g.replaceMessage(chatMessage, idx as number);
-						updated = true;
-					}
-				}
-			});
-			if (updated) {
-				this.storage.getState().messages[message.chatId()] = [...groups];
-				this.doStateUpdate();
-				return;
-			}
-			if (eventType !== borogove.ChatMessageEvent.DeliveryEvent) return;
-
-			const [conversation] = storage.getConversation(message.chatId());
-			if (
-				!conversation ||
-				(this.storage.getState().messages[message.chatId()] || []).length < 1 ||
-				conversation.data?.loadedToEnd
-			) {
-				if (conversation)
-					conversation.data = { ...conversation.data, loadedToEnd: true };
-				this.eventHandlers.onMessage(
-					new MessageEvent({
-						message: chatMessage,
-						conversationId: message.chatId(),
-					}),
-				);
-			} else if (message.isIncoming()) {
-				// Not loaded to end so not safe to inject new messages
-				// Just increment the unread counter
-				this.storage.setUnread(
-					message.chatId(),
-					conversation.unreadCounter + 1,
-				);
-			}
-
+		this.xmppClient.addChatMessageListener((message) => {
 			if (message.isIncoming()) {
+				const [conversation] = storage.getConversation(message.chatId());
 				if (
 					conversation &&
 					message.type !== borogove.MessageType.MessageCall &&
@@ -459,9 +335,6 @@ export class SnikketChatService implements IChatService {
 				) {
 					this.showNotification(conversation, message);
 				}
-			} else {
-				this.storage.setUnread(message.chatId(), 0);
-				this.doStateUpdate();
 			}
 		});
 		this.xmppClient.start();
@@ -671,210 +544,6 @@ export class SnikketChatService implements IChatService {
 		chatData?.chat?.typing(chatData?.currentThread, content);
 	}
 
-	// You must call doStateUpdate after calling this one or more times
-	prependMessage(
-		// The library has a bug in the types where this must be undefined here
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		message: ChatMessage<MessageContentType, any>,
-		conversationId: ConversationId,
-	): ChatMessage<MessageContentType> {
-		if (conversationId in this.storage.getState().messages) {
-			let updated = false;
-			// In general we shouldn't need to prepend a message that is already there,
-			// but things happen and some users have reported it is occuring, so guard
-			this.storage.getState().messages[conversationId]?.forEach((g) => {
-				const [existingMessage, idx] = g.getMessage(message.id);
-				if (existingMessage) {
-					g.replaceMessage(message, idx as number);
-					updated = true;
-				}
-			});
-
-			if (updated) return message;
-
-			const groups = this.storage.getState().messages[conversationId];
-
-			const firstGroup = groups[0];
-
-			if (
-				firstGroup?.messages?.length < 5 &&
-				firstGroup?.sender?.id === message.sender.id &&
-				firstGroup?.messages[0]?.createdTime?.getTime() -
-					message.createdTime?.getTime() <
-					120000 &&
-				(firstGroup?.messages?.[0]?.data as borogove.ChatMessage)?.threadId ===
-					message.data?.threadId
-			) {
-				// Add message to group
-
-				firstGroup.messages.unshift(message);
-				return message;
-			}
-		}
-
-		const group = new MessageGroup({
-			id: this.storage.groupIdGenerator(),
-			sender: message.sender,
-			direction: message.direction,
-		});
-
-		group.addMessage(message);
-
-		this.storage.getState().messages[conversationId] =
-			conversationId in this.storage.getState().messages
-				? [group].concat(this.storage.getState().messages[conversationId])
-				: [group];
-
-		const [user] = this.storage.getUser(message.sender.id);
-		if (!user) {
-			const participant = this.storage
-				.getConversation(conversationId)?.[0]
-				?.data?.chat.getParticipantDetails(message.sender.id);
-			this.storage.addUser(
-				new User({
-					id: message.sender.id,
-					presence: new Presence({
-						status: UserStatus.Unknown,
-						description: "",
-					}),
-					firstName: "",
-					lastName: "",
-					username: participant.displayName,
-					email: "",
-					avatar: participant.photoUri ?? participant.placeholderUri,
-					bio: "",
-					data: participant,
-				}),
-			);
-		}
-
-		return message;
-	}
-
-	loadMessagesBefore(conversationId: string) {
-		if (this.loadingMessagesFor.has(conversationId)) return;
-		this.loadingMessagesFor.add(conversationId);
-
-		const message =
-			this.storage.getState().messages[conversationId]?.[0]?.messages?.[0];
-		const messageId = message?.id;
-		const messageTime = message?.createdTime;
-		const conversationData =
-			this.storage.getConversation(conversationId)?.[0]?.data;
-		const chat: borogove.Chat = conversationData?.chat;
-		chat
-			?.getMessagesBefore(messageId, messageTime?.toISOString())
-			?.then((messages) => {
-				messages.reverse().forEach((message) => {
-					this.prependMessage(this.fromBorogove(message), conversationId);
-				});
-				if (!messageId && !messageTime) conversationData.loadedToEnd = true;
-				this.loadingMessagesFor.delete(conversationId);
-				if (messages.length > 0) this.doStateUpdate();
-			});
-	}
-
-	loadMessagesAfter(conversationId: string) {
-		if (this.loadingMessagesFor.has(conversationId)) return;
-
-		const conversationMessageGroups =
-			this.storage.getState().messages[conversationId] || [];
-		const conversationMessages =
-			conversationMessageGroups[conversationMessageGroups.length - 1]
-				?.messages || [];
-		const message = conversationMessages[conversationMessages.length - 1];
-		const messageData = message?.data || { versions: [] };
-		const messageId =
-			(messageData?.versions || []).length > 0
-				? messageData.versions[0].serverId
-				: message?.id;
-		const messageTime = message?.createdTime;
-		if (!messageId) return; // Can't get after nothing that's just beginning of time
-		const conversation = this.storage.getConversation(conversationId)?.[0];
-		if (conversation?.data?.loadedToEnd) return;
-		this.loadingMessagesFor.add(conversationId);
-		const chat: borogove.Chat = conversation?.data?.chat;
-		chat
-			?.getMessagesAfter(messageId, messageTime?.toISOString())
-			?.then((messages) => {
-				messages.forEach((message) => {
-					if (message.versions.length < 1) {
-						this.storage.addMessage(
-							this.fromBorogove(message),
-							conversationId,
-							false,
-						);
-					}
-				});
-				if (messages.length === 0 && conversation?.data)
-					conversation.data.loadedToEnd = true;
-				this.loadingMessagesFor.delete(conversationId);
-				if (messages.length > 0) this.doStateUpdate();
-			});
-	}
-
-	loadMessagesAround(
-		conversationId: string,
-		messageId: string,
-		messageTime: string,
-		callback?: () => void,
-	) {
-		if (this.loadingMessagesFor.has(conversationId)) {
-			return;
-		}
-		this.loadingMessagesFor.add(conversationId);
-
-		const conversation = this.storage.getConversation(conversationId)?.[0];
-		if (!conversation) {
-			this.loadingMessagesFor.delete(conversationId);
-			throw new Error(
-				"Tried to load messages into a nonexistent conversation " +
-					conversationId,
-			);
-		}
-		conversation.data = { ...conversation?.data, loadedToEnd: false };
-		this.storage.removeMessagesFromConversation(conversationId);
-
-		const chat: borogove.Chat = conversation.data?.chat;
-		console.log(
-			"XYZZY load around for real",
-			conversationId,
-			messageId,
-			messageTime,
-			chat,
-		);
-		chat
-			?.getMessagesAround(messageId, messageTime)
-			?.then((messages) => {
-				console.log(
-					"XYZZY load around done",
-					conversationId,
-					messageId,
-					messageTime,
-					callback,
-				);
-				messages.reverse().forEach((message) => {
-					this.prependMessage(this.fromBorogove(message), conversationId);
-				});
-				this.loadingMessagesFor.delete(conversationId);
-				this.storage
-					.getState()
-					.messages[conversationId]?.forEach((group, idx) => {
-						const [m] = group.getMessage(messageId);
-						if (m) conversation.data.jumpToIndex = idx;
-					});
-				if (callback) {
-					callback();
-				} else {
-					this.doStateUpdate();
-				}
-			})
-			.catch((e) => {
-				console.error("XYZZY err", e);
-				throw e;
-			});
-	}
-
 	acceptCall(conversationId: string) {
 		const conversation = this.storage.getConversation(conversationId)?.[0];
 		if (!conversation) {
@@ -893,15 +562,8 @@ export class SnikketChatService implements IChatService {
 			);
 			return;
 		}
-		if (!messageId && !messageTime) {
-			this.storage.setActiveConversation(conversationId);
-			this.doStateUpdate();
-		} else {
-			this.loadMessagesAround(conversationId, messageId, messageTime, () => {
-				this.storage.setActiveConversation(conversationId);
-				this.doStateUpdate();
-			});
-		}
+		this.storage.setActiveConversation(conversationId);
+		this.doStateUpdate();
 	}
 
 	fromBorogove(message: borogove.ChatMessage) {
@@ -965,13 +627,6 @@ export class SnikketChatService implements IChatService {
 		if (trust) chat.setTrusted(trust);
 		chat.bookmark();
 		return chat;
-	}
-
-	attachKeysToActiveConversation(data: Record<string, unknown>) {
-		const activeConversation = this.storage.getState().activeConversation;
-		for (const key of Object.keys(data)) {
-			activeConversation.data[key] = data[key];
-		}
 	}
 
 	// The ChatProvider registers callbacks with the service.
