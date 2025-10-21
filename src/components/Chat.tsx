@@ -170,7 +170,7 @@ export const ChatInner = () => {
 		? messageGroupIndex(location.hash.slice(9))
 		: null;
 
-	const { sendMessage, getUser, sendTyping, service, currentUser } = useChat();
+	const { sendMessage, getUser, service, currentUser } = useChat();
 
 	const snikketService = service as SnikketChatService;
 
@@ -367,14 +367,7 @@ export const ChatInner = () => {
 	}, [location, navigate]);
 
 	const handleChange = () => {
-		sendTyping({
-			conversationId: activeChat.chatId,
-			isTyping: true,
-			userId: currentUser.id,
-			content: inputRef.current?.getText(),
-			throttle: true,
-		});
-
+		activeChat.typing(currentThread, inputRef.current?.getText());
 		updateInputEmpty();
 	};
 

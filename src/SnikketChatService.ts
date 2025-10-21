@@ -461,11 +461,7 @@ export class SnikketChatService implements IChatService {
 		return message;
 	}
 
-	sendTyping({ isTyping, content, conversationId }: SendTypingServiceParams) {
-		if (!isTyping) return;
-		const chatData = this.storage.getConversation(conversationId)?.[0]?.data;
-		chatData?.chat?.typing(chatData?.currentThread, content);
-	}
+	sendTyping() { }
 
 	acceptCall(conversationId: string) {
 		const conversation = this.storage.getConversation(conversationId)?.[0];
