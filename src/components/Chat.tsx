@@ -23,6 +23,7 @@ import {
 	useCallback,
 	useContext,
 	useMemo,
+	MutableRefObject,
 } from "react";
 import { uuidv7 } from "uuidv7";
 import {
@@ -84,15 +85,23 @@ export const ChatInner = () => {
 	const { enterIsSend, richTextToolbar } = useContext(SettingsContext);
 	const navigate = useNavigate();
 	const location = useLocation();
-	const { active, activeChat, client, getDraft, setDraft, typingUsers } =
-		useOutletContext<{
-			active: boolean;
-			activeChat: borogove.Chat;
-			client: borogove.Client;
-			getDraft: (string) => Draft;
-			setDraft: (string, Draft) => void;
-			typingUsers: Array<string>;
-		}>();
+	const {
+		active,
+		activeChat,
+		client,
+		getDraft,
+		setDraft,
+		typingUsers,
+		openNotificationsRef,
+	} = useOutletContext<{
+		active: boolean;
+		activeChat: borogove.Chat;
+		client: borogove.Client;
+		getDraft: (string) => Draft;
+		setDraft: (string, Draft) => void;
+		typingUsers: Array<string>;
+		openNotificationsRef: MutableRefObject<Notification[]>;
+	}>();
 
 	const [attachments, setAttachments] = useState<Attachment[]>([]);
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
@@ -545,11 +554,11 @@ export const ChatInner = () => {
 			if (mostRecentMessage) {
 				setTimeout(async () => {
 					activeChat.markReadUpTo(mostRecentMessage);
-					const tag = snikketService.accountId() + ">" + activeChat.chatId;
-					snikketService.notifications.forEach((notif) => {
+					const tag = client.accountId() + ">" + activeChat.chatId;
+					openNotificationsRef.current.forEach((notif) => {
 						if (notif.tag === tag) notif.close();
 					});
-					snikketService.notifications = snikketService.notifications.filter(
+					openNotificationsRef.current = openNotificationsRef.current.filter(
 						(notif) => notif.tag !== tag,
 					);
 					if (navigator.serviceWorker) {

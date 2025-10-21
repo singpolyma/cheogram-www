@@ -1,3 +1,4 @@
+import * as borogove from "borogove";
 import { href as rhref } from "react-router";
 import { useRef, useCallback, useEffect } from "react";
 
@@ -38,4 +39,57 @@ export const useDrafts = () => {
 		getDraft: (id) => drafts.current[id],
 		setDraft: (id, draft) => (drafts.current[id] = draft),
 	};
+};
+
+export const showNotification = async (
+	accountId: string,
+	message: borogove.ChatMessage,
+) => {
+	if (!Notification?.permission) return;
+
+	const tag = accountId + ">" + message.chatId();
+	if (navigator.serviceWorker) {
+		// Check if we already notified this message
+		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+		const notifs = await serviceWorkerRegistration.getNotifications({
+			tag: tag,
+		});
+		for (const notif of notifs) {
+			if (notif.data.messageId === (message.serverId || message.localId))
+				return;
+		}
+	}
+
+	const title = "Message from " + message.chatId();
+	const options = {
+		body: message.text,
+		tag: tag,
+		timestamp: new Date(message.timestamp).getTime(),
+		vibrate: [50, 50, 50],
+		requireInteraction: true,
+		data: {
+			accountId,
+			chatId: message.chatId(),
+			messageId: message.serverId || message.localId,
+			timestamp: message.timestamp,
+		},
+	};
+	if (navigator.serviceWorker) {
+		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+		await serviceWorkerRegistration.showNotification(title, options);
+	} else {
+		const notif = new Notification(title, options);
+		notif.addEventListener("click", () => {
+			history.pushState(
+				null,
+				"",
+				href("/accounts/:accountId/chats/:chatId", {
+					accountId: accountId,
+					chatId: message.chatId(),
+				}) + `#message:${message.serverId || message.localId}`,
+			);
+			window.dispatchEvent(new PopStateEvent("popstate")); // Notify React Router
+		});
+		return notif;
+	}
 };

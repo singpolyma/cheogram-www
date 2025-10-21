@@ -15,7 +15,7 @@ import {
 	useLocation,
 	useOutletContext,
 } from "react-router";
-import { href } from "../util";
+import { href, showNotification } from "../util";
 
 import { Menu, MenuItem, Paper, Dialog } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -72,10 +72,30 @@ import * as borogove from "borogove";
 borogove.Config.relativeHashUri = true;
 
 export const Chats = () => {
+	const location = useLocation();
+	const params = useParams();
+	const [searchParams, setSearchParams] = useSearchParams();
 	const { persistence, client } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
 	}>();
+
+	const showSidebar = !params.chatId;
+	const showRightSidebar = location.pathname.endsWith("/details");
+
+	const activeChat = params.chatId && client.getChat(params.chatId);
+	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
+	if (activeChat) {
+		if (activeChat.notificationsFiltered()) {
+			if (activeChat.notifyReply()) {
+				activeChatNotifications = "reply";
+			} else if (activeChat.notifyMention()) {
+				activeChatNotifications = "mention";
+			} else {
+				activeChatNotifications = "mute";
+			}
+		}
+	}
 
 	const chatProxies = useRef(new WeakMap()).current;
 	const chatsRef = useRef([]);
@@ -106,9 +126,36 @@ export const Chats = () => {
 		},
 	);
 
+	const openNotificationsRef = useRef([]);
+	const notificationEvent = useEffectEvent(
+		async (message: borogove.ChatMessage) => {
+			if (message.type === borogove.MessageType.MessageCall) return;
+			const chat = client.getChat(message.chatId());
+			if (!chat) return;
+
+			if (
+				!document.hidden &&
+				document.hasFocus() &&
+				message.chatId() === activeChat?.chatId
+			)
+				return;
+			if (
+				!chat.notificationsFiltered() ||
+				(chat.notifyMention() &&
+					message.text.indexOf(client.displayName()) >= 0) ||
+				(chat.notifyReply() &&
+					message.replyToMessage &&
+					chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)
+			) {
+				const notif = await showNotification(client.accountId(), message);
+				if (notif) openNotificationsRef.current.push(notif);
+			}
+		},
+	);
+
 	const [typingUsers, setTypingUsers] = useState({});
 	useEffect(() => {
-		const token = client.addUserStateListener(
+		const userStateToken = client.addUserStateListener(
 			(userId, chatId, threadId, state) => {
 				void threadId;
 
@@ -126,21 +173,22 @@ export const Chats = () => {
 			},
 		);
 
+		const messageToken = client.addChatMessageListener(
+			(message: borogove.ChatMessage) => {
+				if (message.isIncoming()) notificationEvent(message);
+			},
+		);
+
 		return () => {
-			client.removeEventListener(token);
+			client.removeEventListener(userStateToken);
+			client.removeEventListener(messageToken);
 		};
 	}, [client]);
 
 	const { getDraft, setDraft } = useDrafts();
 
 	// Get all chat related values and methods from useChat hook
-	const {
-		currentMessages,
-		activeConversation,
-		setActiveConversation,
-		service,
-		getConversation,
-	} = useChat();
+	const { currentMessages, service, getConversation } = useChat();
 
 	const navigate = useNavigate();
 
@@ -157,31 +205,6 @@ export const Chats = () => {
 			});
 		});
 	}, []);
-
-	const params = useParams();
-	const [searchParams, setSearchParams] = useSearchParams();
-	const location = useLocation();
-
-	const showSidebar = !params.chatId;
-	const showRightSidebar = location.pathname.endsWith("/details");
-
-	const updateActiveConversation = useEffectEvent((chatId: string) => {
-		if (chatId !== activeConversation?.id) {
-			if (chatId === null || chatId === undefined) {
-				setActiveConversation(null);
-			} else {
-				snikketService.jumpTo(
-					chatId,
-					location.hash.startsWith("#message:") ? location.hash.slice(9) : null,
-					null,
-				);
-			}
-		}
-	});
-	useEffect(() => {
-		const chatId = params.chatId === "" ? null : params.chatId;
-		updateActiveConversation(chatId);
-	}, [params.chatId]);
 
 	const debouncedSearch = useDebounce(searchParams.get("q"), 300);
 	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
@@ -417,20 +440,6 @@ export const Chats = () => {
 		};
 	}, [outgoingCall, playRingback]);
 
-	const activeChat = params.chatId && client.getChat(params.chatId);
-	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
-	if (activeChat) {
-		if (activeChat.notificationsFiltered()) {
-			if (activeChat.notifyReply()) {
-				activeChatNotifications = "reply";
-			} else if (activeChat.notifyMention()) {
-				activeChatNotifications = "mention";
-			} else {
-				activeChatNotifications = "mute";
-			}
-		}
-	}
-
 	const renderConversations = searchParams.get("q")
 		? (searchParams.get("q") === availableChats.q
 				? availableChats.chats.filter(
@@ -439,6 +448,7 @@ export const Chats = () => {
 				: []
 			).concat(conversationSearch.search(searchParams.get("q")))
 		: chats.map((c) => ({ item: c }));
+
 	return (
 		<MainContainer responsive>
 			<Sidebar
@@ -638,6 +648,7 @@ export const Chats = () => {
 					getDraft,
 					setDraft,
 					client,
+					openNotificationsRef,
 					typingUsers: typingUsers[params.chatId] || [],
 				}}
 			/>
