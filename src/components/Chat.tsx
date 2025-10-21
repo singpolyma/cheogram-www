@@ -465,7 +465,7 @@ export const ChatInner = () => {
 			setAttachmentProgress(true);
 			await Promise.all(
 				Array.from(input.files).map((file) =>
-					snikketService.prepareAttachment(file).then((attachment) => {
+					client.prepareAttachment(file).then((attachment) => {
 						setAttachments([
 							...attachments,
 							{ attachment, uri: URL.createObjectURL(file) },

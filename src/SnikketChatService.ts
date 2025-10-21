@@ -534,10 +534,6 @@ export class SnikketChatService implements IChatService {
 		this.removeAccount(this.accountId());
 	}
 
-	prepareAttachment(file: File) {
-		return this.xmppClient.prepareAttachment(file);
-	}
-
 	findAvailableChats(
 		q: string,
 		callback: (q: string, chats: Array<borogove.AvailableChat>) => void,
