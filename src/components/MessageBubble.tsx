@@ -90,7 +90,7 @@ export const attachmentContent = (attachment, size?) => {
 
 export const MessageBubble = ({
 	chat,
-	currentUser,
+	accountId,
 	sender,
 	parentSender,
 	m,
@@ -100,7 +100,7 @@ export const MessageBubble = ({
 	editMessage,
 }: {
 	chat: borogove.Chat;
-	currentUser: User;
+	accountId: string;
 	sender: User;
 	parentSender: User | null;
 	m: borogove.ChatMessage;
@@ -285,13 +285,12 @@ export const MessageBubble = ({
 						onClick={() =>
 							toggleReaction(
 								m,
-								reactions.find((r) => r.senderId === currentUser.id) ||
-									reactions[0],
+								reactions.find((r) => r.senderId === accountId) || reactions[0],
 							)
 						}
 						key={key}
 						className={
-							reactions.find((r) => r.senderId === currentUser.id)
+							reactions.find((r) => r.senderId === accountId)
 								? "reaction mine"
 								: "reaction"
 						}

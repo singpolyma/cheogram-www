@@ -47,17 +47,8 @@ import {
 	faAnglesDown,
 	faEllipsisVertical,
 } from "@fortawesome/free-solid-svg-icons";
-import {
-	useChat,
-	ChatMessage,
-	MessageContentType,
-	MessageDirection,
-	MessageStatus,
-	Sender,
-	SenderType,
-} from "@chatscope/use-chat";
+import { useChat } from "@chatscope/use-chat";
 
-import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { MessageBubble, attachmentContent } from "./MessageBubble";
 import { CallMessage } from "./CallMessage";
@@ -170,9 +161,7 @@ export const ChatInner = () => {
 		? messageGroupIndex(location.hash.slice(9))
 		: null;
 
-	const { sendMessage, getUser, service, currentUser } = useChat();
-
-	const snikketService = service as SnikketChatService;
+	const { getUser } = useChat();
 
 	const clearAttachments = () => {
 		for (const attachment of attachments) {
@@ -410,38 +399,26 @@ export const ChatInner = () => {
 			? inputRef.current.getText().replace(/\n$/, "")
 			: getXHTML();
 		if (body.length < 1 && attachments.length < 1) return;
-		const message = new ChatMessage({
-			id: uuidv7(),
-			content: { body: body },
-			contentType: isPlainText
-				? MessageContentType.TextPlain
-				: MessageContentType.TextHtml,
-			sender: new Sender({ id: currentUser.id, type: SenderType.User }),
-			direction: MessageDirection.Outgoing,
-			status: MessageStatus.Sent,
-			data: {
-				threadId: currentThread,
-				attachments: attachments.map((x) => x.attachment),
-				replyToMessage: replyTo,
-				// The library has a bug in the types where this must be undefined here
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			} as any,
-		});
+
+		const message = replyTo
+			? replyTo.reply()
+			: new borogove.ChatMessageBuilder();
+		message.localId = uuidv7();
+		message.threadId = currentThread || message.threadId;
+		for (const { attachment } of attachments) {
+			message.addAttachment(attachment);
+		}
+		if (isPlainText) {
+			message.text = body;
+		} else {
+			message.setHtml(body);
+		}
 
 		if (editing) {
-			snikketService.correctMessage({
-				editing,
-				message,
-				conversationId: activeChat.chatId,
-			});
+			activeChat.correctMessage(editing, message);
 			setEditing(null);
 		} else {
-			sendMessage({
-				message,
-				conversationId: activeChat.chatId,
-				senderId: currentUser.id,
-				generateId: false,
-			});
+			activeChat.sendMessage(message);
 		}
 
 		inputRef.current.setText("");
@@ -733,7 +710,7 @@ export const ChatInner = () => {
 																? "first"
 																: "normal"
 												}
-												currentUser={currentUser}
+												accountId={client.accountId()}
 												sender={getUser(g.senderId)}
 												parentSender={
 													m.replyToMessage && getUser(m.replyToMessage.senderId)

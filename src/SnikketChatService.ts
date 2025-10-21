@@ -12,8 +12,6 @@ import {
 	MessageStatus,
 	Participant,
 	Presence,
-	SendMessageServiceParams,
-	SendTypingServiceParams,
 	Sender,
 	SenderType,
 	UpdateState,
@@ -435,33 +433,9 @@ export class SnikketChatService implements IChatService {
 		}
 	}
 
-	sendMessage({ message, conversationId }: SendMessageServiceParams) {
-		const data = message.data as borogove.ChatMessage;
-		try {
-			const msg = data?.replyToMessage
-				? data.replyToMessage.reply()
-				: new borogove.ChatMessageBuilder();
-			msg.localId = message.id;
-			msg.threadId = data?.threadId || msg.threadId;
-			for (const attachment of data?.attachments || []) {
-				msg.addAttachment(attachment);
-			}
-			if (message.contentType === MessageContentType.TextHtml) {
-				msg.setHtml(message.content.body);
-			} else {
-				msg.text = message.content.body;
-			}
-			this.storage
-				.getConversation(conversationId)[0]
-				.data.chat.sendMessage(msg);
-		} catch (e) {
-			console.error(e);
-		}
+	sendMessage() {}
 
-		return message;
-	}
-
-	sendTyping() { }
+	sendTyping() {}
 
 	acceptCall(conversationId: string) {
 		const conversation = this.storage.getConversation(conversationId)?.[0];
