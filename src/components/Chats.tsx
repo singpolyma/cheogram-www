@@ -99,7 +99,7 @@ export const Chats = () => {
 	}
 
 	const chatProxies = useRef(new WeakMap()).current;
-	const chatsRef = useRef([]);
+	const chatsRef = useRef(client.getChats());
 	const chats: borogove.Chat[] = useSyncExternalStore(
 		(callback) => {
 			const token = client.addChatsUpdatedListener((updatedChats) => {
@@ -261,7 +261,7 @@ export const Chats = () => {
 		if (trust) chat.setTrusted(trust);
 		chat.bookmark();
 		return chat;
-	}
+	};
 
 	const conversationInfo = (c) => {
 		let info = c.preview();
