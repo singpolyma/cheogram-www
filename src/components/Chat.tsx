@@ -102,7 +102,6 @@ export const ChatInner = () => {
 	const [readUpTo, setReadUpTo] = useState(undefined);
 	const [editChatName, setEditChatName] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
-	const [atBottom, setAtBottom] = useState(null);
 	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
 	const scrollTop = useRef(null);
 	const inputRef = useRef<QuillInner>();
@@ -160,6 +159,8 @@ export const ChatInner = () => {
 	const hashIndex = location.hash.startsWith("#message:")
 		? messageGroupIndex(location.hash.slice(9))
 		: null;
+
+	const [atBottom, setAtBottom] = useState(!hashIndex || groups.length - hashIndex < 2);
 
 	const clearAttachments = () => {
 		for (const attachment of attachments) {
@@ -566,7 +567,7 @@ export const ChatInner = () => {
 	};
 
 	useEffect(() => {
-		if (atBottom === true) {
+		if (atBottom) {
 			(async () => {
 				await waitForImagesLoaded();
 				messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
@@ -743,7 +744,7 @@ export const ChatInner = () => {
 				{getTypingIndicator()}
 				<Button
 					title="Jump to bottom"
-					className={"jump-to-bottom " + (atBottom === false ? "visible" : "")}
+					className={"jump-to-bottom " + (atBottom ? "" : "visible")}
 					icon={
 						<FontAwesomeIcon
 							icon={faAnglesDown}
