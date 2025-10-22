@@ -233,18 +233,4 @@ export class SnikketChatService {
 
 		this.removeAccount(this.xmppClient.accountId());
 	}
-
-	findAvailableChats(
-		q: string,
-		callback: (q: string, chats: Array<borogove.AvailableChat>) => void,
-	) {
-		this.xmppClient.findAvailableChats(q, callback);
-	}
-
-	startChat(availableChat: borogove.AvailableChat, trust: boolean) {
-		const chat = this.xmppClient.startChat(availableChat);
-		if (trust) chat.setTrusted(trust);
-		chat.bookmark();
-		return chat;
-	}
 }

@@ -256,6 +256,13 @@ export const Chats = () => {
 		});
 	};
 
+	const startChat = (availableChat: borogove.AvailableChat, trust: boolean) => {
+		const chat = client.startChat(availableChat);
+		if (trust) chat.setTrusted(trust);
+		chat.bookmark();
+		return chat;
+	}
+
 	const conversationInfo = (c) => {
 		let info = c.preview();
 		const draft = getDraft(c.chatId);
@@ -294,7 +301,7 @@ export const Chats = () => {
 	const searchChats = useEffectEvent(() => {
 		const search = searchParams.get("q");
 		if (search) {
-			snikketService.findAvailableChats(search, (q, chats) => {
+			client.findAvailableChats(search, (q, chats) => {
 				if (search === q) setAvailableChats({ q: q, chats: chats });
 			});
 		}
@@ -548,8 +555,7 @@ export const Chats = () => {
 											href(
 												"./chats/:chatId",
 												{
-													chatId: snikketService.startChat(result, false)
-														?.chatId,
+													chatId: startChat(result, false)?.chatId,
 												},
 												searchParams,
 											),
@@ -564,8 +570,7 @@ export const Chats = () => {
 														href(
 															"./chats/:chatId",
 															{
-																chatId: snikketService.startChat(result, true)
-																	?.chatId,
+																chatId: startChat(result, true)?.chatId,
 															},
 															searchParams,
 														),
@@ -581,8 +586,7 @@ export const Chats = () => {
 														href(
 															"./chats/:chatId",
 															{
-																chatId: snikketService.startChat(result, true)
-																	?.chatId,
+																chatId: startChat(result, true)?.chatId,
 															},
 															searchParams,
 														),
