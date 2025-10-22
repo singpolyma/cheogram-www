@@ -29,7 +29,9 @@ export const Accounts = () => {
 		persistence.set("ui#selectedAccount", params.accountId);
 	}, [params.accountId, persistence]);
 
-	const [accountsUnread, setAccountsUnread] = useState<Record<string, number>>({});
+	const [accountsUnread, setAccountsUnread] = useState<Record<string, number>>(
+		{},
+	);
 	useEffect(() => {
 		const tokens = Object.fromEntries(
 			Object.keys(accounts).map((accountId) => {
@@ -37,15 +39,17 @@ export const Accounts = () => {
 					accountId,
 					[
 						accounts[accountId].client.addChatsUpdatedListener(() => {
-							setAccountsUnread(Object.fromEntries(
-								Object.keys(accounts).map((accountId) => [
-									accountId,
-									accounts[accountId].client
-										.getChats()
-										.map((c) => c.unreadCount())
-										.reduce((x, y) => x + y, 0),
-								]),
-							));
+							setAccountsUnread(
+								Object.fromEntries(
+									Object.keys(accounts).map((accountId) => [
+										accountId,
+										accounts[accountId].client
+											.getChats()
+											.map((c) => c.unreadCount())
+											.reduce((x, y) => x + y, 0),
+									]),
+								),
+							);
 						}),
 					],
 				];
