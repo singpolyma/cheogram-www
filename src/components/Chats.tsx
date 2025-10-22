@@ -4,6 +4,7 @@ import {
 	useRef,
 	useSyncExternalStore,
 	useCallback,
+	useContext,
 } from "react";
 import { useDebounce } from "usehooks-ts";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
@@ -15,8 +16,8 @@ import {
 	useLocation,
 	useOutletContext,
 } from "react-router";
-import { href, showNotification } from "../util";
-
+import Fuse from "fuse.js";
+import { Virtuoso } from "react-virtuoso";
 import { Menu, MenuItem, Paper, Dialog } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import Draggable from "react-draggable";
@@ -62,9 +63,8 @@ import {
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
-import Fuse from "fuse.js";
-import { Virtuoso } from "react-virtuoso";
-import { useEffectEvent, useDrafts } from "../util";
+import { SettingsContext } from "./Settings";
+import { href, showNotification, useEffectEvent, useDrafts } from "../util";
 
 import * as borogove from "borogove";
 
@@ -81,6 +81,7 @@ export const Chats = () => {
 		logout: (boolean) => void;
 		snikketService: SnikketChatService;
 	}>();
+	const { audibleNotifications } = useContext(SettingsContext);
 
 	const showSidebar = !params.chatId;
 	const showRightSidebar = location.pathname.endsWith("/details");
@@ -149,6 +150,7 @@ export const Chats = () => {
 					message.replyToMessage &&
 					chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)
 			) {
+				if (audibleNotifications) new Audio("/message.opus").play();
 				const notif = await showNotification(client.accountId(), message);
 				if (notif) openNotificationsRef.current.push(notif);
 			}

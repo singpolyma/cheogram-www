@@ -3,7 +3,11 @@ import { createContext, useContext } from "react";
 import { useOutletContext } from "react-router";
 import { Switch, FormControlLabel } from "@mui/material";
 
-export type SettingsData = { enterIsSend: boolean; richTextToolbar: boolean };
+export type SettingsData = {
+	enterIsSend: boolean;
+	richTextToolbar: boolean;
+	audibleNotifications: boolean;
+};
 export const SettingsContext = createContext<SettingsData | undefined>(
 	undefined,
 );
@@ -14,7 +18,7 @@ export const Settings = () => {
 		setSettings: (SettingsData) => void;
 	}>();
 	const settings = useContext(SettingsContext);
-	const { enterIsSend, richTextToolbar } = settings;
+	const { audibleNotifications, enterIsSend, richTextToolbar } = settings;
 
 	return (
 		<section>
@@ -49,6 +53,25 @@ export const Settings = () => {
 					/>
 				}
 				label="Formatting toolbar"
+			/>
+
+			<FormControlLabel
+				control={
+					<Switch
+						checked={audibleNotifications}
+						onChange={(e) => {
+							persistence.set(
+								"config#audibleNotifications",
+								e.target.checked ? "true" : "false",
+							);
+							setSettings({
+								...settings,
+								audibleNotifications: e.target.checked,
+							});
+						}}
+					/>
+				}
+				label="Audible notifications"
 			/>
 		</section>
 	);

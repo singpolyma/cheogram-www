@@ -151,6 +151,8 @@ const initialP = (async () => {
 				"" + (await persistence.get("config#enterIsSend")) !== "false",
 			richTextToolbar:
 				"" + (await persistence.get("config#richTextToolbar")) === "true",
+			audibleNotifications:
+				"" + (await persistence.get("config#audibleNotifications")) === "true",
 		},
 	};
 })();
