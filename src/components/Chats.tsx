@@ -159,6 +159,7 @@ export const Chats = () => {
 
 	const [typingUsers, setTypingUsers] = useState({});
 	useEffect(() => {
+		chatsRef.current = null;
 		const userStateToken = client.addUserStateListener(
 			(userId, chatId, threadId, state) => {
 				void threadId;
