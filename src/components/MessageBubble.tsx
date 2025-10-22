@@ -1,25 +1,17 @@
 import * as borogove from "borogove";
 import DOMPurify from "dompurify";
-import Picker from "@emoji-mart/react";
-import emojiData from "@emoji-mart/data";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Menu, MenuItem, ListItemIcon, Popover } from "@mui/material";
 import { useNavigate } from "react-router";
-import { useState } from "react";
+import { ReactNode } from "react";
 import {
 	faCheck,
 	faCheckDouble,
 	faCircleExclamation,
 	faClock,
-	faFaceSmile,
-	faPenToSquare,
 	faPencil,
 	faReply,
-	faShareNodes,
-	faSquareCaretDown,
 } from "@fortawesome/free-solid-svg-icons";
-import { User } from "@chatscope/use-chat";
 
 function shortDateTimeOnlyToday(date: Date) {
 	const today =
@@ -36,26 +28,6 @@ const renderReaction = (reaction) => {
 		(text) => text,
 		(alt, uri) => <img crossOrigin="anonymous" alt={alt} src={uri} />,
 	);
-};
-
-const canShare = (m) => {
-	return navigator.canShare && navigator.canShare(shareData(m));
-};
-
-const share = (m) => {
-	navigator.share(shareData(m));
-};
-
-const shareData = (m) => {
-	const data: ShareData = { text: m.data?.text };
-	if (m.data?.attachments?.length === 1) {
-		data.url = m.data.attachments[0].uris[0];
-	} else if (m.data?.attachments?.length > 1) {
-		for (const attach of m.data.attachments) {
-			data.text += "\n" + attach.uris[0];
-		}
-	}
-	return data;
 };
 
 export const attachmentContent = (attachment, size?) => {
@@ -96,26 +68,18 @@ export const MessageBubble = ({
 	m,
 	position,
 	setSelectedThread,
-	setReplyTo,
-	editMessage,
+	children,
 }: {
 	chat: borogove.Chat;
 	accountId: string;
-	sender: User;
-	parentSender: User | null;
+	sender: borogove.Participant;
+	parentSender: borogove.Participant | null;
 	m: borogove.ChatMessage;
 	position: "first" | "last" | "single" | "normal";
 	setSelectedThread: (string) => void;
-	setReplyTo: (m: borogove.ChatMessage) => void;
-	editMessage: (m: borogove.ChatMessage) => void;
+	children: ReactNode;
 }) => {
-	const [reactionPopover, setReactionPopover] = useState(null);
-	const [menu, setMenu] = useState(null);
 	const navigate = useNavigate();
-
-	const closeMenu = () => {
-		setMenu(null);
-	};
 
 	const toggleReaction = (m, reaction: borogove.Reaction) => {
 		const myReaction = (m.reactions.get(reaction.key) || []).find(
@@ -139,78 +103,7 @@ export const MessageBubble = ({
 			data-local-id={m.localId}
 			className={body.length < 25 && !m.replyToMessage ? "small" : ""}
 		>
-			<Message.Header className={menu ? "active" : ""}>
-				<Button
-					title="Open message menu"
-					icon={<FontAwesomeIcon icon={faSquareCaretDown} />}
-					onClick={(e) => setMenu(e.currentTarget)}
-				/>
-				<Menu open={!!menu} anchorEl={menu} onClose={closeMenu}>
-					<MenuItem
-						onClick={() => {
-							setReplyTo(m);
-							setSelectedThread(m.threadId);
-							closeMenu();
-						}}
-					>
-						<ListItemIcon>
-							<FontAwesomeIcon icon={faReply} />
-						</ListItemIcon>
-						Reply
-					</MenuItem>
-					<MenuItem
-						onClick={() => {
-							setReactionPopover(menu);
-							closeMenu();
-						}}
-					>
-						<ListItemIcon>
-							<FontAwesomeIcon icon={faFaceSmile} />
-						</ListItemIcon>
-						React
-					</MenuItem>
-					{!m.isIncoming() && (
-						<MenuItem
-							onClick={() => {
-								editMessage(m);
-								closeMenu();
-							}}
-						>
-							<ListItemIcon>
-								<FontAwesomeIcon icon={faPenToSquare} />
-							</ListItemIcon>
-							Edit
-						</MenuItem>
-					)}
-					{canShare(m) && (
-						<MenuItem
-							onClick={() => {
-								share(m);
-								closeMenu();
-							}}
-						>
-							<ListItemIcon>
-								<FontAwesomeIcon icon={faShareNodes} />
-							</ListItemIcon>
-							Share
-						</MenuItem>
-					)}
-				</Menu>
-				<Popover
-					open={!!reactionPopover}
-					anchorEl={reactionPopover}
-					onClose={() => setReactionPopover(null)}
-				>
-					<Picker
-						data={emojiData}
-						maxFrequentRows={1}
-						onEmojiSelect={(emoji) => {
-							toggleReaction(m, borogove.Reaction.unicode(emoji.native));
-							setReactionPopover(null);
-						}}
-					/>
-				</Popover>
-			</Message.Header>
+			{children}
 			<Message.CustomContent>
 				{m.replyToMessage && (
 					<>
@@ -219,7 +112,7 @@ export const MessageBubble = ({
 							icon={<FontAwesomeIcon icon={faReply} />}
 							onClick={() => navigate(`#message:${m.replyToMessage.serverId}`)}
 						>
-							{parentSender?.username}
+							{parentSender?.displayName}
 						</Button>
 						<blockquote className="u-in-reply-to">
 							<Message.HtmlContent
@@ -271,10 +164,10 @@ export const MessageBubble = ({
 							)}
 					</div>
 
-					{(chat.getParticipants().length > 2 || sender?.id !== chat.chatId) &&
+					{(chat.getParticipants().length > 2 || m.senderId !== chat.chatId) &&
 						["last", "single"].includes(position) &&
 						m.isIncoming() && (
-							<div className="v-card sender">{sender?.username}</div>
+							<div className="v-card sender">{sender?.displayName}</div>
 						)}
 				</div>
 			</Message.CustomContent>

@@ -47,10 +47,10 @@ import {
 	faAnglesDown,
 	faEllipsisVertical,
 } from "@fortawesome/free-solid-svg-icons";
-import { useChat } from "@chatscope/use-chat";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { MessageBubble, attachmentContent } from "./MessageBubble";
+import { MessageMenuInChat } from "./MessageMenuInChat";
 import { CallMessage } from "./CallMessage";
 import { SettingsContext } from "./Settings";
 import { useEffectEvent } from "../util";
@@ -160,8 +160,6 @@ export const ChatInner = () => {
 	const hashIndex = location.hash.startsWith("#message:")
 		? messageGroupIndex(location.hash.slice(9))
 		: null;
-
-	const { getUser } = useChat();
 
 	const clearAttachments = () => {
 		for (const attachment of attachments) {
@@ -309,14 +307,17 @@ export const ChatInner = () => {
 
 	const avatarClick = (group: Group) => {
 		const mention = inputRef.current.getModule("mention") as Mention;
-		const user = getUser(group.senderId);
+		const senderId = group.senderId;
+		const displayName = activeChat.getParticipantDetails(
+			group.senderId,
+		)?.displayName;
 		setSelectedThread(group.messages[0].threadId);
 
 		const sel = inputRef.current.getSelection();
 		const colonBefore = inputRef.current.getText(sel.index - 2, 2).indexOf(":");
 		if (inputRef.current.getLength() < 2) {
 			mention.insertItem(
-				{ denotationChar: "@", id: user.id, value: user.username },
+				{ denotationChar: "@", id: senderId, value: displayName },
 				true,
 				{ spaceAfterInsert: false },
 			);
@@ -325,7 +326,7 @@ export const ChatInner = () => {
 			inputRef.current.insertText(sel.index, ", ");
 			inputRef.current.setSelection(sel.index + 2);
 			mention.insertItem(
-				{ denotationChar: "@", id: user.id, value: user.username },
+				{ denotationChar: "@", id: senderId, value: displayName },
 				true,
 				{ spaceAfterInsert: false },
 			);
@@ -334,14 +335,14 @@ export const ChatInner = () => {
 			inputRef.current.insertText(start, ", ");
 			inputRef.current.setSelection(start + 2);
 			mention.insertItem(
-				{ denotationChar: "@", id: user.id, value: user.username },
+				{ denotationChar: "@", id: senderId, value: displayName },
 				true,
 				{ spaceAfterInsert: false },
 			);
 			inputRef.current.setSelection(sel.index + 3);
 		} else {
 			mention.insertItem(
-				{ denotationChar: "@", id: user.id, value: user.username },
+				{ denotationChar: "@", id: senderId, value: displayName },
 				true,
 			);
 		}
@@ -474,12 +475,12 @@ export const ChatInner = () => {
 	const getTypingIndicator = () => {
 		return typingUsers.map((typingUserId) => {
 			// Check if typing user participates in the conversation
-			const typingUserG = getUser(typingUserId);
+			const typingUserG = activeChat.getParticipantDetails(typingUserId);
 			if (typingUserG) {
 				return (
 					<TypingIndicator
 						key={`typing-${typingUserId}`}
-						content={`${typingUserG.username} is typing`}
+						content={`${typingUserG.displayName} is typing`}
 					/>
 				);
 			}
@@ -668,63 +669,76 @@ export const ChatInner = () => {
 					firstItemIndex={Number.MAX_SAFE_INTEGER - groups.length}
 					initialTopMostItemIndex={{ index: hashIndex || "LAST" }}
 					data={groups}
-					itemContent={(index, g: Group) => (
-						<MessageGroup
-							direction={g.incoming ? "incoming" : "outgoing"}
-							sender={g.senderId}
-						>
-							{(activeChat.getParticipants().length > 2 ||
-								(g.senderId !== activeChat.chatId && g.incoming)) && (
-								<AvatarWithPlaceholder
-									as={Avatar}
-									photoUri={getUser(g.senderId)?.avatar}
-									placeholderUri={getUser(g.senderId)?.data?.placeholderUri}
-									displayName={getUser(g.senderId)?.username}
-									onMouseDown={(e) => e.preventDefault()}
-									onClick={() => avatarClick(g)}
-								/>
-							)}
-							<MessageGroup.Messages>
-								{g.messages.map(
-									(m: borogove.ChatMessage | "readUpToMarker", mIdx) =>
-										m === "readUpToMarker" ? (
-											<Divider
-												key="readUpToMarker"
-												variant="middle"
-												textAlign="center"
-											>
-												you read up to this point
-											</Divider>
-										) : m.type === borogove.MessageType.MessageCall ? (
-											<CallMessage key={m.serverId || m.localId} m={m} />
-										) : (
-											<MessageBubble
-												key={m.serverId || m.localId}
-												chat={activeChat}
-												position={
-													g.messages.length === 1
-														? "single"
-														: mIdx >= g.messages.length - 1
-															? "last"
-															: mIdx < 1
-																? "first"
-																: "normal"
-												}
-												accountId={client.accountId()}
-												sender={getUser(g.senderId)}
-												parentSender={
-													m.replyToMessage && getUser(m.replyToMessage.senderId)
-												}
-												setSelectedThread={setSelectedThread}
-												setReplyTo={setReplyTo}
-												editMessage={editMessage}
-												m={m}
-											/>
-										),
+					itemContent={(index, g: Group) => {
+						const user = activeChat.getParticipantDetails(g.senderId);
+						return (
+							<MessageGroup
+								direction={g.incoming ? "incoming" : "outgoing"}
+								sender={g.senderId}
+							>
+								{(activeChat.getParticipants().length > 2 ||
+									(g.senderId !== activeChat.chatId && g.incoming)) && (
+									<AvatarWithPlaceholder
+										as={Avatar}
+										photoUri={user?.photoUri}
+										placeholderUri={user?.placeholderUri}
+										displayName={user?.displayName}
+										onMouseDown={(e) => e.preventDefault()}
+										onClick={() => avatarClick(g)}
+									/>
 								)}
-							</MessageGroup.Messages>
-						</MessageGroup>
-					)}
+								<MessageGroup.Messages>
+									{g.messages.map(
+										(m: borogove.ChatMessage | "readUpToMarker", mIdx) =>
+											m === "readUpToMarker" ? (
+												<Divider
+													key="readUpToMarker"
+													variant="middle"
+													textAlign="center"
+												>
+													you read up to this point
+												</Divider>
+											) : m.type === borogove.MessageType.MessageCall ? (
+												<CallMessage key={m.serverId || m.localId} m={m} />
+											) : (
+												<MessageBubble
+													key={m.serverId || m.localId}
+													chat={activeChat}
+													position={
+														g.messages.length === 1
+															? "single"
+															: mIdx >= g.messages.length - 1
+																? "last"
+																: mIdx < 1
+																	? "first"
+																	: "normal"
+													}
+													accountId={client.accountId()}
+													sender={user}
+													parentSender={
+														m.replyToMessage &&
+														activeChat.getParticipantDetails(
+															m.replyToMessage.senderId,
+														)
+													}
+													setSelectedThread={setSelectedThread}
+													m={m}
+												>
+													<MessageMenuInChat
+														as={Message.Header}
+														setReplyTo={setReplyTo}
+														editMessage={editMessage}
+														setSelectedThread={setSelectedThread}
+														m={m}
+														chat={activeChat}
+													/>
+												</MessageBubble>
+											),
+									)}
+								</MessageGroup.Messages>
+							</MessageGroup>
+						);
+					}}
 				/>
 				{getTypingIndicator()}
 				<Button

@@ -59,7 +59,6 @@ import {
 	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
 
-import { useChat } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
@@ -74,10 +73,12 @@ borogove.Config.relativeHashUri = true;
 export const Chats = () => {
 	const location = useLocation();
 	const params = useParams();
+	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
-	const { persistence, client } = useOutletContext<{
+	const { persistence, client, snikketService } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
+		snikketService: SnikketChatService;
 	}>();
 
 	const showSidebar = !params.chatId;
@@ -186,13 +187,6 @@ export const Chats = () => {
 	}, [client]);
 
 	const { getDraft, setDraft } = useDrafts();
-
-	// Get all chat related values and methods from useChat hook
-	const { currentMessages, service, getConversation } = useChat();
-
-	const navigate = useNavigate();
-
-	const snikketService = service as SnikketChatService;
 
 	const [audioTracks, setAudioTracks] = useState([]);
 	useEffect(() => {
@@ -443,7 +437,7 @@ export const Chats = () => {
 	const renderConversations = searchParams.get("q")
 		? (searchParams.get("q") === availableChats.q
 				? availableChats.chats.filter(
-						(result) => !getConversation(result.chatId),
+						(result) => !chats.find((c) => c.chatId === result.chatId),
 					)
 				: []
 			).concat(conversationSearch.search(searchParams.get("q")))
@@ -514,7 +508,7 @@ export const Chats = () => {
 								href(
 									"/accounts/:accountId/search",
 									{
-										accountId: snikketService.accountId(),
+										accountId: client.accountId(),
 									},
 									searchParams,
 								),
@@ -529,7 +523,7 @@ export const Chats = () => {
 										href(
 											"/accounts/:accountId/search",
 											{
-												accountId: snikketService.accountId(),
+												accountId: client.accountId(),
 											},
 											searchParams,
 										),
@@ -648,6 +642,7 @@ export const Chats = () => {
 					getDraft,
 					setDraft,
 					client,
+					snikketService,
 					openNotificationsRef,
 					typingUsers: typingUsers[params.chatId] || [],
 				}}
@@ -741,14 +736,7 @@ export const Chats = () => {
 						)}
 						{!activeChat.isBlocked && (
 							<Button
-								onClick={() =>
-									activeChat.block(
-										currentMessages
-											.findLast(() => true)
-											?.messages?.findLast(() => true)?.data,
-										true,
-									)
-								}
+								onClick={() => activeChat.block(activeChat.lastMessage, true)}
 							>
 								Report Spam
 							</Button>

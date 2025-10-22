@@ -1,79 +1,18 @@
-import {
-	ChatEvent,
-	ChatEventHandler,
-	ChatEventType,
-	ChatMessage,
-	Conversation,
-	ConversationRole,
-	IChatService,
-	IStorage,
-	MessageContentType,
-	MessageDirection,
-	MessageStatus,
-	Participant,
-	Presence,
-	Sender,
-	SenderType,
-	UpdateState,
-	User,
-	UserStatus,
-	UserTypingEvent,
-} from "@chatscope/use-chat";
 import * as borogove from "borogove";
 
-type EventHandlers = {
-	onMessage: ChatEventHandler<
-		ChatEventType.Message,
-		ChatEvent<ChatEventType.Message>
-	>;
-	onConnectionStateChanged: ChatEventHandler<
-		ChatEventType.ConnectionStateChanged,
-		ChatEvent<ChatEventType.ConnectionStateChanged>
-	>;
-	onUserConnected: ChatEventHandler<
-		ChatEventType.UserConnected,
-		ChatEvent<ChatEventType.UserConnected>
-	>;
-	onUserDisconnected: ChatEventHandler<
-		ChatEventType.UserDisconnected,
-		ChatEvent<ChatEventType.UserDisconnected>
-	>;
-	onUserPresenceChanged: ChatEventHandler<
-		ChatEventType.UserPresenceChanged,
-		ChatEvent<ChatEventType.UserPresenceChanged>
-	>;
-	onUserTyping: ChatEventHandler<
-		ChatEventType.UserTyping,
-		ChatEvent<ChatEventType.UserTyping>
-	>;
-};
-
-export class SnikketChatService implements IChatService {
-	storage?: IStorage;
-	updateState: UpdateState;
+export class SnikketChatService {
+	updateState: () => void;
 	xmppClient?: borogove.Client;
 	callNotification: Notification;
 	audioNotification: HTMLAudioElement;
 	callNotificationHandled: boolean = false;
 	stateTimeout?: ReturnType<typeof setTimeout> = null;
-	loadingMessagesFor: Set<string> = new Set();
 	removeAccount: (string) => void = () => {};
-	needAuth = false;
-
-	eventHandlers: EventHandlers = {
-		onMessage: () => {},
-		onConnectionStateChanged: () => {},
-		onUserConnected: () => {},
-		onUserDisconnected: () => {},
-		onUserPresenceChanged: () => {},
-		onUserTyping: () => {},
-	};
 
 	constructor(
 		xmppClient: borogove.Client,
 		idbp: borogove.persistence.IDB,
-		storage: IStorage,
-		update: UpdateState,
+		update: () => void,
 	) {
 		this.xmppClient = xmppClient;
 
@@ -122,18 +61,9 @@ export class SnikketChatService implements IChatService {
 		});
 
 		this.xmppClient.addStatusOnlineListener(() => {
-			this.needAuth = false;
 			if (navigator.storage && navigator.storage.persist) {
 				navigator.storage.persist();
 			}
-
-			this.storage.setPresence(
-				this.xmppClient.accountId(),
-				new Presence({
-					status: UserStatus.Available,
-					description: "",
-				}),
-			);
 
 			(async () => {
 				if (Notification.requestPermission)
@@ -198,135 +128,13 @@ export class SnikketChatService implements IChatService {
 			})();
 		});
 
-		this.xmppClient.addStatusOfflineListener(() => {
-			this.needAuth = false;
-			this.storage.setPresence(
-				this.xmppClient.accountId(),
-				new Presence({
-					status: UserStatus.Unavailable,
-					description: "",
-				}),
-			);
-			this.doStateUpdate();
-		});
-
-		this.xmppClient.addConnectionFailedListener(() => {
-			this.needAuth = false;
-			this.storage.setPresence(
-				this.xmppClient.accountId(),
-				new Presence({
-					status: UserStatus.Unknown,
-					description: "",
-				}),
-			);
-			this.doStateUpdate();
-		});
-
-		this.xmppClient.addPasswordNeededListener(() => {
-			this.needAuth = true;
-			this.doStateUpdate();
-		});
-
-		this.xmppClient.addChatsUpdatedListener((chats) => {
-			chats.forEach((chat) => {
-				// Add users if not present
-				chat.getParticipants().forEach((userId) => {
-					storage.addUser(
-						new User({
-							id: userId,
-							presence: new Presence({
-								status: UserStatus.Unknown,
-								description: "",
-							}),
-							firstName: "",
-							lastName: "",
-							username: userId,
-							email: "",
-							avatar: null,
-							bio: "",
-						}),
-					);
-
-					const [user] = storage.getUser(userId);
-					const participant = chat.getParticipantDetails(userId);
-					user.username = participant.displayName;
-					user.avatar = participant.photoUri ?? participant.placeholderUri;
-					user.data = participant;
-				});
-
-				if (chat.uiState === borogove.UiState.Closed) {
-					storage.removeConversation(chat.chatId, true);
-				} else {
-					// Add conversation if not present
-					if (
-						!storage.addConversation(
-							new Conversation({
-								id: chat.chatId,
-								participants: chat.getParticipants().map(
-									(p) =>
-										new Participant({
-											id: p,
-											role: new ConversationRole([]),
-										}),
-								),
-								description: chat.getDisplayName(),
-								data: { chat: chat },
-							}),
-						)
-					) {
-						const [conversation] = storage.getConversation(chat.chatId);
-						chat.getParticipants().forEach((p) =>
-							conversation.addParticipant(
-								new Participant({
-									id: p,
-									role: new ConversationRole([]),
-								}),
-							),
-						);
-					}
-					this.storage.setUnread(chat.chatId, chat.unreadCount());
-				}
-			});
-
-			const allChats = this.xmppClient.getChats();
-			const chatOrder = new Map(allChats.map((c, i) => [c.chatId, i]));
-			storage
-				.getState()
-				.conversations.sort(
-					(x, y) => chatOrder.get(x.id) - chatOrder.get(y.id),
-				);
-
-			this.doStateUpdate();
-		});
-
-		this.xmppClient.addUserStateListener((userId, chatId, threadId, state) => {
-			this.eventHandlers.onUserTyping(
-				new UserTypingEvent({
-					userId: userId,
-					conversationId: chatId,
-					isTyping: state === borogove.UserState.Composing,
-					content: null,
-				}),
-			);
-		});
-
 		this.xmppClient.start();
 
-		this.storage = storage;
 		this.updateState = update;
 	}
 
-	accountId() {
-		return this.xmppClient.accountId();
-	}
-
-	setup(
-		cb: UpdateState,
-		storage?: IStorage,
-		removeAccount: (string) => void = () => {},
-	) {
+	setup(cb: () => void, removeAccount: (string) => void = () => {}) {
 		this.updateState = cb;
-		if (storage) this.storage = storage;
 		this.removeAccount = removeAccount;
 	}
 
@@ -401,7 +209,7 @@ export class SnikketChatService implements IChatService {
 		if (navigator.serviceWorker) {
 			navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
 				const notifs = await serviceWorkerRegistration.getNotifications({
-					tag: this.accountId() + ">" + chatId + ">call",
+					tag: this.xmppClient.accountId() + ">" + chatId + ">call",
 				});
 				notifs.forEach((notif) => notif.close());
 			});
@@ -409,86 +217,8 @@ export class SnikketChatService implements IChatService {
 		this.doStateUpdate();
 	}
 
-	correctMessage({ editing, message, conversationId }) {
-		const data = message.data as borogove.ChatMessage;
-		try {
-			const msg = data?.replyToMessage
-				? data.replyToMessage.reply()
-				: new borogove.ChatMessageBuilder();
-			msg.localId = message.id;
-			msg.threadId = message.data?.threadId;
-			for (const attachment of message.data?.attachments || []) {
-				msg.addAttachment(attachment);
-			}
-			if (message.contentType === MessageContentType.TextHtml) {
-				msg.setHtml(message.content.body);
-			} else {
-				msg.text = message.content.body;
-			}
-			this.storage
-				.getConversation(conversationId)[0]
-				.data.chat.correctMessage(editing, msg);
-		} catch (e) {
-			console.error(e);
-		}
-	}
-
-	sendMessage() {}
-
-	sendTyping() {}
-
-	acceptCall(conversationId: string) {
-		const conversation = this.storage.getConversation(conversationId)?.[0];
-		if (!conversation) {
-			setTimeout(() => this.acceptCall(conversationId), 500);
-			return;
-		}
-		conversation.data.chat.acceptCall();
-	}
-
-	jumpTo(conversationId: string, messageId: string, messageTime: string) {
-		const conversation = this.storage.getConversation(conversationId)?.[0];
-		if (!conversation) {
-			setTimeout(
-				() => this.jumpTo(conversationId, messageId, messageTime),
-				500,
-			);
-			return;
-		}
-		this.storage.setActiveConversation(conversationId);
-		this.doStateUpdate();
-	}
-
-	fromBorogove(message: borogove.ChatMessage) {
-		let status = MessageStatus.DeliveredToCloud;
-		if (message.status === borogove.MessageStatus.MessagePending)
-			status = MessageStatus.Sent;
-		if (message.status === borogove.MessageStatus.MessageDeliveredToServer)
-			status = MessageStatus.DeliveredToCloud;
-		if (message.status === borogove.MessageStatus.MessageDeliveredToDevice)
-			status = MessageStatus.DeliveredToDevice;
-		if (message.status === borogove.MessageStatus.MessageFailedToSend)
-			status = MessageStatus.Pending;
-		return new ChatMessage({
-			id: message.serverId || message.localId, // Sometimes we don't know the serverId of a sent message
-			status: status,
-			sender: new Sender({ id: message.senderId, type: SenderType.User }),
-			direction: message.isIncoming()
-				? MessageDirection.Incoming
-				: MessageDirection.Outgoing,
-			content: { body: message.html() },
-			contentType: MessageContentType.TextHtml,
-			createdTime: new Date(message.timestamp),
-			// The library has a bug in the types where this must be undefined here
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			data: message as any,
-		});
-	}
-
-	provideAuth(password: string) {
-		this.xmppClient.usePassword(password);
-		this.needAuth = false;
-		this.doStateUpdate();
+	acceptCall(chatId: string) {
+		this.xmppClient.getChat(chatId).acceptCall();
 	}
 
 	async logout(completely: boolean) {
@@ -501,7 +231,7 @@ export class SnikketChatService implements IChatService {
 			await sub.unsubscribe();
 		}
 
-		this.removeAccount(this.accountId());
+		this.removeAccount(this.xmppClient.accountId());
 	}
 
 	findAvailableChats(
@@ -516,37 +246,5 @@ export class SnikketChatService implements IChatService {
 		if (trust) chat.setTrusted(trust);
 		chat.bookmark();
 		return chat;
-	}
-
-	// The ChatProvider registers callbacks with the service.
-	// These callbacks are necessary to notify the provider of the changes.
-	// For example, when your service receives a message, you need to run an onMessage callback,
-	// because the provider must know that the new message arrived.
-	// Here you need to implement callback registration in your service.
-	// You can do it in any way you like. It's important that you will have access to it elsewhere in the service.
-	on<T extends ChatEventType, H extends ChatEvent<T>>(
-		evtType: T,
-		evtHandler: ChatEventHandler<T, H>,
-	) {
-		const key = `on${evtType.charAt(0).toUpperCase()}${evtType.substring(1)}`;
-
-		if (key in this.eventHandlers) {
-			this.eventHandlers[key] = evtHandler;
-		}
-	}
-
-	// The ChatProvider can unregister the callback.
-	// In this case remove it from your service to keep it clean.
-	off<T extends ChatEventType, H extends ChatEvent<T>>(
-		evtType: T,
-		eventHandler: ChatEventHandler<T, H>,
-	) {
-		void evtType;
-		void eventHandler;
-		// Just use the old one on race condition, better than dropping events
-		/*const key = `on${evtType.charAt(0).toUpperCase()}${evtType.substring(1)}`;
-		if (key in this.eventHandlers) {
-			this.eventHandlers[key] = () => {};
-		}*/
 	}
 }

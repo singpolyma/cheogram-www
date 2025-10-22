@@ -1,53 +1,55 @@
+import * as borogove from "borogove";
 import encodeQR from "qr";
 import { useOutletContext } from "react-router";
 import { ChatContainer, MessageList } from "@chatscope/chat-ui-kit-react";
-import { useChat } from "@chatscope/use-chat";
-import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 
 export const Account = () => {
-	const { active } = useOutletContext<{ active: boolean }>();
-	const { service, currentUser } = useChat();
-	const snikketService = service as SnikketChatService;
+	const { active, client, status, setStatus } = useOutletContext<{
+		active: boolean;
+		client: borogove.Client;
+		status: string;
+		setStatus: (string) => void;
+	}>();
+	const self = client
+		.getChat(client.accountId())
+		?.getParticipantDetails(client.accountId());
 
 	return (
 		<ChatContainer className={active && "active"}>
 			<MessageList className="account">
 				<MessageList.Content>
 					<h1>Account Details</h1>
-					<code>{currentUser.id}</code>
+					<code>{client.accountId()}</code>
 
 					<AvatarWithPlaceholder
-						displayName={snikketService.xmppClient.displayName()}
-						placeholderUri={currentUser.data?.placeholderUri}
-						photoUri={currentUser.avatar}
+						displayName={client.displayName()}
+						placeholderUri={self?.placeholderUri}
+						photoUri={self?.photoUri}
 					/>
 
 					<form
 						onSubmit={(e) => {
 							e.preventDefault();
-							snikketService.xmppClient.setDisplayName(
-								e.currentTarget.fn.value,
-							);
+							client.setDisplayName(e.currentTarget.fn.value);
 						}}
 					>
 						<input
-							key={
-								"nicknameWithDefault" + snikketService.xmppClient.displayName()
-							}
+							key={"nicknameWithDefault" + client.displayName()}
 							type="text"
 							name="fn"
 							autoComplete="nickname"
-							defaultValue={snikketService.xmppClient.displayName()}
+							defaultValue={client.displayName()}
 						/>
 						<button>Save</button>
 					</form>
 
-					{snikketService.needAuth && (
+					{status === "auth" && (
 						<form
 							onSubmit={(e) => {
 								e.preventDefault();
-								snikketService.provideAuth(e.currentTarget.password.value);
+								client.usePassword(e.currentTarget.password.value);
+								setStatus("connecting");
 							}}
 						>
 							Please enter your password again:
@@ -60,7 +62,7 @@ export const Account = () => {
 						className="qrcode"
 						dangerouslySetInnerHTML={{
 							__html: encodeQR(
-								"xmpp:" + encodeURIComponent(snikketService.accountId()),
+								"xmpp:" + encodeURIComponent(client.accountId()),
 								"svg",
 								{ ecc: "high" },
 							),

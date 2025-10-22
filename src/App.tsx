@@ -62,6 +62,33 @@ const AppInner = () => {
 	const navigate = useNavigate();
 
 	useEffect(() => {
+		const tokens = Object.fromEntries(
+			Object.keys(accounts).map((accountId) => {
+				const client = accounts[accountId].client;
+				const setStatus = (status) =>
+					setAccounts({
+						...accounts,
+						[accountId]: { ...accounts[accountId], status },
+					});
+				return [
+					accountId,
+					[
+						client.addStatusOnlineListener(() => setStatus("online")),
+						client.addConnectionFailedListener(() => setStatus("error")),
+						client.addPasswordNeededListener(() => setStatus("auth")),
+					],
+				];
+			}),
+		);
+
+		return () => {
+			for (const [accountId, ts] of Object.entries(tokens)) {
+				ts.map((t) => accounts[accountId].client.removeEventListener(t));
+			}
+		};
+	}, [accounts]);
+
+	useEffect(() => {
 		if (!navigator.serviceWorker) return;
 		const handler = (event) => {
 			const accountId = event.data?.data?.accountId;

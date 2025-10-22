@@ -1,7 +1,5 @@
 import * as borogove from "borogove";
-import { BasicStorage, Presence, User, UserStatus } from "@chatscope/use-chat";
 import { SnikketChatService } from "../SnikketChatService";
-import { uuidv7 } from "uuidv7";
 import { Navigate, useOutletContext } from "react-router";
 import { Context } from "../App";
 import { useState } from "react";
@@ -12,56 +10,32 @@ export const newAccount = (
 	idbp: borogove.persistence.IDB,
 	persistence: borogove.Persistence,
 ) => {
-	const storage = new BasicStorage({
-		groupIdGenerator: uuidv7,
-		messageIdGenerator: () => uuidv7(),
-	});
-
 	const client = new borogove.Client(accountId, persistence);
-	storage.addUser(
-		new User({
-			id: accountId,
-			presence: new Presence({
-				status: UserStatus.Unavailable,
-				description: "",
-			}),
-			firstName: "",
-			lastName: "",
-			username: client.displayName(),
-			email: "",
-			avatar: "",
-			bio: "",
-		}),
-	);
-	storage.setCurrentUser(storage.getUser(accountId)[0]);
 
 	return {
 		client,
-		storage,
-		service: new SnikketChatService(client, idbp, storage, () => {}),
+		service: new SnikketChatService(client, idbp, () => {}),
+		status: "connecting",
 	};
 };
 
 export const Login = () => {
-	"use no memo"; // Because of the needsauth on service hack is mutation
 	const { accounts, setAccounts, persistence, idbp } =
 		useOutletContext<Context>();
-	const [account, setAccount] = useState(undefined);
+	const [accountId, setAccountId] = useState(undefined);
 	const [, setUpdate] = useState(0);
 	const [authAttempts, setAuthAttempts] = useState(0);
 
-	const login = (accountId: string) => {
-		const theAccount =
-			accounts[accountId] || newAccount(accountId, idbp, persistence);
-		theAccount.service.setup(() => setUpdate(new Date().getTime()));
-		setAccount(theAccount);
-		setAccounts({ ...accounts, [accountId]: theAccount });
-	};
+	const account = accounts[accountId];
+	account?.service?.setup(() => setUpdate((x) => x + 1));
 
-	if (
-		account?.storage?.getState()?.currentUser?.presence?.status ===
-		UserStatus.Available
-	) {
+	const setStatus = (status) =>
+		setAccounts({
+			...accounts,
+			[accountId]: { ...accounts[accountId], status },
+		});
+
+	if (account?.status === "online") {
 		return (
 			<Navigate
 				to={`/accounts/${encodeURIComponent(account.client.accountId()).replace(/%40/, "@")}`}
@@ -69,9 +43,8 @@ export const Login = () => {
 		);
 	}
 
-	const connectError =
-		account?.storage?.getState()?.currentUser?.presence?.status ===
-		UserStatus.Unknown;
+	const connectError = account?.status === "error";
+	const needAuth = account?.status === "auth";
 	return (
 		<div id="login">
 			<form
@@ -79,10 +52,18 @@ export const Login = () => {
 					e.preventDefault();
 					if (!account) {
 						setAuthAttempts(0);
-						login(e.currentTarget.jid.value);
+						const accountId = e.currentTarget.jid.value;
+						setAccountId(accountId);
+						if (!accounts[accountId]) {
+							setAccounts({
+								...accounts,
+								[accountId]: newAccount(accountId, persistence, idbp),
+							});
+						}
 					} else {
 						setAuthAttempts(authAttempts + 1);
-						account.service.provideAuth(e.currentTarget.password.value);
+						account.client.usePassword(e.currentTarget.password.value);
+						setStatus("connecting");
 					}
 				}}
 			>
@@ -98,17 +79,17 @@ export const Login = () => {
 				{connectError && (
 					<Alert severity="error">Server connection failed</Alert>
 				)}
-				{account?.service?.needAuth && (
+				{needAuth && (
 					<input
 						name="password"
 						type="password"
 						placeholder="Enter your password"
 					/>
 				)}
-				{account?.service?.needAuth && authAttempts > 0 && (
+				{needAuth && authAttempts > 0 && (
 					<Alert severity="error">Login failed. Please try again.</Alert>
 				)}
-				{!account || account.service.needAuth ? (
+				{!account || needAuth ? (
 					<button>{account ? "Login" : "Next"}</button>
 				) : (
 					<CircularProgress />

@@ -1,18 +1,11 @@
 import {
-	AutoDraft,
-	ChatProvider,
-	IStorage,
-	UpdateState,
-	UserStatus,
-} from "@chatscope/use-chat";
-import {
 	NavLink,
 	href,
 	Outlet,
 	useOutletContext,
 	useParams,
 } from "react-router";
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -73,56 +66,52 @@ export const Accounts = () => {
 		}
 	}, [totalUnread]);
 
-	const serviceFactory = useCallback(
-		(storage: IStorage, updateState: UpdateState) => {
-			const accountId = storage.getState().currentUser.id;
-			if (!accounts[accountId]?.service)
-				throw "Cannot get service without account";
-
-			accounts[accountId].service.setup(
-				() => {
-					updateState();
-					setAccounts({ ...accounts });
-				},
-				storage,
-				(accountId: string) => {
-					delete accounts[accountId];
-					setAccounts({ ...accounts });
-				},
-			);
-			return accounts[accountId].service;
-		},
-		[accounts, setAccounts],
-	);
-
 	if (!account) {
 		for (const accountId of Object.keys(accounts)) {
 			accounts[accountId].service.setup(() => {
 				setAccounts({ ...accounts });
 			});
 		}
+	} else {
+		account.service.setup(
+			() => setAccounts({ ...accounts }),
+			(accountId: string) => {
+				const newAccounts = { ...accounts };
+				delete newAccounts[accountId];
+				setAccounts(newAccounts);
+			},
+		);
 	}
+
+	const snikketService = account?.service;
+	const setStatus = (status) =>
+		setAccounts({
+			...accounts,
+			[params.accountId]: { ...accounts[params.accountId], status },
+		});
 
 	return (
 		<>
 			<nav id="account-nav">
 				{Object.keys(accounts).map((accountId, idx) => {
-					const user = accounts[accountId].storage.getState().currentUser;
+					const client = accounts[accountId].client;
+					const user = client
+						.getChat(accountId)
+						?.getParticipantDetails(accountId);
 					return (
 						<NavLink
 							key={`account-${accountId}`}
 							to={href("/accounts/:accountId", { accountId })}
 						>
 							<AvatarWithPlaceholder
-								displayName={user.username}
+								displayName={user?.displayName}
 								title={accountId}
-								placeholderUri={user.data?.placeholderUri}
-								photoUri={user.avatar}
+								placeholderUri={user?.placeholderUri}
+								photoUri={user?.photoUri}
 								status={
-									user.presence.status === UserStatus.Unknown ||
-									user.presence.status === UserStatus.Unavailable
-										? "unavailable"
-										: "available"
+									accounts[accountId].status === "online"
+										? "available"
+										: "unavailable"
 								}
 								accessKey={keys[idx]}
 							/>
@@ -149,23 +138,16 @@ export const Accounts = () => {
 					<FontAwesomeIcon icon={faCircleInfo} />
 				</NavLink>
 			</nav>
-			{account ? (
-				<ChatProvider
-					key={`chats-${params.accountId}`}
-					serviceFactory={serviceFactory}
-					storage={account.storage}
-					config={{
-						typingThrottleTime: 500,
-						typingDebounceTime: 30000,
-						debounceTyping: true,
-						autoDraft: AutoDraft.None,
-					}}
-				>
-					<Outlet context={{ persistence, client: account?.client }} />
-				</ChatProvider>
-			) : (
-				<Outlet context={{ persistence, setSettings }} />
-			)}
+			<Outlet
+				context={{
+					persistence,
+					setSettings,
+					snikketService,
+					client: account?.client,
+					status: account?.status,
+					setStatus,
+				}}
+			/>
 		</>
 	);
 };
