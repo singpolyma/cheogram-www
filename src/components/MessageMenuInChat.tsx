@@ -4,7 +4,7 @@ import emojiData from "@emoji-mart/data";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Menu, MenuItem, ListItemIcon, Popover } from "@mui/material";
-import { HTMLAttributes, useState } from "react";
+import { HTMLAttributes, useEffect, useState } from "react";
 import {
 	faFaceSmile,
 	faPenToSquare,
@@ -52,6 +52,11 @@ export const MessageMenuInChat = ({
 	const closeMenu = () => {
 		setMenu(null);
 	};
+
+	useEffect(() => {
+		// Force popover to recalculate position
+		window.dispatchEvent(new CustomEvent("resize", {}));
+	}, [reactionPopover]);
 
 	return (
 		<Message.Header className={menu ? "active" : ""} {...rest}>
