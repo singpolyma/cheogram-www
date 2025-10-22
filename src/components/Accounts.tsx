@@ -4,6 +4,7 @@ import {
 	Outlet,
 	useOutletContext,
 	useParams,
+	useNavigate,
 } from "react-router";
 import { useEffect } from "react";
 import { Context } from "../App";
@@ -22,6 +23,7 @@ export const Accounts = () => {
 		useOutletContext<Context>();
 	const params = useParams();
 	const account = accounts[params.accountId];
+	const navigate = useNavigate();
 
 	useEffect(() => {
 		persistence.set("ui#selectedAccount", params.accountId);
@@ -66,22 +68,22 @@ export const Accounts = () => {
 		}
 	}, [totalUnread]);
 
-	if (!account) {
-		for (const accountId of Object.keys(accounts)) {
-			accounts[accountId].service.setup(() => {
-				setAccounts({ ...accounts });
-			});
+	const logout = async (completely: boolean) => {
+		accounts[params.accountId].client.logout(completely);
+
+		if (navigator.serviceWorker) {
+			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+			const sub = await serviceWorkerRegistration.pushManager.getSubscription();
+			if (!sub) return;
+			await sub.unsubscribe(); // TODO: this isn't per account...
 		}
-	} else {
-		account.service.setup(
-			() => setAccounts({ ...accounts }),
-			(accountId: string) => {
-				const newAccounts = { ...accounts };
-				delete newAccounts[accountId];
-				setAccounts(newAccounts);
-			},
-		);
-	}
+
+		const newAccounts = { ...accounts };
+		delete newAccounts[params.accountId];
+		setAccounts(newAccounts);
+
+		navigate("/");
+	};
 
 	const snikketService = account?.service;
 	const setStatus = (status) =>
@@ -89,6 +91,12 @@ export const Accounts = () => {
 			...accounts,
 			[params.accountId]: { ...accounts[params.accountId], status },
 		});
+
+	for (const accountId of Object.keys(accounts)) {
+		accounts[accountId].service.setup(() => {
+			setAccounts({ ...accounts });
+		});
+	}
 
 	return (
 		<>
@@ -146,6 +154,7 @@ export const Accounts = () => {
 					client: account?.client,
 					status: account?.status,
 					setStatus,
+					logout,
 				}}
 			/>
 		</>

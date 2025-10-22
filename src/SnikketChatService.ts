@@ -216,17 +216,4 @@ export class SnikketChatService {
 		}
 		this.doStateUpdate();
 	}
-
-	async logout(completely: boolean) {
-		this.xmppClient.logout(completely);
-
-		if (navigator.serviceWorker) {
-			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-			const sub = await serviceWorkerRegistration.pushManager.getSubscription();
-			if (!sub) return;
-			await sub.unsubscribe();
-		}
-
-		this.removeAccount(this.xmppClient.accountId());
-	}
 }

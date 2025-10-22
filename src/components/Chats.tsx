@@ -75,9 +75,10 @@ export const Chats = () => {
 	const params = useParams();
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
-	const { persistence, client, snikketService } = useOutletContext<{
+	const { persistence, client, logout, snikketService } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
+		logout: (boolean) => void;
 		snikketService: SnikketChatService;
 	}>();
 
@@ -247,12 +248,12 @@ export const Chats = () => {
 		[scanQRCode, setSearchParams],
 	);
 
-	const logout = () => {
+	const confirmThenLogout = () => {
 		confirmDialog({
 			message:
 				"Do you want to also delete all chats and messages from this device?",
-			accept: () => snikketService.logout(true).then(() => navigate("/")),
-			reject: () => snikketService.logout(false).then(() => navigate("/")),
+			accept: () => logout(true),
+			reject: () => logout(false),
 		});
 	};
 
@@ -496,7 +497,7 @@ export const Chats = () => {
 						<Button
 							title="Remove this account"
 							icon={<FontAwesomeIcon icon={faRightFromBracket} />}
-							onClick={() => logout()}
+							onClick={confirmThenLogout}
 						/>
 					</ConversationHeader.Actions>
 				</ConversationHeader>
