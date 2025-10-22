@@ -102,7 +102,7 @@ const AppInner = () => {
 					accounts[accountId]?.service?.stopCallRinging(chatId);
 					if (event.data.data.callStatus === "propose") {
 						setTimeout(
-							() => accounts[accountId]?.service?.acceptCall(chatId),
+							() => accounts[accountId]?.client?.getChat(chatId)?.acceptCall(),
 							100,
 						);
 					}

@@ -217,10 +217,6 @@ export class SnikketChatService {
 		this.doStateUpdate();
 	}
 
-	acceptCall(chatId: string) {
-		this.xmppClient.getChat(chatId).acceptCall();
-	}
-
 	async logout(completely: boolean) {
 		this.xmppClient.logout(completely);
 
