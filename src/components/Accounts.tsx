@@ -6,7 +6,7 @@ import {
 	useParams,
 	useNavigate,
 } from "react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -29,15 +29,35 @@ export const Accounts = () => {
 		persistence.set("ui#selectedAccount", params.accountId);
 	}, [params.accountId, persistence]);
 
-	const accountsUnread = Object.fromEntries(
-		Object.keys(accounts).map((accountId) => [
-			accountId,
-			accounts[accountId].client
-				.getChats()
-				.map((c) => c.unreadCount())
-				.reduce((x, y) => x + y, 0),
-		]),
-	);
+	const [accountsUnread, setAccountsUnread] = useState<Record<string, number>>({});
+	useEffect(() => {
+		const tokens = Object.fromEntries(
+			Object.keys(accounts).map((accountId) => {
+				return [
+					accountId,
+					[
+						accounts[accountId].client.addChatsUpdatedListener(() => {
+							setAccountsUnread(Object.fromEntries(
+								Object.keys(accounts).map((accountId) => [
+									accountId,
+									accounts[accountId].client
+										.getChats()
+										.map((c) => c.unreadCount())
+										.reduce((x, y) => x + y, 0),
+								]),
+							));
+						}),
+					],
+				];
+			}),
+		);
+
+		return () => {
+			for (const [accountId, ts] of Object.entries(tokens)) {
+				ts.map((t) => accounts[accountId].client.removeEventListener(t));
+			}
+		};
+	}, [accounts]);
 	const totalUnread = Object.values(accountsUnread).reduce((x, y) => x + y, 0);
 
 	useEffect(() => {
