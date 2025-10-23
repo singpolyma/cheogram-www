@@ -112,42 +112,49 @@ export const ChatInner = () => {
 		useAsyncValue() as borogove.ChatMessage[],
 	);
 	const lastMessage = messages.at(-1);
-	const groups: Group[] = messages.reduce((groups, message) => {
-		const lastGroup = groups.at(-1);
-		const toAdd =
-			readUpTo && [message.serverId, message.localId].includes(readUpTo)
-				? [message, "readUpToMarker"]
-				: [message];
-		// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
-		if (
-			lastGroup &&
-			lastGroup.messages.length < 5 &&
-			lastGroup.senderId === message.senderId &&
-			lastGroup.threadId === message.threadId &&
-			new Date(lastGroup.messages[0].timestamp).getTime() -
-				new Date(message.timestamp).getTime() <
-				120000
-		) {
-			return [
-				...groups.slice(0, -1),
-				{ ...lastGroup, messages: [...lastGroup.messages, ...toAdd] },
-			];
-		} else {
-			return [
-				...groups,
-				{
-					senderId: message.senderId,
-					threadId: message.threadId,
-					incoming: message.isIncoming(),
-					messages: toAdd,
-				},
-			];
-		}
-	}, []);
+	const groups: (Group | "readUpToMarker")[] = messages.reduce(
+		(groups, message) => {
+			const lastGroup = groups.at(-1);
+			const markerGroup: Array<"readUpToMarker"> =
+				readUpTo && [message.serverId, message.localId].includes(readUpTo)
+					? ["readUpToMarker"]
+					: [];
+			// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
+			if (
+				lastGroup &&
+				lastGroup !== "readUpToMarker" &&
+				lastGroup.messages.length < 5 &&
+				lastGroup.senderId === message.senderId &&
+				lastGroup.threadId === message.threadId &&
+				new Date(lastGroup.messages[0].timestamp).getTime() -
+					new Date(message.timestamp).getTime() <
+					120000
+			) {
+				return [
+					...groups.slice(0, -1),
+					{ ...lastGroup, messages: [...lastGroup.messages, message] },
+					...markerGroup,
+				];
+			} else {
+				return [
+					...groups,
+					{
+						senderId: message.senderId,
+						threadId: message.threadId,
+						incoming: message.isIncoming(),
+						messages: [message],
+					},
+					...markerGroup,
+				];
+			}
+		},
+		[] as (Group | "readUpToMarker")[],
+	);
 
 	const messageGroupIndex = (messageId: string) => {
 		for (const [idx, group] of groups.entries()) {
 			if (
+				group !== "readUpToMarker" &&
 				group.messages.some((m) => [m.serverId, m.localId].includes(messageId))
 			) {
 				return idx;
@@ -160,7 +167,9 @@ export const ChatInner = () => {
 		? messageGroupIndex(location.hash.slice(9))
 		: null;
 
-	const [atBottom, setAtBottom] = useState(!hashIndex || groups.length - hashIndex < 2);
+	const [atBottom, setAtBottom] = useState(
+		!hashIndex || groups.length - hashIndex < 2,
+	);
 
 	const clearAttachments = () => {
 		for (const attachment of attachments) {
@@ -670,9 +679,15 @@ export const ChatInner = () => {
 					firstItemIndex={Number.MAX_SAFE_INTEGER - groups.length}
 					initialTopMostItemIndex={{ index: hashIndex || "LAST" }}
 					data={groups}
-					itemContent={(index, g: Group) => {
-						const user = activeChat.getParticipantDetails(g.senderId);
-						return (
+					itemContent={(index, g: Group | "readUpToMarker") => {
+						const user =
+							g !== "readUpToMarker" &&
+							activeChat.getParticipantDetails(g.senderId);
+						return g === "readUpToMarker" ? (
+							<Divider key="readUpToMarker" variant="middle" textAlign="center">
+								you&#39;ve read up to this point
+							</Divider>
+						) : (
 							<MessageGroup
 								direction={g.incoming ? "incoming" : "outgoing"}
 								sender={g.senderId}
@@ -689,52 +704,43 @@ export const ChatInner = () => {
 									/>
 								)}
 								<MessageGroup.Messages>
-									{g.messages.map(
-										(m: borogove.ChatMessage | "readUpToMarker", mIdx) =>
-											m === "readUpToMarker" ? (
-												<Divider
-													key="readUpToMarker"
-													variant="middle"
-													textAlign="center"
-												>
-													you read up to this point
-												</Divider>
-											) : m.type === borogove.MessageType.MessageCall ? (
-												<CallMessage key={m.serverId || m.localId} m={m} />
-											) : (
-												<MessageBubble
-													key={m.serverId || m.localId}
-													chat={activeChat}
-													position={
-														g.messages.length === 1
-															? "single"
-															: mIdx >= g.messages.length - 1
-																? "last"
-																: mIdx < 1
-																	? "first"
-																	: "normal"
-													}
-													accountId={client.accountId()}
-													sender={user}
-													parentSender={
-														m.replyToMessage &&
-														activeChat.getParticipantDetails(
-															m.replyToMessage.senderId,
-														)
-													}
+									{g.messages.map((m: borogove.ChatMessage, mIdx) =>
+										m.type === borogove.MessageType.MessageCall ? (
+											<CallMessage key={m.serverId || m.localId} m={m} />
+										) : (
+											<MessageBubble
+												key={m.serverId || m.localId}
+												chat={activeChat}
+												position={
+													g.messages.length === 1
+														? "single"
+														: mIdx >= g.messages.length - 1
+															? "last"
+															: mIdx < 1
+																? "first"
+																: "normal"
+												}
+												accountId={client.accountId()}
+												sender={user}
+												parentSender={
+													m.replyToMessage &&
+													activeChat.getParticipantDetails(
+														m.replyToMessage.senderId,
+													)
+												}
+												setSelectedThread={setSelectedThread}
+												m={m}
+											>
+												<MessageMenuInChat
+													as={Message.Header}
+													setReplyTo={setReplyTo}
+													editMessage={editMessage}
 													setSelectedThread={setSelectedThread}
 													m={m}
-												>
-													<MessageMenuInChat
-														as={Message.Header}
-														setReplyTo={setReplyTo}
-														editMessage={editMessage}
-														setSelectedThread={setSelectedThread}
-														m={m}
-														chat={activeChat}
-													/>
-												</MessageBubble>
-											),
+													chat={activeChat}
+												/>
+											</MessageBubble>
+										),
 									)}
 								</MessageGroup.Messages>
 							</MessageGroup>
