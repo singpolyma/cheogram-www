@@ -35,7 +35,7 @@ export const attachmentContent = (attachment, size?) => {
 		return (
 			<a href={attachment.uris[0]}>
 				<img
-					alt="attachment"
+					alt={attachment.name || "attachment"}
 					crossOrigin="anonymous"
 					src={attachment.uris[0]}
 					style={{ height: size || "15em", objectFit: "scale-down" }}
