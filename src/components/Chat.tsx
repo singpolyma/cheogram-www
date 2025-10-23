@@ -113,10 +113,12 @@ export const ChatInner = () => {
 	);
 	const lastMessage = messages.at(-1);
 	const groups: (Group | "readUpToMarker")[] = messages.reduce(
-		(groups, message) => {
+		(groups, message, idx, messages) => {
 			const lastGroup = groups.at(-1);
 			const markerGroup: Array<"readUpToMarker"> =
-				readUpTo && [message.serverId, message.localId].includes(readUpTo)
+				readUpTo &&
+				[message.serverId, message.localId].includes(readUpTo) &&
+				idx + 1 < messages.length
 					? ["readUpToMarker"]
 					: [];
 			// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
@@ -226,8 +228,7 @@ export const ChatInner = () => {
 	}, [location]);
 
 	const newActiveConversation = useEffectEvent((chat: borogove.Chat) => {
-		const upTo = chat.readUpTo();
-		setReadUpTo(upTo !== chat.lastMessageId() ? upTo : undefined);
+		setReadUpTo(chat.readUpTo());
 		setEditing(null);
 		setReplyTo(null);
 		const draft = getDraft(chat.chatId);
