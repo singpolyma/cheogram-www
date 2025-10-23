@@ -478,8 +478,18 @@ export const ChatInner = () => {
 		setCurrentThread(m.threadId);
 		setEditing(m.localId);
 		inputRef.current.clipboard.dangerouslyPasteHTML(content);
-		inputRef.current.focus();
-		inputRef.current.setSelection(inputRef.current.getLength());
+		setTimeout(() => {
+			inputRef.current.focus();
+			inputRef.current.setSelection(inputRef.current.getLength());
+		}, 100);
+	};
+
+	const setupReply = (m: borogove.ChatMessage) => {
+		setReplyTo(m);
+		setTimeout(() => {
+			inputRef.current.focus();
+			inputRef.current.setSelection(inputRef.current.getLength());
+		}, 100);
 	};
 
 	const getTypingIndicator = () => {
@@ -733,7 +743,7 @@ export const ChatInner = () => {
 											>
 												<MessageMenuInChat
 													as={Message.Header}
-													setReplyTo={setReplyTo}
+													setReplyTo={setupReply}
 													editMessage={editMessage}
 													setSelectedThread={setSelectedThread}
 													m={m}
