@@ -78,7 +78,7 @@ export const Chats = () => {
 	const { persistence, client, logout, snikketService } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
-		logout: (boolean) => void;
+		logout: (completely: boolean) => void;
 		snikketService: SnikketChatService;
 	}>();
 	const { audibleNotifications } = useContext(SettingsContext);
@@ -86,7 +86,7 @@ export const Chats = () => {
 	const showSidebar = !params.chatId;
 	const showRightSidebar = location.pathname.endsWith("/details");
 
-	const activeChat = params.chatId && client.getChat(params.chatId);
+	const activeChat = params.chatId ? client.getChat(params.chatId) : null;
 	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
 	if (activeChat) {
 		if (activeChat.notificationsFiltered()) {
@@ -101,7 +101,7 @@ export const Chats = () => {
 	}
 
 	const chatProxies = useRef(new WeakMap()).current;
-	const chatsRef = useRef(client.getChats());
+	const chatsRef = useRef<borogove.Chat[] | null>(client.getChats());
 	const chats: borogove.Chat[] = useSyncExternalStore(
 		(callback) => {
 			const token = client.addChatsUpdatedListener((updatedChats) => {
@@ -129,9 +129,9 @@ export const Chats = () => {
 		},
 	);
 
-	const openNotificationsRef = useRef([]);
-	const notificationEvent = useEffectEvent(
-		async (message: borogove.ChatMessage) => {
+	const openNotificationsRef = useRef([] as Notification[]);
+	const notificationEvent = useEffectEvent((message: borogove.ChatMessage) => {
+		(async () => {
 			if (message.type === borogove.MessageType.MessageCall) return;
 			const chat = client.getChat(message.chatId());
 			if (!chat) return;
@@ -145,7 +145,7 @@ export const Chats = () => {
 			if (
 				!chat.notificationsFiltered() ||
 				(chat.notifyMention() &&
-					message.text.indexOf(client.displayName()) >= 0) ||
+					(message.text ?? "").indexOf(client.displayName()) >= 0) ||
 				(chat.notifyReply() &&
 					message.replyToMessage &&
 					chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)
@@ -154,10 +154,10 @@ export const Chats = () => {
 				const notif = await showNotification(client.accountId(), message);
 				if (notif) openNotificationsRef.current.push(notif);
 			}
-		},
-	);
+		})();
+	});
 
-	const [typingUsers, setTypingUsers] = useState({});
+	const [typingUsers, setTypingUsers] = useState<Record<string, string[]>>({});
 	useEffect(() => {
 		chatsRef.current = null;
 		const userStateToken = client.addUserStateListener(
@@ -192,9 +192,12 @@ export const Chats = () => {
 
 	const { getDraft, setDraft } = useDrafts();
 
-	const [audioTracks, setAudioTracks] = useState([]);
+	const [audioTracks, setAudioTracks] = useState<
+		Array<{ chatId: string; track: MediaStreamTrack; streams: MediaStream[] }>
+	>([]);
 	useEffect(() => {
-		window.addEventListener("call-audio-track", (e: CustomEvent) => {
+		window.addEventListener("call-audio-track", (ev: Event) => {
+			const e = ev as CustomEvent;
 			setAudioTracks((audioTracks) => audioTracks.concat(e.detail));
 			e.detail.track.addEventListener("ended", () => {
 				setAudioTracks((audioTracks) =>
@@ -204,16 +207,22 @@ export const Chats = () => {
 		});
 	}, []);
 
-	const debouncedSearch = useDebounce(searchParams.get("q"), 300);
-	const [availableChats, setAvailableChats] = useState({ q: "", chats: [] });
+	const searchQ = searchParams.get("q");
+	const debouncedSearch = useDebounce(searchQ, 300);
+	const [availableChats, setAvailableChats] = useState({
+		q: "",
+		chats: [] as borogove.AvailableChat[],
+	});
 	const [showDtmf, setShowDtmf] = useState(false);
 	const [addContactAnchorEl, setAddContactAnchorEl] =
 		useState<null | HTMLElement>(null);
 
 	const [scanQRCode, setScanQRCode] = useState(false);
 	const [qrStatus, setQRStatus] = useState("Loading camera...");
-	const qrDecodeTimeout = useRef(null);
-	const qrCamera = useRef(null);
+	const qrDecodeTimeout = useRef<number | null>(null);
+	const qrCamera = useRef<Awaited<ReturnType<typeof frontalCamera>> | null>(
+		null,
+	);
 	const qrScanVideo = useCallback(
 		(video: HTMLVideoElement) => {
 			if (qrDecodeTimeout.current) {
@@ -267,8 +276,8 @@ export const Chats = () => {
 		return chat;
 	};
 
-	const conversationInfo = (c) => {
-		let info = c.preview();
+	const conversationInfo = (c: borogove.Chat) => {
+		let info: string | JSX.Element = c.preview();
 		const draft = getDraft(c.chatId);
 		if (c.chatId !== params.chatId && draft?.text) {
 			info = "Draft: " + draft.text;
@@ -294,16 +303,20 @@ export const Chats = () => {
 		};
 	};
 
-	const conversationSearch = new Fuse(chats, {
+	const conversationSearch = new Fuse<borogove.Chat>(chats, {
 		useExtendedSearch: true,
 		keys: [
-			{ name: "fn", weight: 2, getFn: (c) => c.getDisplayName() },
+			{
+				name: "fn",
+				weight: 2,
+				getFn: (c: borogove.Chat) => c.getDisplayName(),
+			},
 			"chatId",
 		],
 	});
 
 	const searchChats = useEffectEvent(() => {
-		const search = searchParams.get("q");
+		const search = searchQ;
 		if (search) {
 			client.findAvailableChats(search, (q, chats) => {
 				if (search === q) setAvailableChats({ q: q, chats: chats });
@@ -315,7 +328,7 @@ export const Chats = () => {
 		searchChats();
 	}, [debouncedSearch]);
 
-	const ringbackTimer = useRef(null);
+	const ringbackTimer = useRef<number | null>(null);
 	const ongoingCall = chats.find(
 		(c) => c.callStatus() === borogove.CallStatus.Ongoing,
 	);
@@ -326,7 +339,21 @@ export const Chats = () => {
 		(c) => c.callStatus() === borogove.CallStatus.Incoming,
 	);
 
-	const oneDtmf = (digit: string) => {
+	const oneDtmf = (
+		digit:
+			| "1"
+			| "2"
+			| "3"
+			| "4"
+			| "5"
+			| "6"
+			| "7"
+			| "8"
+			| "9"
+			| "0"
+			| "*"
+			| "#",
+	) => {
 		const audioContext = new AudioContext();
 		const duration = 500; // Duration in milliseconds
 
@@ -369,7 +396,7 @@ export const Chats = () => {
 		oscillator1.start();
 		oscillator2.start();
 
-		ongoingCall.dtmf().insertDTMF(digit, duration);
+		ongoingCall?.dtmf()?.insertDTMF(digit, duration);
 
 		setTimeout(() => {
 			oscillator1.stop();
@@ -446,13 +473,15 @@ export const Chats = () => {
 		};
 	}, [outgoingCall, playRingback]);
 
-	const renderConversations = searchParams.get("q")
-		? (searchParams.get("q") === availableChats.q
+	const renderConversations: Array<
+		{ item: borogove.Chat } | borogove.AvailableChat
+	> = searchQ
+		? (searchQ === availableChats.q
 				? availableChats.chats.filter(
 						(result) => !chats.find((c) => c.chatId === result.chatId),
 					)
-				: []
-			).concat(conversationSearch.search(searchParams.get("q")))
+				: ([] as Array<Fuse.FuseResult<borogove.Chat> | borogove.AvailableChat>)
+			).concat(conversationSearch.search(searchQ))
 		: chats.map((c) => ({ item: c }));
 
 	return (
@@ -481,7 +510,7 @@ export const Chats = () => {
 								<form
 									onSubmit={(e) => {
 										e.preventDefault();
-										const q = e.currentTarget.querySelector("input").value;
+										const q = e.currentTarget.querySelector("input")?.value;
 										setSearchParams(q ? { q } : {});
 										setAddContactAnchorEl(null);
 									}}
@@ -507,14 +536,14 @@ export const Chats = () => {
 				</ConversationHeader>
 				<Search
 					placeholder="Search by name, ID"
-					value={searchParams.get("q") || ""}
+					value={searchQ || ""}
 					onChange={(q) => setSearchParams(q ? { q } : {})}
 					onClearClick={() => setSearchParams({})}
 				/>
-				{searchParams.get("q") && searchParams.get("q").length > 0 && (
+				{searchQ && searchQ.length > 0 && (
 					<Conversation
 						name={"Search messages for"}
-						info={searchParams.get("q")}
+						info={searchQ}
 						onClick={() => {
 							navigate(
 								href(
@@ -549,7 +578,7 @@ export const Chats = () => {
 					totalCount={renderConversations.length}
 					itemContent={(index) => {
 						const result = renderConversations[index];
-						if (!result.item) {
+						if (!("item" in result)) {
 							return (
 								<Conversation
 									key={result.chatId}
@@ -568,7 +597,7 @@ export const Chats = () => {
 									}
 								>
 									<Conversation.Operations visible>
-										{!result.caps.isChannel(result.chatId) && (
+										{!result.isChannel() && (
 											<AddUserButton
 												onClick={() =>
 													navigate(
@@ -583,7 +612,7 @@ export const Chats = () => {
 												}
 											/>
 										)}
-										{result.caps.isChannel(result.chatId) && (
+										{result.isChannel() && (
 											<ArrowButton
 												direction="right"
 												onClick={() =>
@@ -653,7 +682,7 @@ export const Chats = () => {
 					client,
 					snikketService,
 					openNotificationsRef,
-					typingUsers: typingUsers[params.chatId] || [],
+					typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
 				}}
 			/>
 
@@ -930,7 +959,7 @@ export const Chats = () => {
 								onClick={() =>
 									navigator.mediaDevices
 										.getDisplayMedia()
-										.then((stream) => activeChat.addMedia([stream]))
+										.then((stream) => activeChat?.addMedia([stream]))
 								}
 								style={{ margin: 0 }}
 							/>

@@ -15,7 +15,7 @@ export const MessageMenuInSearch = ({
 	m: borogove.ChatMessage;
 }) => {
 	const navigate = useNavigate();
-	const [menu, setMenu] = useState(null);
+	const [menu, setMenu] = useState<HTMLElement | null>(null);
 	const closeMenu = () => {
 		setMenu(null);
 	};

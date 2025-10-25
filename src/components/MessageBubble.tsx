@@ -23,14 +23,19 @@ function shortDateTimeOnlyToday(date: Date) {
 	});
 }
 
-const renderReaction = (reaction) => {
-	return reaction.render(
-		(text) => text,
-		(alt, uri) => <img crossOrigin="anonymous" alt={alt} src={uri} />,
+const renderReaction = (reaction: borogove.Reaction) => {
+	return reaction.render<JSX.Element | string>(
+		(text: string) => text,
+		(alt: string, uri: string) => (
+			<img crossOrigin="anonymous" alt={alt} src={uri} />
+		),
 	);
 };
 
-export const attachmentContent = (attachment, size?) => {
+export const attachmentContent = (
+	attachment: borogove.ChatAttachment,
+	size?: string,
+) => {
 	if (attachment?.mime?.indexOf("image/") === 0) {
 		return (
 			<a href={attachment.uris[0]}>
@@ -76,12 +81,15 @@ export const MessageBubble = ({
 	parentSender: borogove.Participant | null;
 	m: borogove.ChatMessage;
 	position: "first" | "last" | "single" | "normal";
-	setSelectedThread: (string) => void;
+	setSelectedThread: (id: string | null) => void;
 	children: ReactNode;
 }) => {
 	const navigate = useNavigate();
 
-	const toggleReaction = (m, reaction: borogove.Reaction) => {
+	const toggleReaction = (
+		m: borogove.ChatMessage,
+		reaction: borogove.Reaction,
+	) => {
 		const myReaction = (m.reactions.get(reaction.key) || []).find(
 			(r: borogove.Reaction) => chat.getParticipantDetails(r.senderId).isSelf,
 		);
@@ -93,6 +101,7 @@ export const MessageBubble = ({
 	};
 
 	const body = DOMPurify.sanitize(m.html());
+	const parentMessage = m.replyToMessage;
 
 	return (
 		<Message
@@ -105,12 +114,12 @@ export const MessageBubble = ({
 		>
 			{children}
 			<Message.CustomContent>
-				{m.replyToMessage && (
+				{parentMessage && (
 					<>
 						<Button
 							title="Jump to parent"
 							icon={<FontAwesomeIcon icon={faReply} />}
-							onClick={() => navigate(`#message:${m.replyToMessage.serverId}`)}
+							onClick={() => navigate(`#message:${parentMessage.serverId}`)}
 						>
 							{parentSender?.displayName}
 						</Button>
@@ -130,7 +139,7 @@ export const MessageBubble = ({
 					<div>
 						{m.threadId && (
 							<img
-								src={m.threadIcon()}
+								src={m.threadIcon() ?? undefined}
 								alt={"thread " + m.threadId.substring(0, 5)}
 								className="thread"
 							/>

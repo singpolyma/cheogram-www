@@ -32,7 +32,7 @@ const webkit =
 const mediaStore = borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
-if (navigator.storage?.getDirectory && (webkit || ios)) {
+if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
 	persistence = new borogove.persistence.Sqlite("snikket.sqlite3", mediaStore);
 	mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
 } else {
@@ -43,11 +43,11 @@ type Accounts = Record<string, ReturnType<typeof newAccount>>;
 
 export type Context = {
 	accounts: Accounts;
-	setAccounts: (Accounts) => void;
+	setAccounts: (accounts: Accounts) => void;
 	persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
-	idbp: borogove.persistence.IDB;
+	idbp: Awaited<ReturnType<typeof borogove.persistence.IDB>>;
 	initialSelectedAccount: string | null;
-	setSettings: (SettingsData) => void;
+	setSettings: (settings: SettingsData) => void;
 };
 
 const AppInner = () => {
@@ -65,7 +65,7 @@ const AppInner = () => {
 		const tokens = Object.fromEntries(
 			Object.keys(accounts).map((accountId) => {
 				const client = accounts[accountId].client;
-				const setStatus = (status) =>
+				const setStatus = (status: string) =>
 					setAccounts({
 						...accounts,
 						[accountId]: { ...accounts[accountId], status },
@@ -90,7 +90,7 @@ const AppInner = () => {
 
 	useEffect(() => {
 		if (!navigator.serviceWorker) return;
-		const handler = (event) => {
+		const handler = (event: MessageEvent) => {
 			const accountId = event.data?.data?.accountId;
 			const chatId = event.data?.data?.chatId;
 			if (event.data.event === "notificationclick") {
@@ -143,7 +143,7 @@ const initialP = (async () => {
 		(await persistence.get("ui#selectedAccount")) || accountIds[0];
 	return {
 		initialAccounts: Object.fromEntries(
-			accountIds.map((id) => [id, newAccount(id, idbp, persistence)]),
+			accountIds.map((id: string) => [id, newAccount(id, idbp, persistence)]),
 		),
 		initialSelectedAccount,
 		initialSettings: {

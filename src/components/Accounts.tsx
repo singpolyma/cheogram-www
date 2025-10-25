@@ -22,10 +22,12 @@ export const Accounts = () => {
 	const { accounts, setAccounts, persistence, setSettings } =
 		useOutletContext<Context>();
 	const params = useParams();
-	const account = accounts[params.accountId];
+	const account = params.accountId ? accounts[params.accountId] : null;
 	const navigate = useNavigate();
 
 	useEffect(() => {
+		if (!params.accountId) return;
+
 		persistence.set("ui#selectedAccount", params.accountId);
 	}, [params.accountId, persistence]);
 
@@ -77,7 +79,7 @@ export const Accounts = () => {
 				const canvas = document.createElement("canvas");
 				canvas.height = 64;
 				canvas.width = 64;
-				const ctx = canvas.getContext("2d");
+				const ctx = canvas.getContext("2d")!;
 				ctx.drawImage(img, 0, 0, 64, 64);
 				ctx.fillStyle = "red";
 				ctx.arc(64 - 17, 17, 17, 0, 2 * Math.PI, false);
@@ -93,6 +95,8 @@ export const Accounts = () => {
 	}, [totalUnread]);
 
 	const logout = async (completely: boolean) => {
+		if (!params.accountId) throw "No account selected, cannot logout";
+
 		accounts[params.accountId].client.logout(completely);
 
 		if (navigator.serviceWorker) {
@@ -110,11 +114,14 @@ export const Accounts = () => {
 	};
 
 	const snikketService = account?.service;
-	const setStatus = (status) =>
+	const setStatus = (status: string) => {
+		if (!params.accountId) return;
+
 		setAccounts({
 			...accounts,
 			[params.accountId]: { ...accounts[params.accountId], status },
 		});
+	};
 
 	for (const accountId of Object.keys(accounts)) {
 		accounts[accountId].service.setup(() => {

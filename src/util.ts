@@ -1,4 +1,5 @@
 import * as borogove from "borogove";
+import Delta from "quill-delta";
 import { href as rhref } from "react-router";
 import { useRef, useCallback, useEffect } from "react";
 
@@ -7,7 +8,7 @@ export const href = (
 	params: Record<string, string>,
 	query?: URLSearchParams,
 ) => {
-	const escapedParams = {};
+	const escapedParams: Record<string, string> = {};
 	for (const [k, v] of Object.entries(params)) {
 		escapedParams[k] = encodeURIComponent(v).replace(/%40/, "@");
 	}
@@ -15,9 +16,9 @@ export const href = (
 	return url + (query?.size ? "?" + query : "");
 };
 
-export function useEffectEvent<T extends (...args: unknown[]) => unknown>(
-	fn: T,
-): T {
+export function useEffectEvent<Args extends unknown[], R>(
+	fn: (...args: Args) => R,
+): (...args: Args) => R {
 	const ref = useRef(fn);
 
 	// Keep the latest function in ref
@@ -26,18 +27,27 @@ export function useEffectEvent<T extends (...args: unknown[]) => unknown>(
 	});
 
 	// Return a stable function that always calls the latest version
-	return useCallback((...args: Parameters<T>) => {
+	return useCallback((...args: Args) => {
 		return ref.current(...args);
-	}, []) as T;
+	}, []);
 }
+
+export type Attachment = { attachment: borogove.ChatAttachment; uri: string };
+export type Draft = {
+	text?: string;
+	delta?: Delta;
+	attachments?: Attachment[];
+	currentThread: string | null;
+	scrollTo?: string | null;
+};
 
 // We never show this while it is changing so it doesn't need to be reactive
 export const useDrafts = () => {
-	const drafts = useRef({});
+	const drafts = useRef<Record<string, Draft | null>>({});
 
 	return {
-		getDraft: (id) => drafts.current[id],
-		setDraft: (id, draft) => (drafts.current[id] = draft),
+		getDraft: (id: string) => drafts.current[id],
+		setDraft: (id: string, draft: Draft | null) => (drafts.current[id] = draft),
 	};
 };
 
@@ -62,7 +72,7 @@ export const showNotification = async (
 
 	const title = "Message from " + message.chatId();
 	const options = {
-		body: message.text,
+		body: message.text ?? undefined,
 		tag: tag,
 		timestamp: new Date(message.timestamp).getTime(),
 		vibrate: [50, 50, 50],

@@ -7,7 +7,7 @@ import { Alert, CircularProgress } from "@mui/material";
 
 export const newAccount = (
 	accountId: string,
-	idbp: borogove.persistence.IDB,
+	idbp: Awaited<ReturnType<typeof borogove.persistence.IDB>>,
 	persistence: borogove.Persistence,
 ) => {
 	const client = new borogove.Client(accountId, persistence);
@@ -26,14 +26,17 @@ export const Login = () => {
 	const [, setUpdate] = useState(0);
 	const [authAttempts, setAuthAttempts] = useState(0);
 
-	const account = accounts[accountId];
+	const account = accountId ? accounts[accountId] : null;
 	account?.service?.setup(() => setUpdate((x) => x + 1));
 
-	const setStatus = (status) =>
+	const setStatus = (status: string) => {
+		if (!accountId) return;
+
 		setAccounts({
 			...accounts,
 			[accountId]: { ...accounts[accountId], status },
 		});
+	};
 
 	if (account?.status === "online") {
 		return (

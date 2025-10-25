@@ -9,9 +9,9 @@ export const AvatarWithPlaceholder = ({
 	status,
 	...rest
 }: HTMLAttributes<HTMLDivElement> & {
-	displayName: string;
-	photoUri: string;
-	placeholderUri: string;
+	displayName?: string;
+	photoUri?: string | null;
+	placeholderUri?: string | null;
 	status?: UserStatus;
 	onClick?: () => void;
 }) => {
@@ -20,7 +20,9 @@ export const AvatarWithPlaceholder = ({
 			<Image
 				src={photoUri}
 				alt={displayName}
-				placeholder={<img src={placeholderUri} alt={displayName} />}
+				placeholder={
+					<img src={placeholderUri ?? undefined} alt={displayName} />
+				}
 			/>
 			{typeof status === "string" && <Status status={status} size="md" />}
 		</Avatar>

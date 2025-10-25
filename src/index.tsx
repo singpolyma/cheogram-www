@@ -14,7 +14,7 @@ import { SearchMessages } from "./components/SearchMessages";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import "~build/console";
 
-const root = ReactDOM.createRoot(document.getElementById("root"));
+const root = ReactDOM.createRoot(document.getElementById("root")!);
 root.render(
 	<React.StrictMode>
 		<ConfirmDialog />

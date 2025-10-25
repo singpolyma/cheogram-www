@@ -21,7 +21,8 @@ export const ConfirmDialog = () => {
 	const [accept, setAccept] = useState(() => () => {});
 	const [reject, setReject] = useState(() => () => {});
 
-	const confirm = (ev: CustomEvent) => {
+	const confirm = (e: Event) => {
+		const ev = e as CustomEvent;
 		setMessage(ev.detail.message);
 		setAccept(() => ev.detail.accept);
 		setReject(() => ev.detail.reject);

@@ -33,13 +33,15 @@ export const SearchMessages = () => {
 	const doSearch = useEffectEvent(() => {
 		const search = searchParams.get("q");
 		if (search) {
-			let results = [];
+			let results: borogove.ChatMessage[] = [];
 			// TODO: what about sqlite persistence?
-			(persistence as borogove.persistence.IDB).searchMessages(
+			(
+				persistence as Awaited<ReturnType<typeof borogove.persistence.IDB>>
+			).searchMessages(
 				client.accountId(),
 				null,
 				search,
-				(q, message) => {
+				(q: string, message: borogove.ChatMessage | null) => {
 					if (q !== search || !message) return false;
 					results = [message, ...results].sort(
 						(x, y) =>
@@ -56,7 +58,7 @@ export const SearchMessages = () => {
 	}, [debouncedSearch]);
 
 	return (
-		<ChatContainer className={active && "active"}>
+		<ChatContainer className={active ? "active" : undefined}>
 			<ConversationHeader>
 				<ConversationHeader.Back onClick={() => navigate("../")} />
 				<ConversationHeader.Content userName="Search Results" />
@@ -69,6 +71,8 @@ export const SearchMessages = () => {
 					data={searchMessageResults}
 					itemContent={(index, m) => {
 						const chat = client.getChat(m.chatId());
+						if (!chat) return <div />;
+
 						const user = chat?.getParticipantDetails(m.senderId);
 						return (
 							<MessageBubble

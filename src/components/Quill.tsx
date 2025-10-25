@@ -53,14 +53,14 @@ export const Quill = forwardRef(
 						value: string;
 						[key: string]: string | undefined;
 					}[],
-					searchTerm: string,
+					searchTerm?: string,
 				) => void,
 				mentionChar: string,
 			) => void;
 		},
 		fwdRef,
 	) => {
-		const containerRef = useRef(null);
+		const containerRef = useRef<HTMLDivElement>(null);
 		const defaultValueRef = useRef(defaultValue);
 		const onTextChangeRef = useRef(onTextChange);
 		const onSelectionChangeRef = useRef(onSelectionChange);
@@ -82,7 +82,7 @@ export const Quill = forwardRef(
 		}, [ref, readOnly]);
 
 		useEffect(() => {
-			const container = containerRef.current;
+			const container = containerRef.current!;
 			const editorContainer = container.appendChild(
 				container.ownerDocument.createElement("div"),
 			);
@@ -114,8 +114,8 @@ export const Quill = forwardRef(
 								key: "Backspace",
 								empty: true,
 								format: ["blockquote"],
-								handler: function () {
-									this.quill.format("blockquote", false);
+								handler: () => {
+									quill.format("blockquote", false);
 									return false;
 								},
 							},
@@ -123,8 +123,8 @@ export const Quill = forwardRef(
 								key: ">",
 								empty: true,
 								shiftKey: null,
-								handler: function () {
-									this.quill.format("blockquote", true);
+								handler: () => {
+									quill.format("blockquote", true);
 									return false;
 								},
 							},
@@ -133,7 +133,11 @@ export const Quill = forwardRef(
 					mention: {
 						mentionDenotationChars: ["@"],
 						isolateCharacter: true,
-						source: async function (searchTerm, renderList, mentionChar) {
+						source: async function (
+							searchTerm: string,
+							renderList: (lst: unknown[]) => void,
+							mentionChar: string,
+						) {
 							if (mentionHandlerRef.current) {
 								mentionHandlerRef.current(searchTerm, renderList, mentionChar);
 							} else {
@@ -145,7 +149,7 @@ export const Quill = forwardRef(
 						strong: {
 							trigger: /[\s]/,
 							find: /\*([^*]+)\*/g,
-							transform: function (value, text) {
+							transform: function (value: string, text: string) {
 								return text;
 							},
 							format: "bold",
@@ -153,7 +157,7 @@ export const Quill = forwardRef(
 						emphasis: {
 							trigger: /[\s]/,
 							find: /_([^_]+)_/g,
-							transform: function (value, text) {
+							transform: function (value: string, text: string) {
 								return text;
 							},
 							format: "italic",
@@ -161,7 +165,7 @@ export const Quill = forwardRef(
 						strike: {
 							trigger: /[\s]/,
 							find: /~([^~]+)~/g,
-							transform: function (value, text) {
+							transform: function (value: string, text: string) {
 								return text;
 							},
 							format: "strike",
@@ -169,7 +173,7 @@ export const Quill = forwardRef(
 						pre: {
 							trigger: /[\s]/,
 							find: /`([^`]+)`/g,
-							transform: function (value, text) {
+							transform: function (value: string, text: string) {
 								return text;
 							},
 							format: "code",
@@ -177,7 +181,7 @@ export const Quill = forwardRef(
 						link: {
 							trigger: /[\s]/,
 							find: /https?:\/\/[\S]+|([\S]+\.{com,net,org})/gi,
-							transform: function (value, noProtocol) {
+							transform: function (value: string, noProtocol: string) {
 								return noProtocol ? "http://" + value : value;
 							},
 							format: "link",
@@ -191,7 +195,7 @@ export const Quill = forwardRef(
 			ref.current = quill;
 			if (typeof fwdRef === "function") {
 				fwdRef(quill);
-			} else {
+			} else if (fwdRef) {
 				fwdRef.current = quill;
 			}
 
@@ -211,7 +215,7 @@ export const Quill = forwardRef(
 				ref.current = null;
 				if (typeof fwdRef === "function") {
 					fwdRef(null);
-				} else {
+				} else if (fwdRef) {
 					fwdRef.current = null;
 				}
 				container.innerHTML = "";
@@ -243,7 +247,7 @@ class MentionBlot extends Embed {
 
 	static render?(data: MentionBlotData): HTMLElement;
 
-	static create(data?: MentionBlotData) {
+	static create(data: MentionBlotData) {
 		const node = super.create() as HTMLElement;
 
 		if (typeof this.render === "function") {

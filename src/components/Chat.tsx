@@ -6,8 +6,7 @@ import { CircularProgress, Divider } from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
-import Delta from "quill-delta";
-import { Virtuoso } from "react-virtuoso";
+import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import {
 	Await,
 	useNavigate,
@@ -53,21 +52,14 @@ import { MessageBubble, attachmentContent } from "./MessageBubble";
 import { MessageMenuInChat } from "./MessageMenuInChat";
 import { CallMessage } from "./CallMessage";
 import { SettingsContext } from "./Settings";
-import { useEffectEvent } from "../util";
+import { useEffectEvent, Attachment, Draft } from "../util";
 
 borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
 
-type Attachment = { attachment: borogove.ChatAttachment; uri: string };
-type Draft = {
-	text: string;
-	delta: Delta;
-	attachments: Attachment[];
-	currentThread: string | null;
-};
 type Group = {
 	senderId: string;
-	threadId: string;
+	threadId: string | null;
 	incoming: boolean;
 	messages: borogove.ChatMessage[];
 };
@@ -88,25 +80,25 @@ export const ChatInner = () => {
 		active: boolean;
 		activeChat: borogove.Chat;
 		client: borogove.Client;
-		getDraft: (string) => Draft;
-		setDraft: (string, Draft) => void;
+		getDraft: (id: string) => Draft;
+		setDraft: (id: string, d: Draft | null) => void;
 		typingUsers: Array<string>;
 		openNotificationsRef: MutableRefObject<Notification[]>;
 	}>();
 
 	const [attachments, setAttachments] = useState<Attachment[]>([]);
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
-	const [currentThread, setCurrentThread] = useState(null);
-	const [editing, setEditing] = useState(null);
+	const [currentThread, setCurrentThread] = useState<string | null>(null);
+	const [editing, setEditing] = useState<string | null>(null);
 	const [replyTo, setReplyTo] = useState<borogove.ChatMessage | null>(null);
-	const [readUpTo, setReadUpTo] = useState(undefined);
+	const [readUpTo, setReadUpTo] = useState<string | null>(null);
 	const [editChatName, setEditChatName] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
 	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
-	const scrollTop = useRef(null);
+	const scrollTop = useRef<string | null>(null);
 	const inputRef = useRef<QuillInner>();
-	const messageListContainer = useRef(null);
-	const messageList = useRef(null);
+	const messageListContainer = useRef<HTMLDivElement | null>(null);
+	const messageList = useRef<VirtuosoHandle | null>(null);
 
 	const [messages, setMessages] = useState(
 		useAsyncValue() as borogove.ChatMessage[],
@@ -217,7 +209,7 @@ export const ChatInner = () => {
 			messageList.current.scrollToIndex({ index: hashIndex });
 		} else {
 			setMessages(await activeChat.getMessagesAround(messageId, null));
-			setAtBottom(null);
+			setAtBottom(false);
 			setVirtuosoGeneration((g) => g + 1);
 		}
 	});
@@ -232,7 +224,7 @@ export const ChatInner = () => {
 		setEditing(null);
 		setReplyTo(null);
 		const draft = getDraft(chat.chatId);
-		inputRef.current?.setContents(draft?.delta);
+		inputRef.current?.setContents(draft?.delta ?? []);
 		setAttachments(draft?.attachments || []);
 		setCurrentThread(draft?.currentThread);
 		chat.setActive(true, draft?.currentThread);
@@ -242,7 +234,7 @@ export const ChatInner = () => {
 
 	const cleanupConversation = useEffectEvent((chat: borogove.Chat) => {
 		const text = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
-		const delta = inputRef.current.getContents();
+		const delta = inputRef.current?.getContents();
 		// scrollTo isn't really part of the user's draft but it's part of the
 		// user's UI state and is needed in the same places
 		// Use window.location to get any updates that we didn't tell router about
@@ -311,12 +303,14 @@ export const ChatInner = () => {
 		};
 	}, [client, activeChat]);
 
-	const setSelectedThread = (threadId: string) => {
+	const setSelectedThread = (threadId: string | null) => {
 		activeChat.setActive(true, threadId);
 		setCurrentThread(threadId);
 	};
 
 	const avatarClick = (group: Group) => {
+		if (!inputRef.current) return;
+
 		const mention = inputRef.current.getModule("mention") as Mention;
 		const senderId = group.senderId;
 		const displayName = activeChat.getParticipantDetails(
@@ -325,7 +319,9 @@ export const ChatInner = () => {
 		setSelectedThread(group.messages[0].threadId);
 
 		const sel = inputRef.current.getSelection();
-		const colonBefore = inputRef.current.getText(sel.index - 2, 2).indexOf(":");
+		const colonBefore = sel
+			? inputRef.current.getText(sel.index - 2, 2).indexOf(":")
+			: -1;
 		if (inputRef.current.getLength() < 2) {
 			mention.insertItem(
 				{ denotationChar: "@", id: senderId, value: displayName },
@@ -333,7 +329,10 @@ export const ChatInner = () => {
 				{ spaceAfterInsert: false },
 			);
 			inputRef.current.insertText(inputRef.current.getLength() - 1, ": ");
-		} else if (inputRef.current.getText(sel.index, 2).indexOf(":") >= 0) {
+		} else if (
+			sel &&
+			inputRef.current.getText(sel.index, 2).indexOf(":") >= 0
+		) {
 			inputRef.current.insertText(sel.index, ", ");
 			inputRef.current.setSelection(sel.index + 2);
 			mention.insertItem(
@@ -341,7 +340,7 @@ export const ChatInner = () => {
 				true,
 				{ spaceAfterInsert: false },
 			);
-		} else if (colonBefore >= 0) {
+		} else if (sel && colonBefore >= 0) {
 			const start = inputRef.current.getLength() - 1 - (2 - colonBefore);
 			inputRef.current.insertText(start, ", ");
 			inputRef.current.setSelection(start + 2);
@@ -368,11 +367,21 @@ export const ChatInner = () => {
 	}, [location, navigate]);
 
 	const handleChange = () => {
-		activeChat.typing(currentThread, inputRef.current?.getText());
+		activeChat.typing(currentThread, inputRef.current?.getText() ?? null);
 		updateInputEmpty();
 	};
 
-	const mentionHandler = (searchTerm, renderList, mentionChar) => {
+	const mentionHandler = (
+		searchTerm: string,
+		renderList: (
+			matches: {
+				id: string;
+				value: string;
+				[key: string]: string | undefined;
+			}[],
+		) => void,
+		mentionChar: string,
+	) => {
 		if (!activeChat) return;
 
 		const participants = activeChat.getParticipants();
@@ -395,6 +404,8 @@ export const ChatInner = () => {
 	};
 
 	const getXHTML = () => {
+		if (!inputRef.current) return null;
+
 		const html = inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
 		const doc = new DOMParser().parseFromString(html, "text/html");
 		return new XMLSerializer().serializeToString(doc);
@@ -402,6 +413,7 @@ export const ChatInner = () => {
 
 	const handleSend = () => {
 		if (!activeChat) return;
+		if (!inputRef.current) return;
 
 		const isPlainText = inputRef.current
 			.getContents()
@@ -410,7 +422,7 @@ export const ChatInner = () => {
 		const body = isPlainText
 			? inputRef.current.getText().replace(/\n$/, "")
 			: getXHTML();
-		if (body.length < 1 && attachments.length < 1) return;
+		if (!body && attachments.length < 1) return;
 
 		const message = replyTo
 			? replyTo.reply()
@@ -420,10 +432,12 @@ export const ChatInner = () => {
 		for (const { attachment } of attachments) {
 			message.addAttachment(attachment);
 		}
-		if (isPlainText) {
-			message.text = body;
-		} else {
-			message.setHtml(body);
+		if (body !== null && body !== undefined) {
+			if (isPlainText) {
+				message.text = body;
+			} else {
+				message.setHtml(body);
+			}
 		}
 
 		if (editing) {
@@ -433,7 +447,7 @@ export const ChatInner = () => {
 			activeChat.sendMessage(message);
 		}
 
-		inputRef.current.setText("");
+		inputRef.current?.setText("");
 		clearAttachments();
 		setReplyTo(null);
 	};
@@ -443,11 +457,13 @@ export const ChatInner = () => {
 		input.type = "file";
 		input.multiple = true;
 		input.addEventListener("change", async () => {
-			if (input.files.length < 1) return; // Nothing selected
+			if (!input.files || input.files.length < 1) return; // Nothing selected
 			setAttachmentProgress(true);
 			await Promise.all(
-				Array.from(input.files).map((file) =>
+				Array.from(input.files ?? []).map((file) =>
 					client.prepareAttachment(file).then((attachment) => {
+						if (attachment === null) throw "Attachment failed";
+
 						setAttachments([
 							...attachments,
 							{ attachment, uri: URL.createObjectURL(file) },
@@ -460,7 +476,7 @@ export const ChatInner = () => {
 		input.click();
 	};
 
-	const removeAttachment = (toRemove) => {
+	const removeAttachment = (toRemove: Attachment) => {
 		URL.revokeObjectURL(toRemove.uri);
 		setAttachments(
 			attachments.filter((attachment) => attachment.uri !== toRemove.uri),
@@ -468,6 +484,8 @@ export const ChatInner = () => {
 	};
 
 	const editMessage = (m: borogove.ChatMessage) => {
+		if (!inputRef.current) return;
+
 		const content = DOMPurify.sanitize(m.html());
 		setAttachments(
 			m.attachments.map((attachment) => ({
@@ -480,6 +498,8 @@ export const ChatInner = () => {
 		setEditing(m.localId);
 		inputRef.current.clipboard.dangerouslyPasteHTML(content);
 		setTimeout(() => {
+			if (!inputRef.current) return;
+
 			inputRef.current.focus();
 			inputRef.current.setSelection(inputRef.current.getLength());
 		}, 100);
@@ -488,6 +508,8 @@ export const ChatInner = () => {
 	const setupReply = (m: borogove.ChatMessage) => {
 		setReplyTo(m);
 		setTimeout(() => {
+			if (!inputRef.current) return;
+
 			inputRef.current.focus();
 			inputRef.current.setSelection(inputRef.current.getLength());
 		}, 100);
@@ -528,8 +550,13 @@ export const ChatInner = () => {
 		return Promise.all(promises);
 	}, []);
 
-	const onItemsRendered = (items) => {
-		const topMessage = items[0]?.data?.messages?.[0];
+	const onItemsRendered = (
+		items: Array<{ data?: Group | "readUpToMarker" }>,
+	) => {
+		const topMessage =
+			items[0]?.data === "readUpToMarker"
+				? null
+				: items[0]?.data?.messages?.[0];
 		const topId = topMessage?.serverId || topMessage?.localId;
 		if (topId) {
 			history.replaceState(null, "", `#message:${topId}`);
@@ -537,9 +564,15 @@ export const ChatInner = () => {
 		}
 
 		if (!document.hidden && document.hasFocus()) {
-			const showingMessages = items.findLast((g) =>
-				g.data?.messages?.findLast((m) => m.serverId),
-			)?.data?.messages;
+			const showingMessages: borogove.ChatMessage[] = (
+				items.findLast((g) =>
+					g.data === "readUpToMarker"
+						? {}
+						: g.data?.messages?.findLast(
+								(m: borogove.ChatMessage) => m.serverId,
+							),
+				)?.data as Group
+			)?.messages;
 			const mostRecentMessage = showingMessages
 				? showingMessages.findLast((m) => m.serverId)
 				: null;
@@ -578,11 +611,11 @@ export const ChatInner = () => {
 			setMessages(await activeChat.getMessagesBefore(null, null));
 			setAtBottom(true);
 		} else {
-			messageList.current.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
+			messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
 		}
 	};
 
-	const onMessagesRangeChanged = (range) => {
+	const onMessagesRangeChanged = (range: { endIndex: number }) => {
 		setAtBottom(Number.MAX_SAFE_INTEGER - range.endIndex < 2);
 	};
 
@@ -596,7 +629,7 @@ export const ChatInner = () => {
 	}, [lastMessage, atBottom, waitForImagesLoaded]);
 
 	return (
-		<ChatContainer className={active && "active"}>
+		<ChatContainer className={active ? "active" : undefined}>
 			<ConversationHeader>
 				<ConversationHeader.Back onClick={() => navigate("../")} />
 				<AvatarWithPlaceholder
@@ -691,71 +724,77 @@ export const ChatInner = () => {
 					initialTopMostItemIndex={{ index: hashIndex || "LAST" }}
 					data={groups}
 					itemContent={(index, g: Group | "readUpToMarker") => {
-						const user =
-							g !== "readUpToMarker" &&
-							activeChat.getParticipantDetails(g.senderId);
-						return g === "readUpToMarker" ? (
-							<Divider key="readUpToMarker" variant="middle" textAlign="center">
-								you&#39;ve read up to this point
-							</Divider>
-						) : (
-							<MessageGroup
-								direction={g.incoming ? "incoming" : "outgoing"}
-								sender={g.senderId}
-							>
-								{(activeChat.getParticipants().length > 2 ||
-									(g.senderId !== activeChat.chatId && g.incoming)) && (
-									<AvatarWithPlaceholder
-										as={Avatar}
-										photoUri={user?.photoUri}
-										placeholderUri={user?.placeholderUri}
-										displayName={user?.displayName}
-										onMouseDown={(e) => e.preventDefault()}
-										onClick={() => avatarClick(g)}
-									/>
-								)}
-								<MessageGroup.Messages>
-									{g.messages.map((m: borogove.ChatMessage, mIdx) =>
-										m.type === borogove.MessageType.MessageCall ? (
-											<CallMessage key={m.serverId || m.localId} m={m} />
-										) : (
-											<MessageBubble
-												key={m.serverId || m.localId}
-												chat={activeChat}
-												position={
-													g.messages.length === 1
-														? "single"
-														: mIdx >= g.messages.length - 1
-															? "last"
-															: mIdx < 1
-																? "first"
-																: "normal"
-												}
-												accountId={client.accountId()}
-												sender={user}
-												parentSender={
-													m.replyToMessage &&
-													activeChat.getParticipantDetails(
-														m.replyToMessage.senderId,
-													)
-												}
-												setSelectedThread={setSelectedThread}
-												m={m}
-											>
-												<MessageMenuInChat
-													as={Message.Header}
-													setReplyTo={setupReply}
-													editMessage={editMessage}
+						if (g === "readUpToMarker") {
+							return (
+								<Divider
+									key="readUpToMarker"
+									variant="middle"
+									textAlign="center"
+								>
+									you&#39;ve read up to this point
+								</Divider>
+							);
+						} else {
+							const user = activeChat.getParticipantDetails(g.senderId);
+							return (
+								<MessageGroup
+									direction={g.incoming ? "incoming" : "outgoing"}
+									sender={g.senderId}
+								>
+									{(activeChat.getParticipants().length > 2 ||
+										(g.senderId !== activeChat.chatId && g.incoming)) && (
+										<AvatarWithPlaceholder
+											as={Avatar}
+											photoUri={user?.photoUri}
+											placeholderUri={user?.placeholderUri}
+											displayName={user?.displayName}
+											onMouseDown={(e) => e.preventDefault()}
+											onClick={() => avatarClick(g)}
+										/>
+									)}
+									<MessageGroup.Messages>
+										{g.messages.map((m: borogove.ChatMessage, mIdx) =>
+											m.type === borogove.MessageType.MessageCall ? (
+												<CallMessage key={m.serverId || m.localId} m={m} />
+											) : (
+												<MessageBubble
+													key={m.serverId || m.localId}
+													chat={activeChat}
+													position={
+														g.messages.length === 1
+															? "single"
+															: mIdx >= g.messages.length - 1
+																? "last"
+																: mIdx < 1
+																	? "first"
+																	: "normal"
+													}
+													accountId={client.accountId()}
+													sender={user}
+													parentSender={
+														m.replyToMessage &&
+														activeChat.getParticipantDetails(
+															m.replyToMessage.senderId,
+														)
+													}
 													setSelectedThread={setSelectedThread}
 													m={m}
-													chat={activeChat}
-												/>
-											</MessageBubble>
-										),
-									)}
-								</MessageGroup.Messages>
-							</MessageGroup>
-						);
+												>
+													<MessageMenuInChat
+														as={Message.Header}
+														setReplyTo={setupReply}
+														editMessage={editMessage}
+														setSelectedThread={setSelectedThread}
+														m={m}
+														chat={activeChat}
+													/>
+												</MessageBubble>
+											),
+										)}
+									</MessageGroup.Messages>
+								</MessageGroup>
+							);
+						}
 					}}
 				/>
 				{getTypingIndicator()}
@@ -786,7 +825,7 @@ export const ChatInner = () => {
 						crossOrigin="anonymous"
 						key={attachment.uri}
 						src={attachment.uri}
-						alt={attachment.attachment.name}
+						alt={attachment.attachment.name ?? undefined}
 						style={{ maxHeight: "3em" }}
 						onClick={() => removeAttachment(attachment)}
 					/>
@@ -806,7 +845,7 @@ export const ChatInner = () => {
 						<Button
 							onClick={() => {
 								setEditing(null);
-								inputRef.current.setText("");
+								inputRef.current?.setText("");
 								clearAttachments();
 							}}
 						>

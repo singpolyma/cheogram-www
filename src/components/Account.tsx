@@ -9,14 +9,14 @@ export const Account = () => {
 		active: boolean;
 		client: borogove.Client;
 		status: string;
-		setStatus: (string) => void;
+		setStatus: (status: string) => void;
 	}>();
 	const self = client
 		.getChat(client.accountId())
 		?.getParticipantDetails(client.accountId());
 
 	return (
-		<ChatContainer className={active && "active"}>
+		<ChatContainer className={active ? "active" : undefined}>
 			<MessageList className="account">
 				<MessageList.Content>
 					<h1>Account Details</h1>

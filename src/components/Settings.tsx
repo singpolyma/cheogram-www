@@ -8,14 +8,16 @@ export type SettingsData = {
 	richTextToolbar: boolean;
 	audibleNotifications: boolean;
 };
-export const SettingsContext = createContext<SettingsData | undefined>(
-	undefined,
-);
+export const SettingsContext = createContext<SettingsData>({
+	enterIsSend: true,
+	richTextToolbar: false,
+	audibleNotifications: false,
+});
 
 export const Settings = () => {
 	const { persistence, setSettings } = useOutletContext<{
 		persistence: borogove.persistence.KeyValueStore;
-		setSettings: (SettingsData) => void;
+		setSettings: (x: SettingsData) => void;
 	}>();
 	const settings = useContext(SettingsContext);
 	const { audibleNotifications, enterIsSend, richTextToolbar } = settings;

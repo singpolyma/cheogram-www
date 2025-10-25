@@ -2,16 +2,16 @@ import * as borogove from "borogove";
 
 export class SnikketChatService {
 	updateState: () => void;
-	xmppClient?: borogove.Client;
-	callNotification: Notification;
-	audioNotification: HTMLAudioElement;
+	xmppClient: borogove.Client;
+	callNotification: Notification | null = null;
+	audioNotification: HTMLAudioElement | null = null;
 	callNotificationHandled: boolean = false;
-	stateTimeout?: ReturnType<typeof setTimeout> = null;
-	removeAccount: (string) => void = () => {};
+	stateTimeout?: ReturnType<typeof setTimeout> = undefined;
+	removeAccount: (id: string) => void = () => {};
 
 	constructor(
 		xmppClient: borogove.Client,
-		idbp: borogove.persistence.IDB,
+		idbp: Awaited<ReturnType<typeof borogove.persistence.IDB>>,
 		update: () => void,
 	) {
 		this.xmppClient = xmppClient;
@@ -76,9 +76,9 @@ export class SnikketChatService {
 					publicKey: ArrayBuffer;
 					privateKey: ArrayBuffer;
 				};
-				let keyPair = { publicKey: null, privateKey: null };
+				let keyPair;
 				if (key) {
-					keyPair.publicKey = await window.crypto.subtle.importKey(
+					const publicKey = await window.crypto.subtle.importKey(
 						"raw",
 						key.publicKey,
 						{
@@ -88,7 +88,7 @@ export class SnikketChatService {
 						true,
 						["verify"],
 					);
-					keyPair.privateKey = await window.crypto.subtle.importKey(
+					const privateKey = await window.crypto.subtle.importKey(
 						"pkcs8",
 						key.privateKey,
 						{
@@ -98,6 +98,7 @@ export class SnikketChatService {
 						true,
 						["sign"],
 					);
+					keyPair = { publicKey, privateKey };
 				} else {
 					keyPair = await window.crypto.subtle.generateKey(
 						{
@@ -133,7 +134,7 @@ export class SnikketChatService {
 		this.updateState = update;
 	}
 
-	setup(cb: () => void, removeAccount: (string) => void = () => {}) {
+	setup(cb: () => void, removeAccount: (id: string) => void = () => {}) {
 		this.updateState = cb;
 		this.removeAccount = removeAccount;
 	}

@@ -14,7 +14,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 const shareData = (m: borogove.ChatMessage) => {
-	const data: ShareData = { text: m.text };
+	const data: ShareData = { text: m.text ?? undefined };
 	if (m.attachments.length === 1) {
 		data.url = m.attachments[0].uris[0];
 	} else if (m.attachments.length > 1) {
@@ -25,11 +25,11 @@ const shareData = (m: borogove.ChatMessage) => {
 	return data;
 };
 
-const canShare = (m) => {
+const canShare = (m: borogove.ChatMessage) => {
 	return navigator.canShare && navigator.canShare(shareData(m));
 };
 
-const share = (m) => {
+const share = (m: borogove.ChatMessage) => {
 	navigator.share(shareData(m));
 };
 
@@ -43,12 +43,14 @@ export const MessageMenuInChat = ({
 }: HTMLAttributes<HTMLDivElement> & {
 	m: borogove.ChatMessage;
 	chat: borogove.Chat;
-	setSelectedThread: (string) => void;
+	setSelectedThread: (id: string | null) => void;
 	setReplyTo: (m: borogove.ChatMessage) => void;
 	editMessage: (m: borogove.ChatMessage) => void;
 }) => {
-	const [reactionPopover, setReactionPopover] = useState(null);
-	const [menu, setMenu] = useState(null);
+	const [reactionPopover, setReactionPopover] = useState<HTMLElement | null>(
+		null,
+	);
+	const [menu, setMenu] = useState<HTMLElement | null>(null);
 	const closeMenu = () => {
 		setMenu(null);
 	};
@@ -124,7 +126,7 @@ export const MessageMenuInChat = ({
 				<Picker
 					data={emojiData}
 					maxFrequentRows={1}
-					onEmojiSelect={(emoji) => {
+					onEmojiSelect={(emoji: { native: string }) => {
 						chat.addReaction(m, borogove.Reaction.unicode(emoji.native));
 						setReactionPopover(null);
 					}}
