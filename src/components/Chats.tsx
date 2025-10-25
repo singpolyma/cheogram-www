@@ -307,6 +307,7 @@ export const Chats = () => {
 		if (search) {
 			client.findAvailableChats(search, (q, chats) => {
 				if (search === q) setAvailableChats({ q: q, chats: chats });
+				return search !== q;
 			});
 		}
 	});
