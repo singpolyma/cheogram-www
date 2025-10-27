@@ -199,7 +199,7 @@ export const Chats = () => {
 		Array<{ chatId: string; track: MediaStreamTrack; streams: MediaStream[] }>
 	>([]);
 	useEffect(() => {
-		window.addEventListener("call-audio-track", (ev: Event) => {
+		const callAudioHandler = (ev: Event) => {
 			const e = ev as CustomEvent;
 			setAudioTracks((audioTracks) => audioTracks.concat(e.detail));
 			e.detail.track.addEventListener("ended", () => {
@@ -207,7 +207,12 @@ export const Chats = () => {
 					audioTracks.filter((item) => item.track.id === e.detail.track.id),
 				);
 			});
-		});
+		};
+		window.addEventListener("call-audio-track", callAudioHandler);
+
+		return () => {
+			window.removeEventListener("call-audio-track", callAudioHandler);
+		};
 	}, []);
 
 	const searchQ = searchParams.get("q");
