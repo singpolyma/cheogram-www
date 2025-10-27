@@ -238,7 +238,7 @@ export const ChatInner = () => {
 		updateInputEmpty();
 	});
 
-	const cleanupConversation = useEffectEvent((chat: borogove.Chat) => {
+	const cleanupConversation = useEffectEvent(() => {
 		const text = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
 		const delta = inputRef.current?.getContents();
 		// scrollTo isn't really part of the user's draft but it's part of the
