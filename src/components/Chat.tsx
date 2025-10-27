@@ -225,15 +225,15 @@ export const ChatInner = () => {
 		}
 	}, [location]);
 
-	const newActiveConversation = useEffectEvent((chat: borogove.Chat) => {
-		setReadUpTo(chat.readUpTo());
+	const newActiveConversation = useEffectEvent(() => {
+		setReadUpTo(activeChat.readUpTo());
 		setEditing(null);
 		setReplyTo(null);
-		const draft = getDraft(chat.chatId);
+		const draft = getDraft(activeChat.chatId);
 		inputRef.current?.setContents(draft?.delta ?? []);
 		setAttachments(draft?.attachments || []);
 		setCurrentThread(draft?.currentThread);
-		chat.setActive(true, draft?.currentThread);
+		activeChat.setActive(true, draft?.currentThread);
 		setEditChatName(false);
 		updateInputEmpty();
 	});
@@ -248,20 +248,20 @@ export const ChatInner = () => {
 		const hasDraft =
 			text || attachments.length > 0 || currentThread || scrollTo;
 		setDraft(
-			chat.chatId,
+			activeChat.chatId,
 			hasDraft ? { text, delta, attachments, currentThread, scrollTo } : null,
 		);
 
-		chat.setActive(false, currentThread);
+		activeChat.setActive(false, currentThread);
 	});
 
 	useEffect(() => {
-		newActiveConversation(activeChat);
+		newActiveConversation();
 
 		return () => {
-			cleanupConversation(activeChat);
+			cleanupConversation();
 		};
-	}, [activeChat]);
+	}, [activeChat.chatId]);
 
 	useEffect(() => {
 		if (inputRef.current) {
