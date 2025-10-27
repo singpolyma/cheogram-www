@@ -478,6 +478,21 @@ div.cs-message__content {
 			padding: 0;
 		}
 	}
+
+	.attachments {
+		display: flex;
+		flex-direction: flex-row;
+		padding: 0.5em;
+
+		img {
+			max-height: 3em;
+			margin-right: 0.5em;
+
+			&:hover {
+				opacity: 0.5;
+			}
+		}
+	}
 }
 
 .cs-message-input {

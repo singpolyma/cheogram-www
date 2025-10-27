@@ -846,17 +846,21 @@ export const ChatInner = () => {
 						/>
 					</div>
 				)}
-				{attachmentProgress && <CircularProgress />}
-				{attachments.map((attachment) => (
-					<img
-						crossOrigin="anonymous"
-						key={attachment.uri}
-						src={attachment.uri}
-						alt={attachment.attachment.name ?? undefined}
-						style={{ maxHeight: "3em" }}
-						onClick={() => removeAttachment(attachment)}
-					/>
-				))}
+				{(attachmentProgress || attachments.length > 0) && (
+					<div className="attachments">
+						{attachments.map((attachment) => (
+							<img
+								crossOrigin="anonymous"
+								key={attachment.uri}
+								src={attachment.uri}
+								alt={attachment.attachment.name ?? undefined}
+								title="Click to remove"
+								onClick={() => removeAttachment(attachment)}
+							/>
+						))}
+						{attachmentProgress && <CircularProgress />}
+					</div>
+				)}
 				<div className="cs-message-input">
 					<div className="cs-message-input__tools">
 						<Button
