@@ -268,7 +268,9 @@ class MentionBlot extends Embed {
 	}
 
 	static value(domNode: HTMLElement) {
-		return domNode.dataset;
+		const data = domNode.dataset;
+		if (!data.value) data.value = domNode.innerText;
+		return data;
 	}
 
 	html() {
