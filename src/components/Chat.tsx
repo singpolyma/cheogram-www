@@ -269,7 +269,7 @@ export const ChatInner = () => {
 			inputRef.current.focus();
 			inputRef.current.setSelection(inputRef.current.getLength());
 		}
-	}, [inputRef, activeChat]);
+	}, [inputRef, activeChat.chatId]);
 
 	const onlineEvent = useEffectEvent(() => {
 		onYReachEnd();
