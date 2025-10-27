@@ -215,6 +215,35 @@ export const Chats = () => {
 		};
 	}, []);
 
+	useEffect(() => {
+		const clickHandler = (e: MouseEvent) => {
+			const target =
+				e.target instanceof HTMLElement ? e.target.closest("a") : null;
+
+			if (target && target.href.startsWith("xmpp:")) {
+				e.preventDefault();
+				if (screen.width < 576) {
+					navigate(
+						href(
+							"/accounts/:accountId/chats",
+							{
+								accountId: client.accountId(),
+							},
+							new URLSearchParams({ q: target.href }),
+						),
+					);
+				} else {
+					setSearchParams({ q: target.href });
+				}
+			}
+		};
+		document.addEventListener("click", clickHandler);
+
+		return () => {
+			document.removeEventListener("click", clickHandler);
+		};
+	}, [setSearchParams, client, navigate]);
+
 	const searchQ = searchParams.get("q");
 	const debouncedSearch = useDebounce(searchQ, 300);
 	const [availableChats, setAvailableChats] = useState({
