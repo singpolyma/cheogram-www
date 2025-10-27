@@ -39,6 +39,7 @@ import {
 	TypingIndicator,
 } from "@chatscope/chat-ui-kit-react";
 import {
+	faCircleXmark,
 	faPencil,
 	faPhone,
 	faVideo,
@@ -47,7 +48,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
-import { MessageBubble, attachmentContent } from "./MessageBubble";
+import { MessageBubble } from "./MessageBubble";
 import { MessageMenuInChat } from "./MessageMenuInChat";
 import { CallMessage } from "./CallMessage";
 import { SettingsContext } from "./Settings";
@@ -778,6 +779,7 @@ export const ChatInner = () => {
 																	? "first"
 																	: "normal"
 													}
+													className={replyTo === m ? "highlight" : ""}
 													accountId={client.accountId()}
 													sender={user}
 													parentSender={
@@ -824,11 +826,24 @@ export const ChatInner = () => {
 
 			<div as={MessageInput} id="message-input-root">
 				{replyTo && (
-					<div style={{ borderBottom: "2px dotted #d1dbe3", padding: "1em" }}>
-						<Message.HtmlContent html={DOMPurify.sanitize(replyTo.html())} />
-						{replyTo.attachments.map((attachment) =>
-							attachmentContent(attachment, "5em"),
-						)}
+					<div className="reply">
+						<span>
+							Replying to{" "}
+							<span className="v-card">
+								{
+									activeChat.getParticipantDetails(replyTo.senderId)
+										?.displayName
+								}
+							</span>
+						</span>
+						<Button
+							onClick={() => {
+								setReplyTo(null);
+								setSelectedThread(null);
+							}}
+							title="Cancel reply"
+							icon={<FontAwesomeIcon icon={faCircleXmark} />}
+						/>
 					</div>
 				)}
 				{attachmentProgress && <CircularProgress />}
@@ -842,18 +857,6 @@ export const ChatInner = () => {
 						onClick={() => removeAttachment(attachment)}
 					/>
 				))}
-				<div>
-					{replyTo && (
-						<Button
-							onClick={() => {
-								setReplyTo(null);
-								setSelectedThread(null);
-							}}
-						>
-							cancel reply
-						</Button>
-					)}
-				</div>
 				<div className="cs-message-input">
 					<div className="cs-message-input__tools">
 						<Button

@@ -73,6 +73,7 @@ export const MessageBubble = ({
 	m,
 	position,
 	setSelectedThread,
+	className,
 	children,
 }: {
 	chat: borogove.Chat;
@@ -82,6 +83,7 @@ export const MessageBubble = ({
 	m: borogove.ChatMessage;
 	position: "first" | "last" | "single" | "normal";
 	setSelectedThread: (id: string | null) => void;
+	className?: string;
 	children: ReactNode;
 }) => {
 	const navigate = useNavigate();
@@ -112,7 +114,11 @@ export const MessageBubble = ({
 			data-local-id={m.localId}
 			className={
 				(body.length < 25 && !m.replyToMessage ? "small" : "") +
-				(m.type === borogove.MessageType.MessageChannelPrivate ? "invite" : "")
+				(m.type === borogove.MessageType.MessageChannelPrivate
+					? "invite"
+					: "") +
+				" " +
+				className
 			}
 		>
 			{children}

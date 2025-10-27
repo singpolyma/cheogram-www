@@ -453,6 +453,31 @@ div.cs-message__content {
 
 #message-input-root {
 	border-top: 1px solid var(--default-border-color);
+
+	&:has(.reply) {
+		border-top: none;
+	}
+
+	.reply {
+		display: flex;
+		flex-direction: row;
+
+		background: var(--color-primary-dark);
+		color: var(--default-bg-color);
+		border-radius: 1em 1em 0 0;
+		padding: 0 1em;
+		line-height: 2;
+
+		.v-card {
+			font-weight: bold;
+		}
+
+		button {
+			margin-left: auto;
+			color: var(--default-bg-color);
+			padding: 0;
+		}
+	}
 }
 
 .cs-message-input {
@@ -617,6 +642,10 @@ section.cs-message {
 		opacity: 0.9;
 		text-size: 0.9em;
 		color: var(--color-primary-dark);
+	}
+
+	&.highlight .cs-message__content {
+		border: 3px solid var(--color-primary-dark);
 	}
 
 	&.cs-message--incoming {
