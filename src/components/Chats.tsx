@@ -86,20 +86,6 @@ export const Chats = () => {
 	const showSidebar = !params.chatId;
 	const showRightSidebar = location.pathname.endsWith("/details");
 
-	const activeChat = params.chatId ? client.getChat(params.chatId) : null;
-	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
-	if (activeChat) {
-		if (activeChat.notificationsFiltered()) {
-			if (activeChat.notifyReply()) {
-				activeChatNotifications = "reply";
-			} else if (activeChat.notifyMention()) {
-				activeChatNotifications = "mention";
-			} else {
-				activeChatNotifications = "mute";
-			}
-		}
-	}
-
 	const chatProxies = useRef(new WeakMap()).current;
 	const chatsRef = useRef<borogove.Chat[] | null>(client.getChats());
 	const chats: borogove.Chat[] = useSyncExternalStore(
@@ -128,6 +114,22 @@ export const Chats = () => {
 			}));
 		},
 	);
+
+	const activeChat = params.chatId
+		? chats.find((c) => c.chatId === params.chatId)
+		: null;
+	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
+	if (activeChat) {
+		if (activeChat.notificationsFiltered()) {
+			if (activeChat.notifyReply()) {
+				activeChatNotifications = "reply";
+			} else if (activeChat.notifyMention()) {
+				activeChatNotifications = "mention";
+			} else {
+				activeChatNotifications = "mute";
+			}
+		}
+	}
 
 	const openNotificationsRef = useRef([] as Notification[]);
 	const notificationEvent = useEffectEvent((message: borogove.ChatMessage) => {

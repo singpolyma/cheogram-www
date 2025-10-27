@@ -21,7 +21,6 @@ import {
 	useRef,
 	useCallback,
 	useContext,
-	useMemo,
 	MutableRefObject,
 } from "react";
 import { uuidv7 } from "uuidv7";
@@ -898,17 +897,26 @@ export const ChatInner = () => {
 	);
 };
 
+let messagesChatId: string | undefined = undefined;
+let messagesOuter = Promise.resolve([] as borogove.ChatMessage[]);
 export const Chat = () => {
 	const { activeChat } = useOutletContext<{ activeChat: borogove.Chat }>();
 
-	const messages = useMemo(() => {
+	let messages = messagesOuter;
+	if (messagesChatId !== activeChat.chatId) {
 		const messageId = location.hash.startsWith("#message:")
 			? location.hash.slice(9)
 			: null;
-		return messageId
+		messages = messageId
 			? activeChat.getMessagesAround(messageId, null)
 			: activeChat.getMessagesBefore(null, null);
-	}, [activeChat]);
+	}
+
+	useEffect(() => {
+		// Store in an effect because we cannot store during render by the rules
+		messagesChatId = activeChat.chatId;
+		messagesOuter = messages;
+	}, [messages, activeChat.chatId]);
 
 	return (
 		<Suspense key={activeChat.chatId} fallback={<CircularProgress />}>
