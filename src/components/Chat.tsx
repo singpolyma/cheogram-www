@@ -207,9 +207,13 @@ export const ChatInner = () => {
 		if (hashIndex) {
 			messageList.current.scrollToIndex({ index: hashIndex });
 		} else {
-			setMessages(await activeChat.getMessagesAround(messageId, null));
-			setAtBottom(false);
-			setVirtuosoGeneration((g) => g + 1);
+			const got = await activeChat.getMessagesAround(messageId, null);
+			if (got.length > 0) {
+				// Loading to blank is not super helpful
+				setMessages(got);
+				setAtBottom(false);
+				setVirtuosoGeneration((g) => g + 1);
+			}
 		}
 	});
 	useEffect(() => {
@@ -908,7 +912,13 @@ export const Chat = () => {
 			? location.hash.slice(9)
 			: null;
 		messages = messageId
-			? activeChat.getMessagesAround(messageId, null)
+			? activeChat
+					.getMessagesAround(messageId, null)
+					.then((around) =>
+						around.length > 0
+							? around
+							: activeChat.getMessagesBefore(null, null),
+					)
 			: activeChat.getMessagesBefore(null, null);
 	}
 
