@@ -451,9 +451,20 @@ div.cs-message__content {
 	}
 }
 
+#message-input-root {
+	border-top: 1px solid var(--default-border-color);
+}
+
 .cs-message-input {
+	display: "flex";
+	flex-direction: "row";
+
 	.cs-message-input__tools {
 		margin: auto 0;
+
+		&:first-child {
+			margin-left: 0.8em;
+		}
 	}
 
 	.ql-mention-list-container {
@@ -481,6 +492,15 @@ div.cs-message__content {
 		white-space: pre-wrap;
 		padding: 0;
 		max-height: 5rem;
+	}
+
+	~ .edit-tools {
+		text-align: right;
+		small {
+			font-style: italic;
+			opacity: 0.9;
+			padding-right: 1em;
+		}
 	}
 }
 

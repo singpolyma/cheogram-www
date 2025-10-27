@@ -822,7 +822,7 @@ export const ChatInner = () => {
 				/>
 			</div>
 
-			<div as={MessageInput} style={{ borderTop: "1px solid #d1dbe3" }}>
+			<div as={MessageInput} id="message-input-root">
 				{replyTo && (
 					<div style={{ borderBottom: "2px dotted #d1dbe3", padding: "1em" }}>
 						<Message.HtmlContent html={DOMPurify.sanitize(replyTo.html())} />
@@ -853,22 +853,8 @@ export const ChatInner = () => {
 							cancel reply
 						</Button>
 					)}
-					{editing && (
-						<Button
-							onClick={() => {
-								setEditing(null);
-								inputRef.current?.setText("");
-								clearAttachments();
-							}}
-						>
-							cancel editing
-						</Button>
-					)}
 				</div>
-				<div
-					style={{ display: "flex", flexDirection: "row" }}
-					className="cs-message-input"
-				>
+				<div className="cs-message-input">
 					<div className="cs-message-input__tools">
 						<Button
 							onClick={() => setSelectedThread(uuidv7())}
@@ -898,13 +884,37 @@ export const ChatInner = () => {
 						mentionHandler={mentionHandler}
 						placeholder="Send message"
 					/>
-					<div className="cs-message-input__tools">
-						<SendButton
+					{!editing && (
+						<div className="cs-message-input__tools">
+							<SendButton
+								onClick={handleSend}
+								disabled={inputEmpty && attachments.length < 1}
+							/>
+						</div>
+					)}
+				</div>
+				{editing && (
+					<div className="edit-tools">
+						<small>editing</small>
+						<Button
+							border
+							onClick={() => {
+								setEditing(null);
+								inputRef.current?.setText("");
+								clearAttachments();
+							}}
+						>
+							Cancel
+						</Button>
+						<Button
+							border
 							onClick={handleSend}
 							disabled={inputEmpty && attachments.length < 1}
-						/>
+						>
+							Save
+						</Button>
 					</div>
-				</div>
+				)}
 			</div>
 		</ChatContainer>
 	);
