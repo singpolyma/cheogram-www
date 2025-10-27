@@ -60,6 +60,7 @@ type Group = {
 	senderId: string;
 	threadId: string | null;
 	incoming: boolean;
+	type: borogove.MessageType;
 	messages: borogove.ChatMessage[];
 };
 
@@ -119,6 +120,7 @@ export const ChatInner = () => {
 				lastGroup.messages.length < 5 &&
 				lastGroup.senderId === message.senderId &&
 				lastGroup.threadId === message.threadId &&
+				lastGroup.type === message.type &&
 				new Date(lastGroup.messages[0].timestamp).getTime() -
 					new Date(message.timestamp).getTime() <
 					120000
@@ -135,6 +137,7 @@ export const ChatInner = () => {
 						senderId: message.senderId,
 						threadId: message.threadId,
 						incoming: message.isIncoming(),
+						type: message.type,
 						messages: [message],
 					},
 					...markerGroup,
@@ -752,7 +755,10 @@ export const ChatInner = () => {
 											placeholderUri={user?.placeholderUri}
 											displayName={user?.displayName}
 											onMouseDown={(e) => e.preventDefault()}
-											onClick={() => avatarClick(g)}
+											onClick={() =>
+												g.type !== borogove.MessageType.MessageChannelPrivate &&
+												avatarClick(g)
+											}
 										/>
 									)}
 									<MessageGroup.Messages>
@@ -783,14 +789,17 @@ export const ChatInner = () => {
 													setSelectedThread={setSelectedThread}
 													m={m}
 												>
-													<MessageMenuInChat
-														as={Message.Header}
-														setReplyTo={setupReply}
-														editMessage={editMessage}
-														setSelectedThread={setSelectedThread}
-														m={m}
-														chat={activeChat}
-													/>
+													{m.type !==
+														borogove.MessageType.MessageChannelPrivate && (
+														<MessageMenuInChat
+															as={Message.Header}
+															setReplyTo={setupReply}
+															editMessage={editMessage}
+															setSelectedThread={setSelectedThread}
+															m={m}
+															chat={activeChat}
+														/>
+													)}
 												</MessageBubble>
 											),
 										)}

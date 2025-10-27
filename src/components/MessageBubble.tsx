@@ -100,7 +100,7 @@ export const MessageBubble = ({
 		}
 	};
 
-	const body = DOMPurify.sanitize(m.html());
+	const body = DOMPurify.sanitize(m.html(sender));
 	const parentMessage = m.replyToMessage;
 
 	return (
@@ -110,7 +110,10 @@ export const MessageBubble = ({
 			id={`message:${m.serverId || m.localId}`}
 			data-server-id={m.serverId}
 			data-local-id={m.localId}
-			className={body.length < 25 && !m.replyToMessage ? "small" : ""}
+			className={
+				(body.length < 25 && !m.replyToMessage ? "small" : "") +
+				(m.type === borogove.MessageType.MessageChannelPrivate ? "invite" : "")
+			}
 		>
 			{children}
 			<Message.CustomContent>

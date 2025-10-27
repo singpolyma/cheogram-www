@@ -551,6 +551,22 @@ div.cs-message__content {
 		}
 	}
 
+	.action {
+		font-style: italic;
+		&:before {
+			content: "* ";
+			color: var(--color-primary-dark);
+		}
+
+		> *:first-child {
+			display: inline;
+		}
+	}
+
+	.cs-message__html-content:has(.action) ~ .meta .sender {
+		display: none;
+	}
+
 	.v-card.sender {
 		color: var(--color-primary-dark);
 	}
@@ -573,6 +589,14 @@ section.cs-message {
 	&:hover .cs-message__header,
 	.active.cs-message__header {
 		opacity: 1;
+	}
+
+	&.invite .cs-message__content:before {
+		content: "Private invite only to you";
+		font-style: italic;
+		opacity: 0.9;
+		text-size: 0.9em;
+		color: var(--color-primary-dark);
 	}
 
 	&.cs-message--incoming {
