@@ -10,6 +10,7 @@ import { useDebounce } from "usehooks-ts";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
 import {
 	Outlet,
+	Navigate,
 	useNavigate,
 	useParams,
 	useSearchParams,
@@ -674,19 +675,25 @@ export const Chats = () => {
 				/>
 			</Sidebar>
 
-			<Outlet
-				context={{
-					active: !showSidebar && !showRightSidebar,
-					activeChat,
-					persistence,
-					getDraft,
-					setDraft,
-					client,
-					snikketService,
-					openNotificationsRef,
-					typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
-				}}
-			/>
+			{params.chatId && !activeChat ? (
+				<Navigate
+					to={href("/accounts/:accountId", { accountId: client.accountId() })}
+				/>
+			) : (
+				<Outlet
+					context={{
+						active: !showSidebar && !showRightSidebar,
+						activeChat,
+						persistence,
+						getDraft,
+						setDraft,
+						client,
+						snikketService,
+						openNotificationsRef,
+						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
+					}}
+				/>
+			)}
 
 			{activeChat && (
 				<Sidebar position="right" className={showRightSidebar ? "active" : ""}>
