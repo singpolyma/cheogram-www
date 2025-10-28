@@ -16,7 +16,7 @@ export const AvatarWithPlaceholder = ({
 	onClick?: () => void;
 }) => {
 	return (
-		<Avatar {...rest}>
+		<Avatar {...rest} title={displayName}>
 			<Image
 				src={photoUri}
 				alt={displayName}
