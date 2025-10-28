@@ -105,6 +105,12 @@ export const MessageBubble = ({
 	const body = DOMPurify.sanitize(m.html(sender));
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
+	const fullDateTimeHuman = new Date(m.timestamp)
+		.toLocaleString([], {
+			dateStyle: "full",
+			timeStyle: "long",
+		})
+		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
 
 	return (
 		<Message
@@ -123,7 +129,7 @@ export const MessageBubble = ({
 			}
 		>
 			{children}
-			<Message.CustomContent>
+			<Message.CustomContent title={fullDateTimeHuman}>
 				{parentMessage && (
 					<>
 						<Button
@@ -155,7 +161,7 @@ export const MessageBubble = ({
 							/>
 						)}
 						{m.timestamp && ["last", "single"].includes(position) && (
-							<time dateTime={m.timestamp} title={m.timestamp}>
+							<time dateTime={m.timestamp} title={fullDateTimeHuman}>
 								{shortDateTimeOnlyToday(new Date(m.timestamp))}
 							</time>
 						)}
