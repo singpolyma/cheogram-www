@@ -548,9 +548,13 @@ div.cs-message__content {
 	font-size: 1rem;
 }
 
+.cs-message:has(.cs-message__footer.reactions) {
+	padding-bottom: 0.55em;
+}
+
 .cs-message__footer.reactions {
 	position: absolute;
-	bottom: -0.58em;
+	bottom: -0.2em;
 	right: 0;
 
 	.cs-button.reaction {
@@ -568,6 +572,15 @@ div.cs-message__content {
 
 	.cs-button.reaction img {
 		max-height: 1rem;
+	}
+}
+
+.cs-message.cs-message--single:has(.cs-message__footer.reactions),
+.cs-message.cs-message--last:has(.cs-message__footer.reactions) {
+	padding-bottom: 0em;
+
+	.cs-message__footer.reactions {
+		bottom: -0.6em;
 	}
 }
 

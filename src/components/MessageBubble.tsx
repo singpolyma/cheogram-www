@@ -104,6 +104,7 @@ export const MessageBubble = ({
 
 	const body = DOMPurify.sanitize(m.html(sender));
 	const parentMessage = m.replyToMessage;
+	const reactionEntries = [...(m.reactions.entries() || [])];
 
 	return (
 		<Message
@@ -189,35 +190,38 @@ export const MessageBubble = ({
 						)}
 				</div>
 			</Message.CustomContent>
-			<Message.Footer className="reactions">
-				{[...(m.reactions?.entries() || [])].map(([key, reactions]) => (
-					<Button
-						border
-						onClick={() =>
-							toggleReaction(
-								m,
-								reactions.find((r) => r.senderId === accountId) || reactions[0],
-							)
-						}
-						key={key}
-						className={
-							reactions.find((r) => r.senderId === accountId)
-								? "reaction mine"
-								: "reaction"
-						}
-						title={reactions
-							.map(
-								(r) =>
-									chat.getParticipantDetails(r.senderId).displayName +
-									" @ " +
-									shortDateTimeOnlyToday(new Date(r.timestamp)),
-							)
-							.join("\n")}
-					>
-						{renderReaction(reactions[0])} {" " + reactions.length}
-					</Button>
-				))}
-			</Message.Footer>
+			{reactionEntries.length > 0 && (
+				<Message.Footer className="reactions">
+					{reactionEntries.map(([key, reactions]) => (
+						<Button
+							border
+							onClick={() =>
+								toggleReaction(
+									m,
+									reactions.find((r) => r.senderId === accountId) ||
+										reactions[0],
+								)
+							}
+							key={key}
+							className={
+								reactions.find((r) => r.senderId === accountId)
+									? "reaction mine"
+									: "reaction"
+							}
+							title={reactions
+								.map(
+									(r) =>
+										chat.getParticipantDetails(r.senderId).displayName +
+										" @ " +
+										shortDateTimeOnlyToday(new Date(r.timestamp)),
+								)
+								.join("\n")}
+						>
+							{renderReaction(reactions[0])} {" " + reactions.length}
+						</Button>
+					))}
+				</Message.Footer>
+			)}
 		</Message>
 	);
 };
