@@ -44,7 +44,7 @@ import {
 	faPhone,
 	faVideo,
 	faAnglesDown,
-	faEllipsisVertical,
+	faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
@@ -708,7 +708,7 @@ export const ChatInner = () => {
 						)}
 					<Button
 						title="Show chat details"
-						icon={<FontAwesomeIcon icon={faEllipsisVertical} />}
+						icon={<FontAwesomeIcon icon={faCircleInfo} />}
 						onClick={() => toggleDetails()}
 					/>
 				</ConversationHeader.Actions>
