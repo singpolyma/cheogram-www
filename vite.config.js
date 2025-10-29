@@ -54,6 +54,15 @@ export default defineConfig(({ mode }) => {
 					sourcemap: true,
 				},
 				integration: {
+					configureOptions: (viteOptions, options) => {
+						options.includeAssets = [
+							"call.opus",
+							"message.opus",
+							"cheogram.svg",
+							"gloop01.svg",
+							"gloop02.svg",
+						];
+					},
 					configureCustomSWViteBuild: (config) => {
 						config.define ??= {};
 						config.define["import.meta.url"] = "self.location.href";
