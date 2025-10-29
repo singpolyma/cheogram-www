@@ -222,6 +222,7 @@ export const Call = ({
 			}
 			if (call && session && call.get_sid() !== session.get_sid()) {
 				console.warn("We only support one call at a time", call, session);
+				session?.hangup();
 				return;
 			}
 			setCall(session ? new Proxy(session, {}) : null);
