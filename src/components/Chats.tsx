@@ -20,7 +20,7 @@ import {
 } from "react-router";
 import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
-import { Menu, MenuItem, Dialog } from "@mui/material";
+import { Menu, MenuItem, Dialog, ListItemIcon } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import {
 	Button,
@@ -34,6 +34,7 @@ import {
 	TypingIndicator,
 	Search,
 } from "@chatscope/chat-ui-kit-react";
+import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPencil,
@@ -376,6 +377,9 @@ export const Chats = () => {
 									setAddContactAnchorEl(null);
 								}}
 							>
+								<ListItemIcon>
+									<QrCodeScannerIcon />
+								</ListItemIcon>
 								Scan QR Code
 							</MenuItem>
 						</Menu>
