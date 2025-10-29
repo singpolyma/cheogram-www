@@ -256,7 +256,7 @@ html,
 		}
 
 		.cs-message--outgoing .cs-message__content button.cs-button {
-			color: #c6e3fa;
+			color: var(--color-primary-dark);
 		}
 
 		.cs-message--incoming .meta {
