@@ -1,27 +1,11 @@
 import * as borogove from "borogove";
 
 export class SnikketChatService {
-	updateState: () => void;
-	xmppClient: borogove.Client;
-	stateTimeout?: ReturnType<typeof setTimeout> = undefined;
-	removeAccount: (id: string) => void = () => {};
-
 	constructor(
 		xmppClient: borogove.Client,
 		idbp: Awaited<ReturnType<typeof borogove.persistence.IDB>>,
-		update: () => void,
 	) {
-		this.xmppClient = xmppClient;
-
-		window.addEventListener("visibilitychange", () => {
-			if (document.visibilityState === "hidden") {
-				this.xmppClient.setNotInForeground();
-			} else {
-				this.xmppClient.setInForeground();
-			}
-		});
-
-		this.xmppClient.addStatusOnlineListener(() => {
+		xmppClient.addStatusOnlineListener(() => {
 			if (navigator.storage && navigator.storage.persist) {
 				navigator.storage.persist();
 			}
@@ -81,7 +65,7 @@ export class SnikketChatService {
 					};
 					await idbp.set("vapid_key", key);
 				}
-				this.xmppClient.subscribePush(
+				xmppClient.subscribePush(
 					serviceWorkerRegistration,
 					"webpush@bots.cheogram.com",
 					keyPair,
@@ -90,18 +74,6 @@ export class SnikketChatService {
 			})();
 		});
 
-		this.xmppClient.start();
-
-		this.updateState = update;
-	}
-
-	setup(cb: () => void, removeAccount: (id: string) => void = () => {}) {
-		this.updateState = cb;
-		this.removeAccount = removeAccount;
-	}
-
-	doStateUpdate() {
-		if (this.stateTimeout) clearTimeout(this.stateTimeout);
-		this.stateTimeout = setTimeout(this.updateState, 100);
+		xmppClient.start();
 	}
 }

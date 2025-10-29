@@ -106,7 +106,6 @@ const AppInner = () => {
 							100,
 						);
 					}
-					accounts[accountId]?.service?.doStateUpdate();
 				}
 			}
 			if (event.data.event === "notificationclose") {

@@ -14,7 +14,7 @@ export const newAccount = (
 
 	return {
 		client,
-		service: new SnikketChatService(client, idbp, () => {}),
+		service: new SnikketChatService(client, idbp),
 		status: "connecting",
 	};
 };
@@ -23,11 +23,9 @@ export const Login = () => {
 	const { accounts, setAccounts, persistence, idbp } =
 		useOutletContext<Context>();
 	const [accountId, setAccountId] = useState(undefined);
-	const [, setUpdate] = useState(0);
 	const [authAttempts, setAuthAttempts] = useState(0);
 
 	const account = accountId ? accounts[accountId] : null;
-	account?.service?.setup(() => setUpdate((x) => x + 1));
 
 	const setStatus = (status: string) => {
 		if (!accountId) return;

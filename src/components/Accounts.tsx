@@ -31,6 +31,26 @@ export const Accounts = () => {
 		persistence.set("ui#selectedAccount", params.accountId);
 	}, [params.accountId, persistence]);
 
+	useEffect(() => {
+		if (!account) return;
+
+		const handler = () => {
+			if (document.visibilityState === "hidden") {
+				account.client.setNotInForeground();
+			} else {
+				account.client.setInForeground();
+			}
+		};
+
+		window.addEventListener("visibilitychange", handler);
+		handler();
+
+		return () => {
+			window.removeEventListener("visibilitychange", handler);
+			account.client.setNotInForeground();
+		};
+	}, [account]);
+
 	const [accountsUnread, setAccountsUnread] = useState<Record<string, number>>(
 		{},
 	);
@@ -122,12 +142,6 @@ export const Accounts = () => {
 			[params.accountId]: { ...accounts[params.accountId], status },
 		});
 	};
-
-	for (const accountId of Object.keys(accounts)) {
-		accounts[accountId].service.setup(() => {
-			setAccounts({ ...accounts });
-		});
-	}
 
 	return (
 		<>
