@@ -45,7 +45,6 @@ import {
 	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
 
-import { SnikketChatService } from "../SnikketChatService";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
 import { SettingsContext } from "./Settings";
@@ -58,11 +57,10 @@ export const Chats = () => {
 	const params = useParams();
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
-	const { persistence, client, logout, snikketService } = useOutletContext<{
+	const { persistence, client, logout } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
 		logout: (completely: boolean) => void;
-		snikketService: SnikketChatService;
 	}>();
 	const { audibleNotifications } = useContext(SettingsContext);
 
@@ -176,6 +174,19 @@ export const Chats = () => {
 	}, [client]);
 
 	const { getDraft, setDraft } = useDrafts();
+
+	// Request permissions once the user is logged in and seeing the app
+	useEffect(() => {
+		if (navigator.storage && navigator.storage.persist) {
+			navigator.storage.persist();
+		}
+
+		(async () => {
+			if (Notification.requestPermission) {
+				await Notification.requestPermission();
+			}
+		})();
+	}, []);
 
 	useEffect(() => {
 		const clickHandler = (e: MouseEvent) => {
@@ -541,7 +552,6 @@ export const Chats = () => {
 						getDraft,
 						setDraft,
 						client,
-						snikketService,
 						openNotificationsRef,
 						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
 					}}

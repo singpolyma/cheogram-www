@@ -133,7 +133,6 @@ export const Accounts = () => {
 		navigate("/");
 	};
 
-	const snikketService = account?.service;
 	const setStatus = (status: string) => {
 		if (!params.accountId) return;
 
@@ -195,7 +194,6 @@ export const Accounts = () => {
 				context={{
 					persistence,
 					setSettings,
-					snikketService,
 					client: account?.client,
 					status: account?.status,
 					setStatus,
