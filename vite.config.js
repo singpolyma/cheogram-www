@@ -76,6 +76,12 @@ export default defineConfig(({ mode }) => {
 			}),
 			compression(),
 		],
+		resolve: {
+			alias: {
+				// https://github.com/xmppjs/xmpp.js/issues/1093
+				"node:dns": "./src/dns-stub.js",
+			},
+		},
 		build: {
 			chunkSizeWarningLimit: 3000000,
 			outDir: "build",
