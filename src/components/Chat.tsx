@@ -873,7 +873,7 @@ export const ChatInner = () => {
 									src={
 										currentThread
 											? borogove.Identicon.svg(currentThread)
-											: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' height='0' width='0'/>"
+											: "/spool.svg"
 									}
 									alt="Thread icon"
 									style={{ width: "1em", height: "1em" }}

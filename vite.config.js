@@ -61,6 +61,7 @@ export default defineConfig(({ mode }) => {
 							"cheogram.svg",
 							"gloop01.svg",
 							"gloop02.svg",
+							"spool.svg",
 						];
 					},
 					configureCustomSWViteBuild: (config) => {
