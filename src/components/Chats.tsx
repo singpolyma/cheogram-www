@@ -1,3 +1,4 @@
+import * as borogove from "borogove";
 import {
 	useState,
 	useEffect,
@@ -19,9 +20,8 @@ import {
 } from "react-router";
 import Fuse from "fuse.js";
 import { Virtuoso } from "react-virtuoso";
-import { Menu, MenuItem, Paper, Dialog } from "@mui/material";
+import { Menu, MenuItem, Dialog } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import Draggable from "react-draggable";
 import {
 	Button,
 	AddUserButton,
@@ -34,26 +34,9 @@ import {
 	TypingIndicator,
 	Search,
 } from "@chatscope/chat-ui-kit-react";
-import Dialpad from "@mui/icons-material/Dialpad";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPencil,
-	faPhone,
-	faDesktop,
-	faGripHorizontal,
-	faGripVertical,
-	fa0,
-	fa1,
-	fa2,
-	fa3,
-	fa4,
-	fa5,
-	fa6,
-	fa7,
-	fa8,
-	fa9,
-	faStarOfLife,
-	faHashtag,
 	faXmark,
 	faMagnifyingGlassArrowRight,
 	faRightFromBracket,
@@ -66,8 +49,6 @@ import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
 import { SettingsContext } from "./Settings";
 import { href, showNotification, useEffectEvent, useDrafts } from "../util";
-
-import * as borogove from "borogove";
 
 borogove.Config.relativeHashUri = true;
 
@@ -195,26 +176,6 @@ export const Chats = () => {
 
 	const { getDraft, setDraft } = useDrafts();
 
-	const [audioTracks, setAudioTracks] = useState<
-		Array<{ chatId: string; track: MediaStreamTrack; streams: MediaStream[] }>
-	>([]);
-	useEffect(() => {
-		const callAudioHandler = (ev: Event) => {
-			const e = ev as CustomEvent;
-			setAudioTracks((audioTracks) => audioTracks.concat(e.detail));
-			e.detail.track.addEventListener("ended", () => {
-				setAudioTracks((audioTracks) =>
-					audioTracks.filter((item) => item.track.id === e.detail.track.id),
-				);
-			});
-		};
-		window.addEventListener("call-audio-track", callAudioHandler);
-
-		return () => {
-			window.removeEventListener("call-audio-track", callAudioHandler);
-		};
-	}, []);
-
 	useEffect(() => {
 		const clickHandler = (e: MouseEvent) => {
 			const target =
@@ -250,7 +211,6 @@ export const Chats = () => {
 		q: "",
 		chats: [] as borogove.AvailableChat[],
 	});
-	const [showDtmf, setShowDtmf] = useState(false);
 	const [addContactAnchorEl, setAddContactAnchorEl] =
 		useState<null | HTMLElement>(null);
 
@@ -364,151 +324,6 @@ export const Chats = () => {
 	useEffect(() => {
 		searchChats();
 	}, [debouncedSearch]);
-
-	const ringbackTimer = useRef<number | null>(null);
-	const ongoingCall = chats.find(
-		(c) => c.callStatus() === borogove.CallStatus.Ongoing,
-	);
-	const outgoingCall = chats.find(
-		(c) => c.callStatus() === borogove.CallStatus.Outgoing,
-	);
-	const incomingCall = chats.find(
-		(c) => c.callStatus() === borogove.CallStatus.Incoming,
-	);
-
-	const oneDtmf = (
-		digit:
-			| "1"
-			| "2"
-			| "3"
-			| "4"
-			| "5"
-			| "6"
-			| "7"
-			| "8"
-			| "9"
-			| "0"
-			| "*"
-			| "#",
-	) => {
-		const audioContext = new AudioContext();
-		const duration = 500; // Duration in milliseconds
-
-		const frequencies = {
-			"1": [697, 1209],
-			"2": [697, 1336],
-			"3": [697, 1477],
-			"4": [770, 1209],
-			"5": [770, 1336],
-			"6": [770, 1477],
-			"7": [852, 1209],
-			"8": [852, 1336],
-			"9": [852, 1477],
-			"*": [941, 1209],
-			"0": [941, 1336],
-			"#": [941, 1477],
-		};
-
-		const oscillator1 = audioContext.createOscillator();
-		oscillator1.type = "sine";
-		oscillator1.frequency.setValueAtTime(
-			frequencies[digit][0],
-			audioContext.currentTime,
-		);
-
-		const oscillator2 = audioContext.createOscillator();
-		oscillator2.type = "sine";
-		oscillator2.frequency.setValueAtTime(
-			frequencies[digit][1],
-			audioContext.currentTime,
-		);
-
-		const gainNode = audioContext.createGain();
-		gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-
-		oscillator1.connect(gainNode);
-		oscillator2.connect(gainNode);
-		gainNode.connect(audioContext.destination);
-
-		oscillator1.start();
-		oscillator2.start();
-
-		ongoingCall?.dtmf()?.insertDTMF(digit, duration);
-
-		setTimeout(() => {
-			oscillator1.stop();
-			oscillator2.stop();
-			audioContext.close();
-		}, duration);
-	};
-
-	const playRingback = useCallback(() => {
-		const play = () => {
-			if (
-				!outgoingCall ||
-				outgoingCall.callStatus() !== borogove.CallStatus.Outgoing
-			) {
-				ringbackTimer.current = null;
-				return;
-			}
-
-			const audioContext = new AudioContext();
-			const duration = 2000; // Duration in milliseconds for each tone
-			const volume = 0.2; // Adjust the volume as needed
-
-			// Define the frequencies for the ringback tone (e.g., 440Hz and 480Hz)
-			const frequency1 = 440;
-			const frequency2 = 480;
-
-			const gainNode = audioContext.createGain();
-			gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
-
-			const oscillator1 = audioContext.createOscillator();
-			oscillator1.type = "sine";
-			oscillator1.frequency.setValueAtTime(
-				frequency1,
-				audioContext.currentTime,
-			);
-
-			const oscillator2 = audioContext.createOscillator();
-			oscillator2.type = "sine";
-			oscillator2.frequency.setValueAtTime(
-				frequency2,
-				audioContext.currentTime,
-			);
-
-			oscillator1.connect(gainNode);
-			oscillator2.connect(gainNode);
-			gainNode.connect(audioContext.destination);
-
-			// Start the oscillators
-			oscillator1.start();
-			oscillator2.start();
-
-			// Stop the oscillators and close the audio context after the duration
-			setTimeout(() => {
-				oscillator1.stop();
-				oscillator2.stop();
-				audioContext.close();
-			}, duration);
-
-			ringbackTimer.current = setTimeout(play, duration * 1.5);
-		};
-		play();
-	}, [outgoingCall]);
-
-	useEffect(() => {
-		if (outgoingCall) {
-			playRingback();
-		}
-
-		return () => {
-			if (ringbackTimer.current) {
-				clearTimeout(ringbackTimer.current);
-				ringbackTimer.current = null;
-			}
-		};
-	}, [outgoingCall, playRingback]);
 
 	const renderConversations: Array<
 		{ item: borogove.Chat } | borogove.AvailableChat
@@ -840,319 +655,6 @@ export const Chats = () => {
 						)}
 					</section>
 				</Sidebar>
-			)}
-
-			{audioTracks.map((data) => (
-				<audio
-					key={data.chatId + "/" + (data.streams[0]?.id || "")}
-					ref={(audio) => {
-						if (audio) {
-							audio.srcObject = new MediaStream([data.track]);
-							audio.play();
-						}
-					}}
-				></audio>
-			))}
-
-			{ongoingCall && (
-				<Draggable allowMobileScroll={true}>
-					<div
-						style={{
-							position: "fixed",
-							top: "50%",
-							left: "50%",
-							zIndex: 100,
-							width: "max-content",
-						}}
-					>
-						<Paper
-							elevation={4}
-							sx={{
-								transform: "translateX(-50%)",
-								border: "1px solid red",
-								padding: "0.5em 1em",
-								borderRadius: "1em",
-							}}
-						>
-							{ongoingCall.videoTracks().length > 0 && (
-								<div className="container">
-									<div className="row">
-										{ongoingCall.videoTracks().map((track) => (
-											<div key={`video-${track.id}`} className="col">
-												<div className="embed-responsive embed-responsive-4by3">
-													<video
-														className="embed-responsive-item"
-														ref={(video) => {
-															if (video) {
-																video.srcObject = new MediaStream([track]);
-																video.play();
-															}
-														}}
-													></video>
-												</div>
-											</div>
-										))}
-									</div>
-								</div>
-							)}
-
-							<div
-								style={{
-									display: showDtmf ? "block" : "none",
-									textAlign: "center",
-								}}
-							>
-								<div>
-									<Button
-										icon={<FontAwesomeIcon icon={fa1} />}
-										onClick={() => oneDtmf("1")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={fa2} />}
-										onClick={() => oneDtmf("2")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={fa3} />}
-										onClick={() => oneDtmf("3")}
-									/>
-								</div>
-								<div>
-									<Button
-										icon={<FontAwesomeIcon icon={fa4} />}
-										onClick={() => oneDtmf("4")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={fa5} />}
-										onClick={() => oneDtmf("5")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={fa6} />}
-										onClick={() => oneDtmf("6")}
-									/>
-								</div>
-								<div>
-									<Button
-										icon={<FontAwesomeIcon icon={fa7} />}
-										onClick={() => oneDtmf("7")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={fa8} />}
-										onClick={() => oneDtmf("8")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={fa9} />}
-										onClick={() => oneDtmf("9")}
-									/>
-								</div>
-								<div>
-									<Button
-										icon={<FontAwesomeIcon icon={faStarOfLife} />}
-										onClick={() => oneDtmf("*")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={fa0} />}
-										onClick={() => oneDtmf("0")}
-									/>
-									<Button
-										icon={<FontAwesomeIcon icon={faHashtag} />}
-										onClick={() => oneDtmf("#")}
-									/>
-								</div>
-							</div>
-							<FontAwesomeIcon
-								icon={faGripVertical}
-								style={{ marginRight: "1em" }}
-							/>
-							<AvatarWithPlaceholder
-								photoUri={ongoingCall.getPhoto()}
-								placeholderUri={ongoingCall.getPlaceholder()}
-								displayName={ongoingCall.getDisplayName()}
-								style={{ display: "inline-block", marginRight: "1em" }}
-								onClick={() =>
-									navigate(
-										href(
-											"./chats/:chatId",
-											{ chatId: ongoingCall.chatId },
-											searchParams,
-										),
-									)
-								}
-							/>
-							<span
-								style={{
-									display: "inline-block",
-									width: "7em",
-									maxWidth: "16vw",
-									minWidth: "4em",
-								}}
-							>
-								On call…
-							</span>
-
-							{ongoingCall.dtmf() && (
-								<Button
-									icon={<Dialpad />}
-									onClick={() => setShowDtmf(!showDtmf)}
-									style={{ margin: 0 }}
-								/>
-							)}
-
-							<Button
-								icon={<FontAwesomeIcon icon={faDesktop} />}
-								onClick={() =>
-									navigator.mediaDevices
-										.getDisplayMedia()
-										.then((stream) => activeChat?.addMedia([stream]))
-								}
-								style={{ margin: 0 }}
-							/>
-
-							<Button
-								icon={<FontAwesomeIcon icon={faPhone} />}
-								onClick={() => ongoingCall.hangup()}
-								style={{
-									background: "red",
-									borderRadius: "100%",
-									color: "white",
-									width: "2.3em",
-									height: "2.3em",
-									marginLeft: "0.75em",
-								}}
-							/>
-						</Paper>
-					</div>
-				</Draggable>
-			)}
-
-			{outgoingCall && (
-				<Draggable allowMobileScroll={true}>
-					<div
-						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
-					>
-						<Paper
-							elevation={4}
-							sx={{
-								transform: "translateX(-50%)",
-								padding: "1em 4em",
-								borderRadius: "1em",
-								textAlign: "center",
-							}}
-						>
-							<FontAwesomeIcon
-								icon={faGripHorizontal}
-								style={{ marginBottom: "1em" }}
-							/>
-
-							<h2 style={{ padding: 0, fontSize: "1.5em" }}>Calling…</h2>
-
-							<div style={{ marginTop: "1.5em" }}>
-								<AvatarWithPlaceholder
-									photoUri={outgoingCall.getPhoto()}
-									placeholderUri={outgoingCall.getPlaceholder()}
-									displayName={outgoingCall.getDisplayName()}
-									style={{ display: "inline-block", marginRight: "1em" }}
-									onClick={() =>
-										navigate(
-											href(
-												"./chats/:chatId",
-												{ chatId: outgoingCall.chatId },
-												searchParams,
-											),
-										)
-									}
-								/>
-								{outgoingCall.getDisplayName()}
-							</div>
-
-							<Button
-								onClick={() => outgoingCall.hangup()}
-								style={{
-									background: "red",
-									borderRadius: "10em",
-									color: "white",
-									padding: "0.5em 2em",
-									marginTop: "1.5em",
-								}}
-							>
-								Cancel
-							</Button>
-						</Paper>
-					</div>
-				</Draggable>
-			)}
-
-			{incomingCall && (
-				<Draggable allowMobileScroll={true}>
-					<div
-						style={{ position: "fixed", top: "50%", left: "50%", zIndex: 100 }}
-					>
-						<Paper
-							elevation={4}
-							sx={{
-								transform: "translateX(-50%)",
-								padding: "1em 4em",
-								borderRadius: "1em",
-								textAlign: "center",
-							}}
-						>
-							<FontAwesomeIcon
-								icon={faGripHorizontal}
-								style={{ marginBottom: "1em" }}
-							/>
-
-							<h2 style={{ padding: 0, fontSize: "1.5em" }}>Incoming call</h2>
-
-							<div style={{ marginTop: "1.5em" }}>
-								<AvatarWithPlaceholder
-									photoUri={incomingCall.getPhoto()}
-									placeholderUri={incomingCall.getPlaceholder()}
-									displayName={incomingCall.getDisplayName()}
-									style={{ display: "inline-block", marginRight: "1em" }}
-									onClick={() =>
-										navigate(
-											href(
-												"./chats/:chatId",
-												{ chatId: incomingCall.chatId },
-												searchParams,
-											),
-										)
-									}
-								/>
-								{incomingCall.getDisplayName()}
-							</div>
-
-							<div style={{ marginTop: "1.5em" }}>
-								<Button
-									border
-									onClick={() => {
-										incomingCall.acceptCall();
-										snikketService.stopCallRinging(incomingCall.chatId);
-									}}
-									style={{
-										borderRadius: "10em",
-										padding: "0.5em 2em",
-									}}
-								>
-									Join Call
-								</Button>
-								<Button
-									onClick={() => {
-										incomingCall.hangup();
-										snikketService.stopCallRinging(incomingCall.chatId);
-									}}
-									style={{
-										background: "red",
-										borderRadius: "10em",
-										color: "white",
-										padding: "0.5em 2em",
-									}}
-								>
-									Decline
-								</Button>
-							</div>
-						</Paper>
-					</div>
-				</Draggable>
 			)}
 
 			<Dialog

@@ -3,9 +3,6 @@ import * as borogove from "borogove";
 export class SnikketChatService {
 	updateState: () => void;
 	xmppClient: borogove.Client;
-	callNotification: Notification | null = null;
-	audioNotification: HTMLAudioElement | null = null;
-	callNotificationHandled: boolean = false;
 	stateTimeout?: ReturnType<typeof setTimeout> = undefined;
 	removeAccount: (id: string) => void = () => {};
 
@@ -22,42 +19,6 @@ export class SnikketChatService {
 			} else {
 				this.xmppClient.setInForeground();
 			}
-		});
-
-		this.xmppClient.addCallRingListener((session) => {
-			// Give time for push to probably come in first
-			setTimeout(() => this.showCallNotification(session), 500);
-		});
-
-		this.xmppClient.addCallRetractListener((chatId: string) => {
-			this.stopCallRinging(chatId);
-		});
-
-		this.xmppClient.addCallRingingListener(() => {
-			this.doStateUpdate();
-		});
-
-		this.xmppClient.addCallMediaListener((session, audio, video) => {
-			navigator.mediaDevices
-				.getUserMedia({ audio: audio, video: video })
-				.then((stream) => {
-					session.supplyMedia([stream]);
-				})
-				.catch(console.error);
-		});
-
-		this.xmppClient.addCallTrackListener((chatId, track, streams) => {
-			if (track.kind === "audio")
-				window.dispatchEvent(
-					new CustomEvent("call-audio-track", {
-						detail: { chatId, track, streams },
-					}),
-				);
-			if (track.kind === "video") {
-				track.addEventListener("mute", () => this.doStateUpdate());
-				track.addEventListener("unmute", () => this.doStateUpdate());
-			}
-			track.addEventListener("ended", () => this.doStateUpdate());
 		});
 
 		this.xmppClient.addStatusOnlineListener(() => {
@@ -142,79 +103,5 @@ export class SnikketChatService {
 	doStateUpdate() {
 		if (this.stateTimeout) clearTimeout(this.stateTimeout);
 		this.stateTimeout = setTimeout(this.updateState, 100);
-	}
-
-	async showCallNotification(session: borogove.calls.Session) {
-		if (!Notification?.permission) return;
-
-		const tag =
-			this.xmppClient.accountId() + ">" + session.get_chatId() + ">call";
-		if (navigator.serviceWorker) {
-			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-			const notifs = await serviceWorkerRegistration.getNotifications({
-				tag: tag,
-			});
-			if (notifs.length > 0) return; // Already notified, probably from push
-			// We could check session id here, but we only do call control per chat right now in UI anyway
-		}
-		const title = "Incoming Call";
-		const options = {
-			body: "From " + session.get_chatId(),
-			tag: tag,
-			vibrate: [50, 100, 50, 100],
-			requireInteraction: true,
-			data: {
-				accountId: this.xmppClient.accountId(),
-				chatId: session.get_chatId(),
-				type: borogove.MessageType.MessageCall,
-				callStatus: "propose",
-			},
-		};
-		if (navigator.serviceWorker) {
-			navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
-				serviceWorkerRegistration.showNotification(title, options);
-			});
-		} else {
-			this.callNotificationHandled = false;
-			this.callNotification = new Notification(title, options);
-
-			this.callNotification.addEventListener("click", () => {
-				session.accept();
-				this.stopCallRinging(session.get_chatId());
-			});
-			this.callNotification.addEventListener("close", () => {
-				this.callNotification = null;
-				if (!this.callNotificationHandled) session.hangup();
-				this.stopCallRinging(session.get_chatId());
-			});
-		}
-
-		this.doStateUpdate();
-		this.startCallRinging();
-	}
-
-	startCallRinging() {
-		if (this.audioNotification) this.audioNotification.pause();
-		this.audioNotification = new Audio("/call.opus");
-		this.audioNotification.addEventListener("ended", () =>
-			this.audioNotification?.play(),
-		);
-		this.audioNotification.play();
-	}
-
-	stopCallRinging(chatId: string) {
-		this.callNotificationHandled = true;
-		if (this.audioNotification) this.audioNotification.pause();
-		this.audioNotification = null;
-		if (this.callNotification) this.callNotification.close();
-		if (navigator.serviceWorker) {
-			navigator.serviceWorker.ready.then(async (serviceWorkerRegistration) => {
-				const notifs = await serviceWorkerRegistration.getNotifications({
-					tag: this.xmppClient.accountId() + ">" + chatId + ">call",
-				});
-				notifs.forEach((notif) => notif.close());
-			});
-		}
-		this.doStateUpdate();
 	}
 }

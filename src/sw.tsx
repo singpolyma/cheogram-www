@@ -112,7 +112,6 @@ self.addEventListener("push", (event: PushEvent) => {
 					notif.type === borogove.MessageType.MessageCall
 						? [50, 100, 50, 100]
 						: [50, 50, 50],
-				requireInteraction: true,
 				data: { ...notif, raw: raw },
 			});
 		})(),

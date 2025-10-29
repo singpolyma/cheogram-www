@@ -76,7 +76,6 @@ export const showNotification = async (
 		tag: tag,
 		timestamp: new Date(message.timestamp).getTime(),
 		vibrate: [50, 50, 50],
-		requireInteraction: true,
 		data: {
 			accountId,
 			chatId: message.chatId(),

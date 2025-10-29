@@ -8,6 +8,7 @@ import { stem } from "porter2";
 import { Await, useAsyncValue, Outlet, useNavigate } from "react-router";
 import { href } from "./util";
 import { SettingsContext, SettingsData } from "./components/Settings";
+import { Call } from "./components/Call";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -99,7 +100,6 @@ const AppInner = () => {
 						`#message:${event.data.data.messageId}`,
 				);
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					accounts[accountId]?.service?.stopCallRinging(chatId);
 					if (event.data.data.callStatus === "propose") {
 						setTimeout(
 							() => accounts[accountId]?.client?.getChat(chatId)?.acceptCall(),
@@ -111,7 +111,12 @@ const AppInner = () => {
 			}
 			if (event.data.event === "notificationclose") {
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					accounts[accountId]?.service?.stopCallRinging(chatId);
+					setTimeout(() => {
+						const chat = accounts[accountId]?.client?.getChat(chatId);
+						if (chat && chat.callStatus() === borogove.CallStatus.Incoming) {
+							chat.hangup();
+						}
+					}, 100);
 				}
 			}
 		};
@@ -133,6 +138,7 @@ const AppInner = () => {
 					setSettings,
 				}}
 			/>
+			<Call accounts={accounts} />
 		</SettingsContext.Provider>
 	);
 };
