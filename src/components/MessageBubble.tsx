@@ -129,71 +129,76 @@ export const MessageBubble = ({
 			}
 		>
 			{children}
-			<Message.CustomContent title={fullDateTimeHuman}>
-				{parentMessage && (
-					<>
-						<Button
-							title="Jump to parent"
-							icon={<FontAwesomeIcon icon={faReply} />}
-							onClick={() => navigate(`#message:${parentMessage.serverId}`)}
-						>
-							{parentSender?.displayName}
-						</Button>
-						<blockquote className="u-in-reply-to">
-							<Message.HtmlContent
-								html={DOMPurify.sanitize(m.replyToMessage.html())}
-							/>
-							{m.replyToMessage.attachments.map((attachment) =>
-								attachmentContent(attachment),
+			<Message.CustomContent>
+				<div title={fullDateTimeHuman}>
+					{parentMessage && (
+						<>
+							<Button
+								title="Jump to parent"
+								icon={<FontAwesomeIcon icon={faReply} />}
+								onClick={() => navigate(`#message:${parentMessage.serverId}`)}
+							>
+								{parentSender?.displayName}
+							</Button>
+							<blockquote className="u-in-reply-to">
+								<Message.HtmlContent
+									html={DOMPurify.sanitize(m.replyToMessage.html())}
+								/>
+								{m.replyToMessage.attachments.map((attachment) =>
+									attachmentContent(attachment),
+								)}
+							</blockquote>
+						</>
+					)}
+					<Message.HtmlContent html={body} />
+					{m.attachments.map((attachment) => attachmentContent(attachment))}
+					<div className="meta">
+						<div>
+							{m.threadId && (
+								<img
+									src={m.threadIcon() ?? undefined}
+									alt={"thread " + m.threadId.substring(0, 5)}
+									className="thread"
+								/>
 							)}
-						</blockquote>
-					</>
-				)}
-				<Message.HtmlContent html={body} />
-				{m.attachments.map((attachment) => attachmentContent(attachment))}
-				<div className="meta">
-					<div>
-						{m.threadId && (
-							<img
-								src={m.threadIcon() ?? undefined}
-								alt={"thread " + m.threadId.substring(0, 5)}
-								className="thread"
-							/>
-						)}
-						{m.timestamp && ["last", "single"].includes(position) && (
-							<time dateTime={m.timestamp} title={fullDateTimeHuman}>
-								{shortDateTimeOnlyToday(new Date(m.timestamp))}
-							</time>
-						)}
-						{m.versions.length > 0 && (
-							<FontAwesomeIcon
-								icon={faPencil}
-								title={"Edited " + (m.versions.length - 1) + " times"}
-							/>
-						)}
-						{!m.isIncoming() &&
-							m.status === borogove.MessageStatus.MessagePending && (
-								<FontAwesomeIcon icon={faClock} title="Sending..." />
+							{m.timestamp && ["last", "single"].includes(position) && (
+								<time dateTime={m.timestamp} title={fullDateTimeHuman}>
+									{shortDateTimeOnlyToday(new Date(m.timestamp))}
+								</time>
 							)}
-						{!m.isIncoming() &&
-							m.status === borogove.MessageStatus.MessageFailedToSend && (
-								<FontAwesomeIcon icon={faCircleExclamation} title="Error" />
+							{m.versions.length > 0 && (
+								<FontAwesomeIcon
+									icon={faPencil}
+									title={"Edited " + (m.versions.length - 1) + " times"}
+								/>
 							)}
-						{!m.isIncoming() &&
-							m.status === borogove.MessageStatus.MessageDeliveredToServer && (
-								<FontAwesomeIcon icon={faCheck} title="Sent" />
-							)}
-						{!m.isIncoming() &&
-							m.status === borogove.MessageStatus.MessageDeliveredToDevice && (
-								<FontAwesomeIcon icon={faCheckDouble} title="Received" />
+							{!m.isIncoming() &&
+								m.status === borogove.MessageStatus.MessagePending && (
+									<FontAwesomeIcon icon={faClock} title="Sending..." />
+								)}
+							{!m.isIncoming() &&
+								m.status === borogove.MessageStatus.MessageFailedToSend && (
+									<FontAwesomeIcon icon={faCircleExclamation} title="Error" />
+								)}
+							{!m.isIncoming() &&
+								m.status ===
+									borogove.MessageStatus.MessageDeliveredToServer && (
+									<FontAwesomeIcon icon={faCheck} title="Sent" />
+								)}
+							{!m.isIncoming() &&
+								m.status ===
+									borogove.MessageStatus.MessageDeliveredToDevice && (
+									<FontAwesomeIcon icon={faCheckDouble} title="Received" />
+								)}
+						</div>
+
+						{(chat.getParticipants().length > 2 ||
+							m.senderId !== chat.chatId) &&
+							["last", "single"].includes(position) &&
+							m.isIncoming() && (
+								<div className="v-card sender">{sender?.displayName}</div>
 							)}
 					</div>
-
-					{(chat.getParticipants().length > 2 || m.senderId !== chat.chatId) &&
-						["last", "single"].includes(position) &&
-						m.isIncoming() && (
-							<div className="v-card sender">{sender?.displayName}</div>
-						)}
 				</div>
 			</Message.CustomContent>
 			{reactionEntries.length > 0 && (
