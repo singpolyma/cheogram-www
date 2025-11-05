@@ -75,6 +75,7 @@ const AppInner = () => {
 					accountId,
 					[
 						client.addStatusOnlineListener(() => setStatus("online")),
+						client.addStatusOfflineListener(() => setStatus("connecting")),
 						client.addConnectionFailedListener(() => setStatus("error")),
 						client.addPasswordNeededListener(() => setStatus("auth")),
 					],
