@@ -5,21 +5,18 @@ import {
 	useRef,
 	HTMLAttributes,
 } from "react";
-import QuillInner from "quill";
-import Delta from "quill-delta";
-import { Mention } from "quill-mention";
+import "quill-mention/dist/quill.mention.css";
 import "quill/dist/quill.core.css";
 import "quill/dist/quill.snow.css";
-import "quill-mention/dist/quill.mention.css";
+import Delta from "quill-delta";
+import QuillInner from "quill";
 import type { ScrollBlot, EmbedBlot } from "parchment";
-import Autoformat from "quill-autoformat";
+import { Mention } from "quill-mention";
 const Embed = QuillInner.import("blots/embed") as typeof EmbedBlot;
 
 (
 	QuillInner.import("formats/link") as { PROTOCOL_WHITELIST: string[] }
 ).PROTOCOL_WHITELIST = ["http", "https", "mailto", "tel", "sms", "xmpp"];
-
-Autoformat.DEFAULTS = {};
 
 export const Quill = forwardRef(
 	(
@@ -86,6 +83,27 @@ export const Quill = forwardRef(
 			const editorContainer = container.appendChild(
 				container.ownerDocument.createElement("div"),
 			);
+
+			const inlineFormat = (char: string, prefix: RegExp, format: string) => (range: { index: number }, context: { prefix: string }) => {
+				const matchLen = context.prefix.match(prefix)?.join("")?.length || 0;
+				const [, offset] = quill.getLine(range.index);
+				// Insert the text and cutoff history so that undo will get back
+				// the raw value the user typed
+				quill.insertText(range.index, char, QuillInner.sources.USER);
+				quill.history.cutoff();
+				const delta = new Delta()
+					.retain(range.index - offset) // Everything before this line
+					.retain(offset - matchLen) // this line before the match
+					.delete(1)
+					.retain(matchLen - 1, { [format]: true })
+					.delete(1);
+				quill.updateContents(delta, QuillInner.sources.USER);
+				quill.history.cutoff();
+				quill.setSelection(range.index - 1, QuillInner.sources.SILENT);
+				quill.format(format, false);
+				return false;
+			};
+
 			const quill = new QuillInner(editorContainer, {
 				modules: {
 					clipboard: true,
@@ -102,6 +120,7 @@ export const Quill = forwardRef(
 							enter: {
 								key: "Enter",
 								shiftKey: false,
+								collapsed: true,
 								handler: function () {
 									if (enterIsSendRef.current) {
 										enterIsSendRef.current();
@@ -123,8 +142,111 @@ export const Quill = forwardRef(
 								key: ">",
 								empty: true,
 								shiftKey: null,
+								collapsed: true,
+								format: {
+									"code-block": false
+								},
 								handler: () => {
 									quill.format("blockquote", true);
+									return false;
+								},
+							},
+							exitCode: {
+								key: "Backspace",
+								empty: true,
+								format: ["code-block"],
+								handler: () => {
+									quill.format("code-block", false);
+									return false;
+								},
+							},
+							enterCode: {
+								key: "`",
+								shiftKey: null,
+								collapsed: true,
+								prefix: /^``$/,
+								format: {
+									"code-block": false
+								},
+								handler: (range: { index: number }, context: { prefix: string }) => {
+									const [, offset] = quill.getLine(range.index);
+									// Insert the text and cutoff history so that undo will get back
+									// the raw value the user typed
+									quill.insertText(range.index, "`", QuillInner.sources.USER);
+									quill.history.cutoff();
+									const delta = new Delta()
+										.retain(range.index - offset) // Everything before this line
+										.delete(3)
+										.retain(1, { "code-block": true });
+										quill.updateContents(delta, QuillInner.sources.USER);
+										quill.history.cutoff();
+										quill.setSelection(range.index - 2, QuillInner.sources.SILENT);
+										return false;
+								},
+							},
+							"inline bold": {
+								key: "*",
+								shiftKey: null,
+								collapsed: true,
+								prefix: /\*[^*]+/,
+								format: {
+									"code-block": false
+								},
+								handler: inlineFormat("*", /\*[^*]+/, "bold"),
+							},
+							"inline italic": {
+								key: "_",
+								shiftKey: null,
+								collapsed: true,
+								prefix: /_[^_]+/,
+								format: {
+									"code-block": false
+								},
+								handler: inlineFormat("_", /_[^_]+/, "italic"),
+							},
+							"inline strike": {
+								key: "~",
+								shiftKey: null,
+								collapsed: true,
+								prefix: /~[^~]+/,
+								format: {
+									"code-block": false
+								},
+								handler: inlineFormat("~", /~[^~]+/, "strike"),
+							},
+							"inline code": {
+								key: "`",
+								shiftKey: null,
+								collapsed: true,
+								prefix: /`[^`]+/,
+								format: {
+									"code-block": false
+								},
+								handler: inlineFormat("`", /`[^`]+/, "code"),
+							},
+							"inline link": {
+								key: [" ","Enter",">"],
+								shiftKey: null,
+								collapsed: true,
+								prefix: /https:\/\/[^\s>]+/,
+								format: {
+									"code-block": false
+								},
+								handler: (range: { index: number }, context: { prefix: string, event: { key: string } }) => {
+									const match = context.prefix.match(/https:\/\/[^\s>]+/)?.join("") || "";
+									const matchLen = match.length;
+									const [, offset] = quill.getLine(range.index);
+									// Insert the text and cutoff history so that undo will get back
+									// the raw value the user typed
+									quill.insertText(range.index, context.event.key === "Enter" ? "\n" : context.event.key, QuillInner.sources.USER);
+									quill.history.cutoff();
+									const delta = new Delta()
+										.retain(range.index - offset) // Everything before this line
+										.retain(offset - matchLen) // this line before the match
+										.retain(matchLen, { link: match });
+									quill.updateContents(delta, QuillInner.sources.USER);
+									quill.history.cutoff();
+									quill.setSelection(range.index + 1, QuillInner.sources.SILENT);
 									return false;
 								},
 							},
@@ -144,49 +266,7 @@ export const Quill = forwardRef(
 								renderList([]);
 							}
 						},
-					},
-					autoformat: {
-						strong: {
-							trigger: /[\s]/,
-							find: /\*([^*]+)\*/g,
-							transform: function (value: string, text: string) {
-								return text;
-							},
-							format: "bold",
-						},
-						emphasis: {
-							trigger: /[\s]/,
-							find: /_([^_]+)_/g,
-							transform: function (value: string, text: string) {
-								return text;
-							},
-							format: "italic",
-						},
-						strike: {
-							trigger: /[\s]/,
-							find: /~([^~]+)~/g,
-							transform: function (value: string, text: string) {
-								return text;
-							},
-							format: "strike",
-						},
-						pre: {
-							trigger: /[\s]/,
-							find: /`([^`]+)`/g,
-							transform: function (value: string, text: string) {
-								return text;
-							},
-							format: "code",
-						},
-						link: {
-							trigger: /[\s]/,
-							find: /https?:\/\/[\S]+|([\S]+\.{com,net,org})/gi,
-							transform: function (value: string, noProtocol: string) {
-								return noProtocol ? "http://" + value : value;
-							},
-							format: "link",
-						},
-					},
+					}
 				},
 				placeholder,
 				theme: "snow",
