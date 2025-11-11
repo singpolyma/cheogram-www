@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
 import { useDebounce } from "usehooks-ts";
-import { useNavigate, useSearchParams, useOutletContext } from "react-router";
+import { useNavigate, useOutletContext } from "react-router";
+import { useQueryState } from "nuqs";
+import { useState, useEffect } from "react";
 import {
 	Avatar,
 	ChatContainer,
@@ -24,14 +25,14 @@ export const SearchMessages = () => {
 		persistence: borogove.Persistence;
 		client: borogove.Client;
 	}>();
-	const [searchParams] = useSearchParams();
+	const [searchQ] = useQueryState("q");
 
 	const [searchMessageResults, setSearchMessageResults] = useState<
 		borogove.ChatMessage[]
 	>([]);
-	const debouncedSearch = useDebounce(searchParams.get("q"), 300);
+	const debouncedSearch = useDebounce(searchQ, 300);
 	const doSearch = useEffectEvent(() => {
-		const search = searchParams.get("q");
+		const search = searchQ;
 		if (search) {
 			let results: borogove.ChatMessage[] = [];
 			// TODO: what about sqlite persistence?
@@ -65,7 +66,7 @@ export const SearchMessages = () => {
 			</ConversationHeader>
 			<div as={MessageList} className="cs-message-list">
 				<Virtuoso
-					key={searchParams.get("q")}
+					key={searchQ}
 					followOutput={true}
 					alignToBottom={true}
 					data={searchMessageResults}

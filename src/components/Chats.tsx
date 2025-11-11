@@ -1,4 +1,11 @@
 import * as borogove from "borogove";
+import Fuse from "fuse.js";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { Menu, MenuItem, Dialog, ListItemIcon } from "@mui/material";
+import { QRCanvas, frontalCamera } from "qr/dom.js";
+import { Virtuoso } from "react-virtuoso";
+import { useDebounce } from "usehooks-ts";
+import { useQueryState } from "nuqs";
 import {
 	useState,
 	useEffect,
@@ -7,8 +14,6 @@ import {
 	useCallback,
 	useContext,
 } from "react";
-import { useDebounce } from "usehooks-ts";
-import { QRCanvas, frontalCamera } from "qr/dom.js";
 import {
 	Outlet,
 	Navigate,
@@ -18,10 +23,6 @@ import {
 	useLocation,
 	useOutletContext,
 } from "react-router";
-import Fuse from "fuse.js";
-import { Virtuoso } from "react-virtuoso";
-import { Menu, MenuItem, Dialog, ListItemIcon } from "@mui/material";
-import useMediaQuery from "@mui/material/useMediaQuery";
 import {
 	Button,
 	AddUserButton,
@@ -56,7 +57,8 @@ export const Chats = () => {
 	const location = useLocation();
 	const params = useParams();
 	const navigate = useNavigate();
-	const [searchParams, setSearchParams] = useSearchParams();
+	const [searchParams] = useSearchParams();
+	const [searchQ, setSearchQ] = useQueryState("q");
 	const { persistence, client, logout } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
@@ -206,7 +208,7 @@ export const Chats = () => {
 						),
 					);
 				} else {
-					setSearchParams({ q: target.href });
+					setSearchQ(target.href);
 				}
 			}
 		};
@@ -215,9 +217,8 @@ export const Chats = () => {
 		return () => {
 			document.removeEventListener("click", clickHandler);
 		};
-	}, [setSearchParams, client, navigate]);
+	}, [setSearchQ, client, navigate]);
 
-	const searchQ = searchParams.get("q");
 	const debouncedSearch = useDebounce(searchQ, 300);
 	const [availableChats, setAvailableChats] = useState({
 		q: "",
@@ -250,7 +251,7 @@ export const Chats = () => {
 						const data = camera.readFrame(canvas);
 						if (data) {
 							if (data.startsWith("xmpp:")) {
-								setSearchParams({ q: data });
+								setSearchQ(data);
 								setScanQRCode(false);
 							} else {
 								setQRStatus("Invalid QR Code found: " + data);
@@ -266,7 +267,7 @@ export const Chats = () => {
 				});
 			}
 		},
-		[scanQRCode, setSearchParams],
+		[scanQRCode, setSearchQ],
 	);
 
 	const confirmThenLogout = () => {
@@ -375,7 +376,7 @@ export const Chats = () => {
 									onSubmit={(e) => {
 										e.preventDefault();
 										const q = e.currentTarget.querySelector("input")?.value;
-										setSearchParams(q ? { q } : {});
+										setSearchQ(q || null);
 										setAddContactAnchorEl(null);
 									}}
 								>
@@ -404,8 +405,8 @@ export const Chats = () => {
 				<Search
 					placeholder="Search by name, ID"
 					value={searchQ || ""}
-					onChange={(q) => setSearchParams(q ? { q } : {})}
-					onClearClick={() => setSearchParams({})}
+					onChange={(q) => setSearchQ(q || null)}
+					onClearClick={() => setSearchQ(null)}
 				/>
 				{searchQ && searchQ.length > 0 && (
 					<Conversation

@@ -566,7 +566,8 @@ export const ChatInner = () => {
 				: items[0]?.data?.messages?.[0];
 		const topId = topMessage?.serverId || topMessage?.localId;
 		if (topId) {
-			history.replaceState(null, "", `#message:${topId}`);
+			// The __nuqs__ prevents nuqs from interpreting this
+			history.replaceState(null, "__nuqs__", `#message:${topId}`);
 			scrollTop.current = topId;
 		}
 
