@@ -133,7 +133,7 @@ export const Login = () => {
 						if (!accounts[accountId]) {
 							setAccounts({
 								...accounts,
-								[accountId]: newAccount(accountId, persistence, idbp),
+								[accountId]: newAccount(accountId, idbp, persistence),
 							});
 						}
 					} else {
