@@ -25,9 +25,7 @@ export default defineConfig(({ mode }) => {
 			VitePWA({
 				srcDir: "src",
 				strategies: "injectManifest",
-				injectManifest: {
-					maximumFileSizeToCacheInBytes: 3000000,
-				},
+				injectManifest: {},
 				manifestFilename: "manifest.json",
 				manifest: {
 					short_name: env.VITE_APP_TITLE,
@@ -67,7 +65,7 @@ export default defineConfig(({ mode }) => {
 					configureCustomSWViteBuild: (config) => {
 						config.define ??= {};
 						config.define["import.meta.url"] = "self.location.href";
-						config.build.chunkSizeWarningLimit = 300000;
+						config.build.chunkSizeWarningLimit = 100000;
 					},
 				},
 			}),
@@ -87,6 +85,23 @@ export default defineConfig(({ mode }) => {
 			outDir: "build",
 			sourcemap: true,
 			target: "es2022",
+			rollupOptions: {
+				output: {
+					manualChunks: {
+						vendor: [
+							"react",
+							"react-dom",
+							"react-router",
+							"react-virtuoso",
+							"dompurify",
+							"@mui/material",
+							"@sqlite.org/sqlite-wasm",
+							"@xmpp/client",
+						],
+						borogove: ["borogove"],
+					},
+				},
+			},
 		},
 	};
 });
