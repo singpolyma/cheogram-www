@@ -16,4 +16,8 @@ interface ImportMeta {
 	readonly env: Record<string, string>;
 }
 
+interface Window {
+	accounts: Record<string, unknown>;
+}
+
 declare module "quill-autoformat";

@@ -65,6 +65,8 @@ const AppInner = () => {
 	const navigate = useNavigate();
 
 	useEffect(() => {
+		window.accounts = Object.freeze(accounts);
+
 		const tokens = Object.fromEntries(
 			Object.keys(accounts).map((accountId) => {
 				const client = accounts[accountId].client;
