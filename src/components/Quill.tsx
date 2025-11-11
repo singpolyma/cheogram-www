@@ -84,25 +84,27 @@ export const Quill = forwardRef(
 				container.ownerDocument.createElement("div"),
 			);
 
-			const inlineFormat = (char: string, prefix: RegExp, format: string) => (range: { index: number }, context: { prefix: string }) => {
-				const matchLen = context.prefix.match(prefix)?.join("")?.length || 0;
-				const [, offset] = quill.getLine(range.index);
-				// Insert the text and cutoff history so that undo will get back
-				// the raw value the user typed
-				quill.insertText(range.index, char, QuillInner.sources.USER);
-				quill.history.cutoff();
-				const delta = new Delta()
-					.retain(range.index - offset) // Everything before this line
-					.retain(offset - matchLen) // this line before the match
-					.delete(1)
-					.retain(matchLen - 1, { [format]: true })
-					.delete(1);
-				quill.updateContents(delta, QuillInner.sources.USER);
-				quill.history.cutoff();
-				quill.setSelection(range.index - 1, QuillInner.sources.SILENT);
-				quill.format(format, false);
-				return false;
-			};
+			const inlineFormat =
+				(char: string, prefix: RegExp, format: string) =>
+				(range: { index: number }, context: { prefix: string }) => {
+					const matchLen = context.prefix.match(prefix)?.join("")?.length || 0;
+					const [, offset] = quill.getLine(range.index);
+					// Insert the text and cutoff history so that undo will get back
+					// the raw value the user typed
+					quill.insertText(range.index, char, QuillInner.sources.USER);
+					quill.history.cutoff();
+					const delta = new Delta()
+						.retain(range.index - offset) // Everything before this line
+						.retain(offset - matchLen) // this line before the match
+						.delete(1)
+						.retain(matchLen - 1, { [format]: true })
+						.delete(1);
+					quill.updateContents(delta, QuillInner.sources.USER);
+					quill.history.cutoff();
+					quill.setSelection(range.index - 1, QuillInner.sources.SILENT);
+					quill.format(format, false);
+					return false;
+				};
 
 			const quill = new QuillInner(editorContainer, {
 				modules: {
@@ -144,7 +146,7 @@ export const Quill = forwardRef(
 								shiftKey: null,
 								collapsed: true,
 								format: {
-									"code-block": false
+									"code-block": false,
 								},
 								handler: () => {
 									quill.format("blockquote", true);
@@ -166,9 +168,9 @@ export const Quill = forwardRef(
 								collapsed: true,
 								prefix: /^``$/,
 								format: {
-									"code-block": false
+									"code-block": false,
 								},
-								handler: (range: { index: number }, context: { prefix: string }) => {
+								handler: (range: { index: number }) => {
 									const [, offset] = quill.getLine(range.index);
 									// Insert the text and cutoff history so that undo will get back
 									// the raw value the user typed
@@ -178,10 +180,13 @@ export const Quill = forwardRef(
 										.retain(range.index - offset) // Everything before this line
 										.delete(3)
 										.retain(1, { "code-block": true });
-										quill.updateContents(delta, QuillInner.sources.USER);
-										quill.history.cutoff();
-										quill.setSelection(range.index - 2, QuillInner.sources.SILENT);
-										return false;
+									quill.updateContents(delta, QuillInner.sources.USER);
+									quill.history.cutoff();
+									quill.setSelection(
+										range.index - 2,
+										QuillInner.sources.SILENT,
+									);
+									return false;
 								},
 							},
 							"inline bold": {
@@ -190,7 +195,7 @@ export const Quill = forwardRef(
 								collapsed: true,
 								prefix: /\*[^*]+/,
 								format: {
-									"code-block": false
+									"code-block": false,
 								},
 								handler: inlineFormat("*", /\*[^*]+/, "bold"),
 							},
@@ -200,7 +205,7 @@ export const Quill = forwardRef(
 								collapsed: true,
 								prefix: /_[^_]+/,
 								format: {
-									"code-block": false
+									"code-block": false,
 								},
 								handler: inlineFormat("_", /_[^_]+/, "italic"),
 							},
@@ -210,7 +215,7 @@ export const Quill = forwardRef(
 								collapsed: true,
 								prefix: /~[^~]+/,
 								format: {
-									"code-block": false
+									"code-block": false,
 								},
 								handler: inlineFormat("~", /~[^~]+/, "strike"),
 							},
@@ -220,25 +225,33 @@ export const Quill = forwardRef(
 								collapsed: true,
 								prefix: /`[^`]+/,
 								format: {
-									"code-block": false
+									"code-block": false,
 								},
 								handler: inlineFormat("`", /`[^`]+/, "code"),
 							},
 							"inline link": {
-								key: [" ","Enter",">"],
+								key: [" ", "Enter", ">"],
 								shiftKey: null,
 								collapsed: true,
 								prefix: /https:\/\/[^\s>]+/,
 								format: {
-									"code-block": false
+									"code-block": false,
 								},
-								handler: (range: { index: number }, context: { prefix: string, event: { key: string } }) => {
-									const match = context.prefix.match(/https:\/\/[^\s>]+/)?.join("") || "";
+								handler: (
+									range: { index: number },
+									context: { prefix: string; event: { key: string } },
+								) => {
+									const match =
+										context.prefix.match(/https:\/\/[^\s>]+/)?.join("") || "";
 									const matchLen = match.length;
 									const [, offset] = quill.getLine(range.index);
 									// Insert the text and cutoff history so that undo will get back
 									// the raw value the user typed
-									quill.insertText(range.index, context.event.key === "Enter" ? "\n" : context.event.key, QuillInner.sources.USER);
+									quill.insertText(
+										range.index,
+										context.event.key === "Enter" ? "\n" : context.event.key,
+										QuillInner.sources.USER,
+									);
 									quill.history.cutoff();
 									const delta = new Delta()
 										.retain(range.index - offset) // Everything before this line
@@ -246,7 +259,10 @@ export const Quill = forwardRef(
 										.retain(matchLen, { link: match });
 									quill.updateContents(delta, QuillInner.sources.USER);
 									quill.history.cutoff();
-									quill.setSelection(range.index + 1, QuillInner.sources.SILENT);
+									quill.setSelection(
+										range.index + 1,
+										QuillInner.sources.SILENT,
+									);
 									return false;
 								},
 							},
@@ -266,7 +282,7 @@ export const Quill = forwardRef(
 								renderList([]);
 							}
 						},
-					}
+					},
 				},
 				placeholder,
 				theme: "snow",
