@@ -119,14 +119,11 @@ const RegisterInner = () => {
 		}
 	};
 
-	if (error) {
-		return <p style={{ margin: "auto" }}>Error: {error}</p>;
-	}
-
 	return (
 		<form style={{ margin: "auto" }} method="dialog" onSubmit={handleSubmit}>
 			<Stack spacing={1}>
 				<FormSection section={form} />
+				{error && <p>Error: {error}</p>}
 				<Button type="submit" variant="contained">
 					Register
 				</Button>
