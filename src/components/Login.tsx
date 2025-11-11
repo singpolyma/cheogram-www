@@ -1,5 +1,5 @@
 import * as borogove from "borogove";
-import { Navigate, useOutletContext } from "react-router";
+import { Link, Navigate, useOutletContext } from "react-router";
 import { Context } from "../App";
 import { useState } from "react";
 import { Alert, CircularProgress } from "@mui/material";
@@ -169,6 +169,9 @@ export const Login = () => {
 					<button>{account ? "Login" : "Next"}</button>
 				) : (
 					<CircularProgress />
+				)}
+				{!account && (
+					<Link to="/register?with=jabber.fr">Don&#39;t have an account?</Link>
 				)}
 			</form>
 		</div>

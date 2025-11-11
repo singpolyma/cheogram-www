@@ -179,6 +179,19 @@ html,
 		.MuiAlert-standard {
 			margin-top: 1em;
 		}
+
+		a:link,
+		a:visited {
+			display: block;
+			color: var(--color-secondary-dark);
+			margin-top: 1em;
+			text-decoration: none;
+		}
+
+		a:active,
+		a:hover {
+			text-decoration: underline;
+		}
 	}
 }
 
