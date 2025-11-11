@@ -10,6 +10,7 @@ import { Chats } from "./components/Chats";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Home } from "./components/Home";
 import { Login } from "./components/Login";
+import { Register } from "./components/Register";
 import { NuqsAdapter } from "nuqs/adapters/react-router/v7";
 import { SearchMessages } from "./components/SearchMessages";
 import { Settings } from "./components/Settings";
@@ -25,6 +26,7 @@ root.render(
 					<Route element={<App />}>
 						<Route index element={<Home />} />
 						<Route path="login" element={<Login />} />
+						<Route path="register" element={<Register />} />
 						<Route path="accounts" element={<Accounts />}>
 							<Route path=":accountId" element={<Chats />}>
 								<Route index element={<Navigate to="./chats" />} />

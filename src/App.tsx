@@ -40,11 +40,13 @@ if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
 	persistence = idbp;
 }
 
-type Accounts = Record<string, ReturnType<typeof newAccount>>;
+export type Accounts = Record<string, ReturnType<typeof newAccount>>;
 
 export type Context = {
 	accounts: Accounts;
-	setAccounts: (accounts: Accounts) => void;
+	setAccounts: (
+		accounts: Accounts | ((accounts: Accounts) => Accounts),
+	) => void;
 	persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 	idbp: Awaited<ReturnType<typeof borogove.persistence.IDB>>;
 	initialSelectedAccount: string | null;
