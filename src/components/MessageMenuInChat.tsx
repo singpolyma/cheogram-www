@@ -1,6 +1,5 @@
 import * as borogove from "borogove";
 import Picker from "@emoji-mart/react";
-import emojiData from "@emoji-mart/data";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Menu, MenuItem, ListItemIcon, Popover } from "@mui/material";
@@ -124,7 +123,7 @@ export const MessageMenuInChat = ({
 				onClose={() => setReactionPopover(null)}
 			>
 				<Picker
-					data={emojiData}
+					data={async () => ({ ...(await import("@emoji-mart/data")) })}
 					maxFrequentRows={1}
 					onEmojiSelect={(emoji: { native: string }) => {
 						chat.addReaction(m, borogove.Reaction.unicode(emoji.native));
