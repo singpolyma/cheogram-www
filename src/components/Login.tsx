@@ -125,6 +125,8 @@ export const Login = () => {
 				onSubmit={(e) => {
 					e.preventDefault();
 					if (!account) {
+						if (!e.currentTarget.jid.value) return;
+
 						setAuthAttempts(0);
 						const accountId = e.currentTarget.jid.value;
 						setAccountId(accountId);
