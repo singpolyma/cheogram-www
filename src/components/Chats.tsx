@@ -570,6 +570,9 @@ export const Chats = () => {
 					/>
 					<h2>Chat details</h2>
 					<code>{activeChat.chatId}</code>
+					{activeChat instanceof borogove.Channel && (
+						<p className="description">{activeChat.description()}</p>
+					)}
 
 					<section>
 						<h3>Settings</h3>
