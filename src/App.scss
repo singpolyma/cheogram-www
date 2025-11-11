@@ -391,6 +391,7 @@ div.cs-message__content {
 
 	&.cs-sidebar--right {
 		text-align: center;
+		padding: 0.5em;
 
 		> h2 {
 			margin-top: 2em;
@@ -402,7 +403,6 @@ div.cs-message__content {
 			text-align: left;
 			margin: auto;
 			width: fit-content;
-			padding: 0.5em;
 
 			> h3 {
 				font-size: 1em;
@@ -530,6 +530,7 @@ div.cs-message__content {
 	[contenteditable] {
 		font-size: 1rem;
 		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 		padding: 0;
 		max-height: 5rem;
 	}
