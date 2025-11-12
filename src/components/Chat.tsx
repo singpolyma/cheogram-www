@@ -631,7 +631,13 @@ export const ChatInner = () => {
 		if (atBottom) {
 			(async () => {
 				await waitForImagesLoaded();
-				messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
+				setTimeout(
+					() =>
+						messageList.current?.scrollToIndex({
+							index: Number.MAX_SAFE_INTEGER,
+						}),
+					250,
+				);
 			})();
 		}
 	}, [lastMessage, atBottom, waitForImagesLoaded]);
