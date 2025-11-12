@@ -410,12 +410,10 @@ export const ChatInner = () => {
 		}
 	};
 
-	const getXHTML = () => {
+	const getHTML = () => {
 		if (!inputRef.current) return null;
 
-		const html = inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
-		const doc = new DOMParser().parseFromString(html, "text/html");
-		return new XMLSerializer().serializeToString(doc);
+		return inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
 	};
 
 	const handleSend = () => {
@@ -428,7 +426,7 @@ export const ChatInner = () => {
 
 		const body = isPlainText
 			? inputRef.current.getText().replace(/\n$/, "")
-			: getXHTML();
+			: getHTML();
 		if (!body && attachments.length < 1) return;
 
 		const message = replyTo
