@@ -293,7 +293,7 @@ export const Chats = () => {
 			info = "Draft: " + draft.text;
 		}
 		if (c.syncing()) {
-			info = `Syncing (${c.inSync ? "S" : "s"}${c.livePresence() ? "L" : "l"}) ...`;
+			info = `Syncing...`;
 		}
 		if (c.callStatus() === borogove.CallStatus.Incoming) {
 			info = "📲 " + info;
