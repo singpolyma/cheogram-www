@@ -555,6 +555,34 @@ export const ChatInner = () => {
 		return Promise.all(promises);
 	}, []);
 
+	const mostRecentMessageRef = useRef<borogove.ChatMessage | undefined>(
+		undefined,
+	);
+	const markRead = useCallback(() => {
+		if (document.hidden || !document.hasFocus()) return;
+		const mostRecentMessage = mostRecentMessageRef.current;
+		if (!mostRecentMessage) return;
+		setTimeout(async () => {
+			activeChat.markReadUpTo(mostRecentMessage);
+			const tag = client.accountId() + ">" + activeChat.chatId;
+			openNotificationsRef.current.forEach((notif) => {
+				if (notif.tag === tag) notif.close();
+			});
+			openNotificationsRef.current = openNotificationsRef.current.filter(
+				(notif) => notif.tag !== tag,
+			);
+			if (navigator.serviceWorker) {
+				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+				if (serviceWorkerRegistration.getNotifications) {
+					const notifs = await serviceWorkerRegistration.getNotifications({
+						tag,
+					});
+					notifs.forEach((notif) => notif.close());
+				}
+			}
+		}, 0);
+	}, [activeChat, client, openNotificationsRef]);
+
 	const onItemsRendered = (
 		items: Array<{ data?: Group | "readUpToMarker" }>,
 	) => {
@@ -569,43 +597,27 @@ export const ChatInner = () => {
 			scrollTop.current = topId;
 		}
 
-		if (!document.hidden && document.hasFocus()) {
-			const showingMessages: borogove.ChatMessage[] = (
-				items.findLast((g) =>
-					g.data === "readUpToMarker"
-						? {}
-						: g.data?.messages?.findLast(
-								(m: borogove.ChatMessage) => m.serverId,
-							),
-				)?.data as Group
-			)?.messages;
-			const mostRecentMessage = showingMessages
-				? showingMessages.findLast((m) => m.serverId)
-				: null;
-			if (mostRecentMessage) {
-				setTimeout(async () => {
-					activeChat.markReadUpTo(mostRecentMessage);
-					const tag = client.accountId() + ">" + activeChat.chatId;
-					openNotificationsRef.current.forEach((notif) => {
-						if (notif.tag === tag) notif.close();
-					});
-					openNotificationsRef.current = openNotificationsRef.current.filter(
-						(notif) => notif.tag !== tag,
-					);
-					if (navigator.serviceWorker) {
-						const serviceWorkerRegistration =
-							await navigator.serviceWorker.ready;
-						if (serviceWorkerRegistration.getNotifications) {
-							const notifs = await serviceWorkerRegistration.getNotifications({
-								tag,
-							});
-							notifs.forEach((notif) => notif.close());
-						}
-					}
-				}, 0);
-			}
-		}
+		const showingMessages: borogove.ChatMessage[] = (
+			items.findLast((g) =>
+				g.data === "readUpToMarker"
+					? {}
+					: g.data?.messages?.findLast((m: borogove.ChatMessage) => m.serverId),
+			)?.data as Group
+		)?.messages;
+		const mostRecentMessage = showingMessages
+			? showingMessages.findLast((m) => m.serverId)
+			: undefined;
+		mostRecentMessageRef.current = mostRecentMessage;
+		markRead();
 	};
+
+	useEffect(() => {
+		window.addEventListener("visibilitychange", markRead);
+
+		return () => {
+			window.removeEventListener("visibilitychange", markRead);
+		};
+	}, [markRead]);
 
 	const jumpToBottom = async () => {
 		if (
