@@ -953,39 +953,47 @@ export const ChatInner = () => {
 							{activeChat.hasCommands() && (
 								<CommandMenu chat={activeChat} addSession={addCommandSession} />
 							)}
-							<Button
-								onClick={() => setSelectedThread(uuidv7())}
-								title="Thread to send this message to, tap to start new"
-								icon={
-									currentThread ? (
-										<img
-											src={borogove.Identicon.svg(currentThread)}
-											alt="Thread icon"
-											style={{ width: "1em", height: "1em" }}
-										/>
-									) : (
-										<SpoolIcon />
-									)
-								}
-							/>
-							<AttachmentButton onClick={handleAttach} />
+							{activeChat.canSend() && (
+								<>
+									<Button
+										onClick={() => setSelectedThread(uuidv7())}
+										title="Thread to send this message to, tap to start new"
+										icon={
+											currentThread ? (
+												<img
+													src={borogove.Identicon.svg(currentThread ?? "")}
+													alt="Thread icon"
+													style={{ width: "1em", height: "1em" }}
+												/>
+											) : (
+												<SpoolIcon />
+											)
+										}
+									/>
+									<AttachmentButton onClick={handleAttach} />
+								</>
+							)}
 						</div>
-						<Quill
-							className="cs-message-input__content-editor-wrapper"
-							ref={inputRef}
-							toolbar={richTextToolbar}
-							onTextChange={handleChange}
-							enterIsSend={enterIsSend && handleSend}
-							mentionHandler={mentionHandler}
-							placeholder="Send message"
-						/>
-						{!editing && (
-							<div className="cs-message-input__tools">
-								<SendButton
-									onClick={handleSend}
-									disabled={inputEmpty && attachments.length < 1}
+						{activeChat.canSend() && (
+							<>
+								<Quill
+									className="cs-message-input__content-editor-wrapper"
+									ref={inputRef}
+									toolbar={richTextToolbar}
+									onTextChange={handleChange}
+									enterIsSend={enterIsSend && handleSend}
+									mentionHandler={mentionHandler}
+									placeholder="Send message"
 								/>
-							</div>
+								{!editing && (
+									<div className="cs-message-input__tools">
+										<SendButton
+											onClick={handleSend}
+											disabled={inputEmpty && attachments.length < 1}
+										/>
+									</div>
+								)}
+							</>
 						)}
 					</div>
 					{editing && (
