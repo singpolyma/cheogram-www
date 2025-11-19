@@ -6,7 +6,7 @@ import { useEffect, useState, Suspense } from "react";
 import { Await, useAsyncValue } from "react-router";
 import { faBars } from "@fortawesome/free-solid-svg-icons";
 
-const CommandMenuInner = ({
+export const CommandMenuInner = ({
 	closeMenu,
 	addSession,
 }: {

@@ -5,6 +5,7 @@ import { Account } from "./components/Account";
 import { Accounts } from "./components/Accounts";
 import { App } from "./App";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router";
+import { AppChat } from "./components/AppChat";
 import { Chat } from "./components/Chat";
 import { Chats } from "./components/Chats";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -48,6 +49,10 @@ root.render(
 									<Route path="chats">
 										<Route index element={<Account />} />
 										<Route path=":chatId/details?" element={<Chat />} />
+									</Route>
+									<Route path="apps">
+										<Route index element={<Account />} />
+										<Route path=":chatId" element={<AppChat />} />
 									</Route>
 								</Route>
 							</Route>

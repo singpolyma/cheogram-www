@@ -1,7 +1,7 @@
 import * as borogove from "borogove";
 import Fuse from "fuse.js";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { Menu, MenuItem, Dialog, ListItemIcon } from "@mui/material";
+import { Menu, MenuItem, Dialog, ListItemIcon, Tabs, Tab } from "@mui/material";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
 import { Virtuoso } from "react-virtuoso";
 import { useDebounce } from "usehooks-ts";
@@ -227,6 +227,9 @@ export const Chats = () => {
 	const [addContactAnchorEl, setAddContactAnchorEl] =
 		useState<null | HTMLElement>(null);
 
+	const [tabIndex, setTabIndex] = useState(
+		location.pathname.match(/\/apps[/$]/) ? 1 : 0,
+	);
 	const [scanQRCode, setScanQRCode] = useState(false);
 	const [qrStatus, setQRStatus] = useState("Loading camera...");
 	const qrDecodeTimeout = useRef<number | null>(null);
@@ -349,6 +352,10 @@ export const Chats = () => {
 			).concat(conversationSearch.search(searchQ))
 		: chats.map((c) => ({ item: c }));
 
+	const apps = (
+		searchQ ? conversationSearch.search(searchQ).map((r) => r.item) : chats
+	).filter((c) => c.isApp());
+
 	return (
 		<MainContainer responsive>
 			<Sidebar
@@ -408,25 +415,22 @@ export const Chats = () => {
 					onChange={(q) => setSearchQ(q || null)}
 					onClearClick={() => setSearchQ(null)}
 				/>
-				{searchQ && searchQ.length > 0 && (
-					<Conversation
-						name={"Search messages for"}
-						info={searchQ}
-						onClick={() => {
-							navigate(
-								href(
-									"/accounts/:accountId/search",
-									{
-										accountId: client.accountId(),
-									},
-									searchParams,
-								),
-							);
-						}}
+				{apps.length > 0 && (
+					<Tabs
+						value={tabIndex}
+						variant="fullWidth"
+						onChange={(e, idx) => setTabIndex(idx)}
 					>
-						<Conversation.Operations visible>
-							<Button
-								icon={<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />}
+						<Tab label="Messages" />
+						<Tab label="Apps" />
+					</Tabs>
+				)}
+				{tabIndex === 0 && (
+					<>
+						{searchQ && searchQ.length > 0 && (
+							<Conversation
+								name={"Search messages for"}
+								info={searchQ}
 								onClick={() => {
 									navigate(
 										href(
@@ -438,106 +442,160 @@ export const Chats = () => {
 										),
 									);
 								}}
-							/>
-						</Conversation.Operations>
-					</Conversation>
+							>
+								<Conversation.Operations visible>
+									<Button
+										icon={
+											<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />
+										}
+										onClick={() => {
+											navigate(
+												href(
+													"/accounts/:accountId/search",
+													{
+														accountId: client.accountId(),
+													},
+													searchParams,
+												),
+											);
+										}}
+									/>
+								</Conversation.Operations>
+							</Conversation>
+						)}
+						<Virtuoso
+							totalCount={renderConversations.length}
+							itemContent={(index) => {
+								const result = renderConversations[index];
+								if (!("item" in result)) {
+									return (
+										<Conversation
+											key={result.chatId}
+											name={result.displayName}
+											info={result.note}
+											onClick={() =>
+												navigate(
+													href(
+														"./chats/:chatId",
+														{
+															chatId: startChat(result, false)?.chatId,
+														},
+														searchParams,
+													),
+												)
+											}
+										>
+											<Conversation.Operations visible>
+												{!result.isChannel() && (
+													<AddUserButton
+														onClick={() =>
+															navigate(
+																href(
+																	"./chats/:chatId",
+																	{
+																		chatId: startChat(result, true)?.chatId,
+																	},
+																	searchParams,
+																),
+															)
+														}
+													/>
+												)}
+												{result.isChannel() && (
+													<ArrowButton
+														direction="right"
+														onClick={() =>
+															navigate(
+																href(
+																	"./chats/:chatId",
+																	{
+																		chatId: startChat(result, true)?.chatId,
+																	},
+																	searchParams,
+																),
+															)
+														}
+													/>
+												)}
+											</Conversation.Operations>
+										</Conversation>
+									);
+								}
+
+								const c: borogove.Chat = result.item;
+
+								// Helper for getting the data of the first participant
+								const info = conversationInfo(c);
+
+								return (
+									<Conversation
+										key={c.chatId}
+										name={info.fn}
+										info={info.info}
+										active={params.chatId === c.chatId}
+										unreadCnt={c.unreadCount()}
+										accessKey={index < 10 ? "" + (index + 1) : undefined}
+										onClick={() => {
+											const scrollTo = getDraft(c.chatId)?.scrollTo;
+											navigate(
+												href(
+													"./chats/:chatId",
+													{ chatId: c.chatId },
+													searchParams,
+												) +
+													(scrollTo || c.readUpTo()
+														? `#message:${scrollTo || c.readUpTo()}`
+														: ""),
+											);
+										}}
+									>
+										<AvatarWithPlaceholder
+											as={Avatar}
+											photoUri={info.photo}
+											placeholderUri={info.placeholder}
+											displayName={info.fn}
+										/>
+									</Conversation>
+								);
+							}}
+						/>
+					</>
 				)}
-				<Virtuoso
-					totalCount={renderConversations.length}
-					itemContent={(index) => {
-						const result = renderConversations[index];
-						if (!("item" in result)) {
+				{tabIndex === 1 && (
+					<Virtuoso
+						totalCount={apps.length}
+						itemContent={(index) => {
+							const c: borogove.Chat = apps[index];
+
+							// Helper for getting the data of the first participant
+							const info = conversationInfo(c);
+
 							return (
 								<Conversation
-									key={result.chatId}
-									name={result.displayName}
-									info={result.note}
-									onClick={() =>
+									key={c.chatId}
+									name={info.fn}
+									active={params.chatId === c.chatId}
+									onClick={() => {
 										navigate(
 											href(
-												"./chats/:chatId",
-												{
-													chatId: startChat(result, false)?.chatId,
-												},
+												"./apps/:chatId",
+												{ chatId: c.chatId },
 												searchParams,
 											),
-										)
-									}
+										);
+									}}
 								>
-									<Conversation.Operations visible>
-										{!result.isChannel() && (
-											<AddUserButton
-												onClick={() =>
-													navigate(
-														href(
-															"./chats/:chatId",
-															{
-																chatId: startChat(result, true)?.chatId,
-															},
-															searchParams,
-														),
-													)
-												}
-											/>
-										)}
-										{result.isChannel() && (
-											<ArrowButton
-												direction="right"
-												onClick={() =>
-													navigate(
-														href(
-															"./chats/:chatId",
-															{
-																chatId: startChat(result, true)?.chatId,
-															},
-															searchParams,
-														),
-													)
-												}
-											/>
-										)}
-									</Conversation.Operations>
+									<AvatarWithPlaceholder
+										as={Avatar}
+										photoUri={info.photo}
+										placeholderUri={info.placeholder}
+										displayName={info.fn}
+									/>
 								</Conversation>
 							);
-						}
-
-						const c: borogove.Chat = result.item;
-
-						// Helper for getting the data of the first participant
-						const info = conversationInfo(c);
-
-						return (
-							<Conversation
-								key={c.chatId}
-								name={info.fn}
-								info={info.info}
-								active={params.chatId === c.chatId}
-								unreadCnt={c.unreadCount()}
-								accessKey={index < 10 ? "" + (index + 1) : undefined}
-								onClick={() => {
-									const scrollTo = getDraft(c.chatId)?.scrollTo;
-									navigate(
-										href(
-											"./chats/:chatId",
-											{ chatId: c.chatId },
-											searchParams,
-										) +
-											(scrollTo || c.readUpTo()
-												? `#message:${scrollTo || c.readUpTo()}`
-												: ""),
-									);
-								}}
-							>
-								<AvatarWithPlaceholder
-									as={Avatar}
-									photoUri={info.photo}
-									placeholderUri={info.placeholder}
-									displayName={info.fn}
-								/>
-							</Conversation>
-						);
-					}}
-				/>
+						}}
+					/>
+				)}
 			</Sidebar>
 
 			{params.chatId && !activeChat ? (
