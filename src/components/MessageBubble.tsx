@@ -174,21 +174,33 @@ export const MessageBubble = ({
 							)}
 							{!m.isIncoming() &&
 								m.status === borogove.MessageStatus.MessagePending && (
-									<FontAwesomeIcon icon={faClock} title={m.statusText ?? "Sending..."} />
+									<FontAwesomeIcon
+										icon={faClock}
+										title={m.statusText ?? "Sending..."}
+									/>
 								)}
 							{!m.isIncoming() &&
 								m.status === borogove.MessageStatus.MessageFailedToSend && (
-									<FontAwesomeIcon icon={faCircleExclamation} title={m.statusText ?? "Error"} />
+									<FontAwesomeIcon
+										icon={faCircleExclamation}
+										title={m.statusText ?? "Error"}
+									/>
 								)}
 							{!m.isIncoming() &&
 								m.status ===
 									borogove.MessageStatus.MessageDeliveredToServer && (
-									<FontAwesomeIcon icon={faCheck} title={m.statusText ?? "Sent"} />
+									<FontAwesomeIcon
+										icon={faCheck}
+										title={m.statusText ?? "Sent"}
+									/>
 								)}
 							{!m.isIncoming() &&
 								m.status ===
 									borogove.MessageStatus.MessageDeliveredToDevice && (
-									<FontAwesomeIcon icon={faCheckDouble} title={m.statusText ?? "Received"} />
+									<FontAwesomeIcon
+										icon={faCheckDouble}
+										title={m.statusText ?? "Received"}
+									/>
 								)}
 						</div>
 
