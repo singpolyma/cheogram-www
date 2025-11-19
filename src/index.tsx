@@ -14,37 +14,52 @@ import { Register } from "./components/Register";
 import { NuqsAdapter } from "nuqs/adapters/react-router/v7";
 import { SearchMessages } from "./components/SearchMessages";
 import { Settings } from "./components/Settings";
+import { ThemeProvider as MuiThemeProvider, createTheme } from "@mui/material";
 import "~build/console";
+
+const muiTheme = createTheme({
+	cssVariables: { nativeColor: true },
+	palette: {
+		primary: {
+			main: "var(--color-primary-dark)",
+		},
+		secondary: {
+			main: "var(--color-secondary-dark)",
+		},
+	},
+});
 
 const root = ReactDOM.createRoot(document.getElementById("root")!);
 root.render(
 	<React.StrictMode>
-		<ConfirmDialog />
-		<NuqsAdapter defaultOptions={{ shallow: false }}>
-			<BrowserRouter>
-				<Routes>
-					<Route element={<App />}>
-						<Route index element={<Home />} />
-						<Route path="login" element={<Login />} />
-						<Route path="register" element={<Register />} />
-						<Route path="accounts" element={<Accounts />}>
-							<Route path=":accountId" element={<Chats />}>
-								<Route index element={<Navigate to="./chats" />} />
-								<Route path="search" element={<SearchMessages />} />
-								<Route path="chats">
-									<Route index element={<Account />} />
-									<Route path=":chatId/details?" element={<Chat />} />
+		<MuiThemeProvider theme={muiTheme}>
+			<ConfirmDialog />
+			<NuqsAdapter defaultOptions={{ shallow: false }}>
+				<BrowserRouter>
+					<Routes>
+						<Route element={<App />}>
+							<Route index element={<Home />} />
+							<Route path="login" element={<Login />} />
+							<Route path="register" element={<Register />} />
+							<Route path="accounts" element={<Accounts />}>
+								<Route path=":accountId" element={<Chats />}>
+									<Route index element={<Navigate to="./chats" />} />
+									<Route path="search" element={<SearchMessages />} />
+									<Route path="chats">
+										<Route index element={<Account />} />
+										<Route path=":chatId/details?" element={<Chat />} />
+									</Route>
 								</Route>
 							</Route>
+							<Route element={<Accounts />}>
+								<Route path="about" element={<About />} />
+								<Route path="settings" element={<Settings />} />
+							</Route>
 						</Route>
-						<Route element={<Accounts />}>
-							<Route path="about" element={<About />} />
-							<Route path="settings" element={<Settings />} />
-						</Route>
-					</Route>
-				</Routes>
-			</BrowserRouter>
-		</NuqsAdapter>
+					</Routes>
+				</BrowserRouter>
+			</NuqsAdapter>
+		</MuiThemeProvider>
 	</React.StrictMode>,
 );
 
