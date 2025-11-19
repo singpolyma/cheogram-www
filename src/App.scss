@@ -196,7 +196,95 @@ html,
 }
 
 .cs-message-list {
-	padding-bottom: 2em;
+	display: flex;
+	flex-direction: column;
+
+	[data-virtuoso-scroller] {
+		margin-bottom: 2em;
+		flex: 1;
+	}
+
+	.command-session {
+		display: flex;
+		flex-direction: column;
+		overflow: auto;
+		flex: 1;
+
+		> iframe {
+			flex: 1;
+			border: none;
+		}
+
+		> a[target="_blank"] {
+			margin: 1em auto;
+		}
+
+		> form {
+			padding: 2em;
+			margin: auto;
+
+			> section:first-of-type > .MuiStack-root > h1:first-of-type {
+				display: none; /* Shown in tab already */
+			}
+
+			.MuiStack-root > p {
+				margin-left: auto;
+				margin-right: auto;
+				max-width: 40em;
+			}
+
+			.command-actions {
+				padding-left: 0;
+				padding-right: 0;
+			}
+		}
+
+		[readonly] {
+			caret-color: transparent;
+
+			~ fieldset.MuiOutlinedInput-notchedOutline:hover {
+				border-color: rgba(0, 0, 0, 0.23);
+				border-width: 1px;
+			}
+		}
+
+		.MuiInputBase-root:hover {
+			[readonly] ~ fieldset.MuiOutlinedInput-notchedOutline {
+				border-color: rgba(0, 0, 0, 0.23);
+				border-width: 1px;
+			}
+		}
+
+		label.Mui-focused:has(~ .MuiInputBase-root [readonly]) {
+			color: rgba(0, 0, 0, 0.6);
+		}
+
+		div.Mui-focused {
+			[readonly] ~ fieldset.MuiOutlinedInput-notchedOutline {
+				border-color: rgba(0, 0, 0, 0.23);
+				border-width: 1px;
+			}
+		}
+
+		.command-actions {
+			display: flex;
+			padding: 1em 2em;
+
+			button:first-of-type {
+				margin-right: auto;
+			}
+			button:last-of-type {
+				margin-right: 0;
+			}
+			button:only-of-type {
+				margin-left: auto;
+			}
+		}
+	}
+
+	> .MuiCircularProgress-root {
+		margin: auto;
+	}
 
 	.cs-typing-indicator {
 		width: 100%;
@@ -517,6 +605,11 @@ div.cs-message__content {
 
 		&:first-child {
 			margin-left: 0.8em;
+			margin-right: 0.5em;
+
+			.cs-button {
+				padding: 0.2em;
+			}
 		}
 	}
 

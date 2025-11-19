@@ -3,6 +3,11 @@ import Delta from "quill-delta";
 import { href as rhref } from "react-router";
 import { useRef, useCallback, useEffect } from "react";
 
+export const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
+export const webkit =
+	navigator.userAgent.match(/AppleWebKit/) &&
+	!navigator.userAgent.match(/Chrom/);
+
 export const href = (
 	template: string,
 	params: Record<string, string>,
@@ -74,6 +79,7 @@ export const showNotification = async (
 	const options = {
 		body: message.text ?? undefined,
 		tag: tag,
+		renotify: true,
 		timestamp: new Date(message.timestamp).getTime(),
 		vibrate: [50, 50, 50],
 		data: {

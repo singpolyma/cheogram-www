@@ -2,7 +2,7 @@ import * as borogove from "borogove";
 import DOMPurify from "dompurify";
 import Fuse from "fuse.js";
 import QuillInner from "quill";
-import { CircularProgress, Divider } from "@mui/material";
+import { CircularProgress, Divider, Tabs, Tab } from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
@@ -47,10 +47,13 @@ import {
 	faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
 
+import SpoolIcon from "../spool.svg?react";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { MessageBubble } from "./MessageBubble";
 import { MessageMenuInChat } from "./MessageMenuInChat";
 import { CallMessage } from "./CallMessage";
+import { CommandMenu } from "./CommandMenu";
+import { CommandSession } from "./CommandSession";
 import { SettingsContext } from "./Settings";
 import { useEffectEvent, Attachment, Draft } from "../util";
 
@@ -87,6 +90,11 @@ export const ChatInner = () => {
 		openNotificationsRef: MutableRefObject<Notification[]>;
 	}>();
 
+	const [commandSessions, setCommandSessions] = useState<
+		Promise<borogove.CommandSession>[]
+	>([]);
+	const [tabNames, setTabNames] = useState<string[]>([]);
+	const [tabIndex, setTabIndex] = useState(0);
 	const [attachments, setAttachments] = useState<Attachment[]>([]);
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
 	const [currentThread, setCurrentThread] = useState<string | null>(null);
@@ -309,6 +317,43 @@ export const ChatInner = () => {
 			client.removeEventListener(onlineToken);
 		};
 	}, [client, activeChat]);
+
+	const addCommandSession = (
+		name: string,
+		session: Promise<borogove.CommandSession>,
+	) => {
+		setTabNames((existing) => existing.concat([name]));
+		setCommandSessions((existing) => {
+			const idx = existing.length;
+			setTabIndex(idx + 1);
+			session.then((s) =>
+				setTabNames((existing) =>
+					existing.map((value, i) => (i === idx ? s.name : value)),
+				),
+			);
+			return existing.concat([session]);
+		});
+	};
+
+	const updateCommandSession = (
+		idx: number,
+		session: Promise<borogove.CommandSession> | undefined,
+	) => {
+		if (session === undefined) {
+			setTabIndex(0);
+		} else {
+			session.then((s) =>
+				setTabNames((existing) =>
+					existing.map((value, i) => (i === idx ? s.name : value)),
+				),
+			);
+		}
+		setCommandSessions((existing) =>
+			existing
+				.map((value, i) => (i === idx ? session : value))
+				.filter((v) => !!v),
+		);
+	};
 
 	const setSelectedThread = (threadId: string | null) => {
 		activeChat.setActive(true, threadId);
@@ -735,7 +780,27 @@ export const ChatInner = () => {
 				className="cs-message-list"
 				ref={messageListContainer}
 			>
+				{commandSessions.length > 0 && (
+					<Tabs
+						value={tabIndex}
+						variant="fullWidth"
+						onChange={(e, idx) => setTabIndex(idx)}
+					>
+						<Tab label="Chat" />
+						{commandSessions.map((session, idx) => (
+							<Tab key={idx} label={tabNames[idx]} />
+						))}
+					</Tabs>
+				)}
+				{tabIndex > 0 && (
+					<CommandSession
+						session={commandSessions[tabIndex - 1]}
+						updateSession={updateCommandSession}
+						idx={tabIndex - 1}
+					/>
+				)}
 				<Virtuoso
+					style={{ display: tabIndex === 0 ? "block" : "none" }}
 					key={virtuosoGeneration}
 					ref={messageList}
 					followOutput={true}
@@ -828,118 +893,125 @@ export const ChatInner = () => {
 						}
 					}}
 				/>
-				{getTypingIndicator()}
-				<Button
-					title="Jump to bottom"
-					className={"jump-to-bottom " + (atBottom ? "" : "visible")}
-					icon={
-						<FontAwesomeIcon
-							icon={faAnglesDown}
-							onClick={() => jumpToBottom()}
-						/>
-					}
-				/>
-			</div>
-
-			<div as={MessageInput} id="message-input-root">
-				{replyTo && (
-					<div className="reply">
-						<span>
-							Replying to{" "}
-							<span className="v-card">
-								{
-									activeChat.getParticipantDetails(replyTo.senderId)
-										?.displayName
-								}
-							</span>
-						</span>
+				{tabIndex === 0 && (
+					<>
+						{getTypingIndicator()}
 						<Button
-							onClick={() => {
-								setReplyTo(null);
-								setSelectedThread(null);
-							}}
-							title="Cancel reply"
-							icon={<FontAwesomeIcon icon={faCircleXmark} />}
-						/>
-					</div>
-				)}
-				{(attachmentProgress || attachments.length > 0) && (
-					<div className="attachments">
-						{attachments.map((attachment) => (
-							<img
-								crossOrigin="anonymous"
-								key={attachment.uri}
-								src={attachment.uri}
-								alt={attachment.attachment.name ?? undefined}
-								title="Click to remove"
-								onClick={() => removeAttachment(attachment)}
-							/>
-						))}
-						{attachmentProgress && <CircularProgress />}
-					</div>
-				)}
-				<div className="cs-message-input">
-					<div className="cs-message-input__tools">
-						<Button
-							onClick={() => setSelectedThread(uuidv7())}
-							border
-							title="Thread to send this message to, tap to start new"
-							style={{ fontSize: "1rem" }}
+							title="Jump to bottom"
+							className={"jump-to-bottom " + (atBottom ? "" : "visible")}
 							icon={
-								<img
-									src={
-										currentThread
-											? borogove.Identicon.svg(currentThread)
-											: "/spool.svg"
-									}
-									alt="Thread icon"
-									style={{ width: "1em", height: "1em" }}
+								<FontAwesomeIcon
+									icon={faAnglesDown}
+									onClick={() => jumpToBottom()}
 								/>
 							}
 						/>
-						<AttachmentButton onClick={handleAttach} />
-					</div>
-					<Quill
-						className="cs-message-input__content-editor-wrapper"
-						ref={inputRef}
-						toolbar={richTextToolbar}
-						onTextChange={handleChange}
-						enterIsSend={enterIsSend && handleSend}
-						mentionHandler={mentionHandler}
-						placeholder="Send message"
-					/>
-					{!editing && (
-						<div className="cs-message-input__tools">
-							<SendButton
-								onClick={handleSend}
-								disabled={inputEmpty && attachments.length < 1}
+					</>
+				)}
+			</div>
+
+			{tabIndex === 0 && (
+				<div as={MessageInput} id="message-input-root">
+					{replyTo && (
+						<div className="reply">
+							<span>
+								Replying to{" "}
+								<span className="v-card">
+									{
+										activeChat.getParticipantDetails(replyTo.senderId)
+											?.displayName
+									}
+								</span>
+							</span>
+							<Button
+								onClick={() => {
+									setReplyTo(null);
+									setSelectedThread(null);
+								}}
+								title="Cancel reply"
+								icon={<FontAwesomeIcon icon={faCircleXmark} />}
 							/>
 						</div>
 					)}
-				</div>
-				{editing && (
-					<div className="edit-tools">
-						<small>editing</small>
-						<Button
-							border
-							onClick={() => {
-								setEditing(null);
-								inputRef.current?.setText("");
-								clearAttachments();
-							}}
-						>
-							Cancel
-						</Button>
-						<Button
-							border
-							onClick={handleSend}
-							disabled={inputEmpty && attachments.length < 1}
-						>
-							Save
-						</Button>
+					{(attachmentProgress || attachments.length > 0) && (
+						<div className="attachments">
+							{attachments.map((attachment) => (
+								<img
+									crossOrigin="anonymous"
+									key={attachment.uri}
+									src={attachment.uri}
+									alt={attachment.attachment.name ?? undefined}
+									title="Click to remove"
+									onClick={() => removeAttachment(attachment)}
+								/>
+							))}
+							{attachmentProgress && <CircularProgress />}
+						</div>
+					)}
+					<div className="cs-message-input">
+						<div className="cs-message-input__tools">
+							{activeChat.hasCommands() && (
+								<CommandMenu chat={activeChat} addSession={addCommandSession} />
+							)}
+							<Button
+								onClick={() => setSelectedThread(uuidv7())}
+								title="Thread to send this message to, tap to start new"
+								icon={
+									currentThread ? (
+										<img
+											src={borogove.Identicon.svg(currentThread)}
+											alt="Thread icon"
+											style={{ width: "1em", height: "1em" }}
+										/>
+									) : (
+										<SpoolIcon />
+									)
+								}
+							/>
+							<AttachmentButton onClick={handleAttach} />
+						</div>
+						<Quill
+							className="cs-message-input__content-editor-wrapper"
+							ref={inputRef}
+							toolbar={richTextToolbar}
+							onTextChange={handleChange}
+							enterIsSend={enterIsSend && handleSend}
+							mentionHandler={mentionHandler}
+							placeholder="Send message"
+						/>
+						{!editing && (
+							<div className="cs-message-input__tools">
+								<SendButton
+									onClick={handleSend}
+									disabled={inputEmpty && attachments.length < 1}
+								/>
+							</div>
+						)}
 					</div>
-				)}
-			</div>
+					{editing && (
+						<div className="edit-tools">
+							<small>editing</small>
+							<Button
+								border
+								onClick={() => {
+									setEditing(null);
+									inputRef.current?.setText("");
+									clearAttachments();
+								}}
+							>
+								Cancel
+							</Button>
+							<Button
+								border
+								onClick={handleSend}
+								disabled={inputEmpty && attachments.length < 1}
+							>
+								Save
+							</Button>
+						</div>
+					)}
+				</div>
+			)}
 		</ChatContainer>
 	);
 };

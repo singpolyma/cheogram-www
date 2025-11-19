@@ -1,0 +1,244 @@
+import * as borogove from "borogove";
+import {
+	Alert,
+	Autocomplete,
+	Switch,
+	FormControl,
+	FormControlLabel,
+	MenuItem,
+	IconButton,
+	TextField,
+	Stack,
+	InputAdornment,
+} from "@mui/material";
+import { useState } from "react";
+import Visibility from "@mui/icons-material/Visibility";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
+import { uuidv7 } from "uuidv7";
+
+const inputType = (field: borogove.FormField) => {
+	if (field.type == "text-private") return "password";
+	if (field.datatype == "boolean") return "checkbox";
+	if (field.datatype.startsWith("html:")) return field.datatype.slice(5);
+	if (field.datatype == "xs:anyURI") return "url";
+	if (field.datatype == "xs:dateTime") return "datetime-local";
+	if (field.datatype == "xs:data") return "date";
+	if (field.datatype == "xs:time") return "time";
+	if (
+		[
+			"xs:byte",
+			"xs:decimal",
+			"xs:double",
+			"xs:int",
+			"xs:integer",
+			"xs:long",
+			"xs:short",
+		].includes(field.datatype)
+	) {
+		if (field.rangeMin && field.rangeMax) return "range";
+		return "number";
+	}
+	return "text";
+};
+
+const openOptionValue = (v: borogove.FormOption | string | null): string => {
+	if (!v) return "";
+	if (typeof v === "string") return v;
+
+	return v.value ?? "";
+};
+
+const FormField = ({
+	field,
+	isResult,
+}: {
+	field: borogove.FormField;
+	isResult: boolean;
+}) => {
+	const [autocompleteValue, setAutocompleteValue] = useState(
+		field.value.join("\n"),
+	);
+	const [multiAutocompleteValue, setMultiAutocompleteValue] = useState(
+		field.value,
+	);
+	const [showPassword, setShowPassword] = useState(false);
+	const [datalistId] = useState("datalist:" + uuidv7());
+	const step = ["xs:decimal", "xs:double"].includes(field.datatype)
+		? "any"
+		: undefined;
+
+	if (field.type == "boolean") {
+		return (
+			<FormControl fullWidth>
+				<FormControlLabel
+					control={
+						<Switch
+							name={field.name}
+							defaultChecked={field.value[0] === "true"}
+						/>
+					}
+					label={field.label}
+					title={field.desc ?? undefined}
+					required={field.required}
+				/>
+			</FormControl>
+		);
+	}
+
+	if (["list-single", "list-multi"].includes(field.type) && field.open) {
+		const value = field.value.join("\n");
+		const multiple = field.type === "list-multi";
+		return multiple ? (
+			<>
+				{multiAutocompleteValue.map((value, idx) => (
+					<input key={idx} name={field.name} type="hidden" value={value} />
+				))}
+				<Autocomplete<borogove.FormOption | string, true, false, true>
+					fullWidth
+					freeSolo
+					multiple
+					handleHomeEndKeys
+					forcePopupIcon
+					autoSelect
+					defaultValue={
+						field.options.filter((o) => field.value.includes(o.value ?? "")) ??
+						field.value
+					}
+					options={field.options}
+					onChange={(e, newValue) =>
+						setMultiAutocompleteValue(newValue.map(openOptionValue))
+					}
+					renderInput={(params) => (
+						<TextField {...params} label={field.label} />
+					)}
+				/>
+			</>
+		) : (
+			<>
+				<input name={field.name} type="hidden" value={autocompleteValue} />
+				<Autocomplete<borogove.FormOption | string, false, false, true>
+					fullWidth
+					freeSolo
+					handleHomeEndKeys
+					forcePopupIcon
+					autoSelect
+					defaultValue={field.options.find((o) => o.value === value) ?? value}
+					options={field.options}
+					onChange={(e, newValue) =>
+						setAutocompleteValue(openOptionValue(newValue))
+					}
+					renderInput={(params) => (
+						<TextField {...params} label={field.label} />
+					)}
+				/>
+			</>
+		);
+	}
+
+	return (
+		<>
+			<TextField
+				label={field.label}
+				helperText={field.desc}
+				name={field.name}
+				defaultValue={field.value.join("\n")}
+				fullWidth
+				multiline={field.type == "text-multiline" || field.value.length > 1}
+				required={field.required}
+				type={showPassword ? "text" : inputType(field)}
+				select={["list-single", "list-multi"].includes(field.type)}
+				slotProps={{
+					htmlInput: {
+						step,
+						multiple: ["list-multi", "text-multi"].includes(field.type),
+						inputMode: field.datatype === "jid" ? "email" : undefined,
+						pattern: field.regex ?? undefined,
+						min: field.rangeMin ?? undefined,
+						max: field.rangeMax ?? undefined,
+						list: datalistId,
+					},
+					select: {
+						multiple: field.type == "list-multi",
+					},
+					input: {
+						readOnly: isResult || field.type == "fixed",
+						endAdornment:
+							field.type == "text-private" ? (
+								<InputAdornment position="end">
+									<IconButton
+										title={
+											showPassword
+												? "Hide the password"
+												: "Display the password"
+										}
+										onClick={() => setShowPassword((show) => !show)}
+										edge="end"
+									>
+										{showPassword ? <VisibilityOff /> : <Visibility />}
+									</IconButton>
+								</InputAdornment>
+							) : undefined,
+					},
+				}}
+			>
+				{["list-single", "list-multi"].includes(field.type) &&
+					field.options.map((option) => (
+						<MenuItem key={option.value} value={option.value ?? undefined}>
+							{option.label ?? option.value}
+						</MenuItem>
+					))}
+			</TextField>
+			{!["list-single", "list-multi"].includes(field.type) && (
+				<datalist id={datalistId}>
+					{field.options.map((option) => (
+						<option key={option.value} value={option.value ?? undefined}>
+							{option.label ?? option.value}
+						</option>
+					))}
+				</datalist>
+			)}
+		</>
+	);
+};
+
+export const FormSection = ({
+	section,
+	isResult,
+}: {
+	section: borogove.FormSection;
+	isResult?: boolean;
+}) => {
+	return (
+		<section>
+			<Stack spacing={2}>
+				{section.title() && <h1>{section.title()}</h1>}
+				{section.items().map((item) => (
+					<>
+						{item.text && item.status === "success" && (
+							<Alert severity="success">{item.text}</Alert>
+						)}
+						{item.text && item.status === "info" && (
+							<Alert severity="info">{item.text}</Alert>
+						)}
+						{item.text && item.status === "warn" && (
+							<Alert severity="warning">{item.text}</Alert>
+						)}
+						{item.text && item.status === "error" && (
+							<Alert severity="error">{item.text}</Alert>
+						)}
+						{item.text && !item.status && <p>{item.text}</p>}
+						{item.field && (
+							<FormField field={item.field} isResult={isResult ?? false} />
+						)}
+						{item.section && (
+							<FormSection
+								section={item.section}
+								isResult={isResult ?? false}
+							/>
+						)}
+					</>
+				))}
+			</Stack>
+		</section>
+	);
+};

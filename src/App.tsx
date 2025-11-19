@@ -6,7 +6,7 @@ import * as borogove from "borogove";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
 import { Await, useAsyncValue, Outlet, useNavigate } from "react-router";
-import { href } from "./util";
+import { ios, webkit, href } from "./util";
 import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 
@@ -24,11 +24,6 @@ Sentry.init({
 	replaysSessionSampleRate: 0.0,
 	replaysOnErrorSampleRate: 1.0,
 });
-
-const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
-const webkit =
-	navigator.userAgent.match(/AppleWebKit/) &&
-	!navigator.userAgent.match(/Chrom/);
 
 const mediaStore = borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);

@@ -2,6 +2,7 @@ import Info from "unplugin-info/vite";
 import eslint from "vite-plugin-eslint";
 import react from "@vitejs/plugin-react";
 import sri from "vite-plugin-sri-gen";
+import svgr from "vite-plugin-svgr";
 import { VitePWA } from "vite-plugin-pwa";
 import { compression } from "vite-plugin-compression2";
 import { defineConfig, loadEnv } from "vite";
@@ -21,6 +22,7 @@ export default defineConfig(({ mode }) => {
 					plugins: [["babel-plugin-react-compiler", { target: "18" }]],
 				},
 			}),
+			svgr(),
 			eslint({ failOnError: false }),
 			VitePWA({
 				srcDir: "src",

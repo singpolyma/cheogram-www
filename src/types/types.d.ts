@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-svgr/client" />
 
 declare module "react-img-placeholder" {
 	const Image: ForwardRefExoticComponent<{

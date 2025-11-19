@@ -1,5 +1,5 @@
 import * as borogove from "borogove";
-import { CircularProgress, Button, TextField, Stack } from "@mui/material";
+import { CircularProgress, Button, Stack } from "@mui/material";
 import { useQueryState } from "nuqs";
 import {
 	Await,
@@ -11,85 +11,16 @@ import {
 import { Suspense, useState, FormEvent } from "react";
 
 import { Context, Accounts } from "../App";
+import { FormSection } from "./Form";
 import { newAccount } from "./Login";
 import { href } from "../util";
-
-const inputType = (field: borogove.FormField) => {
-	if (field.type == "text-private") return "password";
-	if (field.datatype == "boolean") return "checkbox";
-	if (field.datatype.startsWith("html:")) return field.datatype.slice(5);
-	if (field.datatype == "xs:anyURI") return "url";
-	if (field.datatype == "xs:dateTime") return "datetime-local";
-	if (field.datatype == "xs:data") return "date";
-	if (field.datatype == "xs:time") return "time";
-	if (
-		[
-			"xs:byte",
-			"xs:decimal",
-			"xs:double",
-			"xs:int",
-			"xs:integer",
-			"xs:long",
-			"xs:short",
-		].includes(field.datatype)
-	) {
-		if (field.rangeMin && field.rangeMax) return "range";
-		return "number";
-	}
-	return "text";
-};
-
-const FormField = ({ field }: { field: borogove.FormField }) => {
-	// TODO: options as datalist or select
-	const step = ["xs:decimal", "xs:double"].includes(field.datatype)
-		? "any"
-		: undefined;
-	return (
-		<TextField
-			label={field.label}
-			name={field.name}
-			defaultValue={field.value.join("\n")}
-			fullWidth
-			multiline={field.type == "text-multiline"}
-			required={field.required}
-			type={inputType(field)}
-			slotProps={{
-				htmlInput: {
-					step,
-					multiple: ["list-multi", "text-multi"].includes(field.type),
-					inputMode: field.datatype === "jid" ? "email" : undefined,
-					pattern: field.regex ?? undefined,
-					min: field.rangeMin ?? undefined,
-					max: field.rangeMax ?? undefined,
-				},
-			}}
-		/>
-	);
-};
-
-const FormSection = ({ section }: { section: borogove.FormSection }) => {
-	return (
-		<section>
-			<Stack spacing={1}>
-				{section.title() && <h1>{section.title()}</h1>}
-				{section.items().map((item) => (
-					<>
-						{item.text && <p>{item.text}</p>}
-						{item.field && <FormField field={item.field} />}
-						{item.section && <FormSection section={item.section} />}
-					</>
-				))}
-			</Stack>
-		</section>
-	);
-};
 
 const RegisterInner = () => {
 	const navigate = useNavigate();
 	const { setAccounts, persistence, idbp } = useOutletContext<Context>();
 	const [register, form] = useAsyncValue() as [
 		borogove.Register,
-		borogove.FormSection,
+		borogove.Form,
 	];
 	const [error, setError] = useState<string | null>(null);
 
@@ -119,7 +50,11 @@ const RegisterInner = () => {
 		}
 	};
 
-	return (
+	return form.url() ? (
+		<a style={{ margin: "auto" }} href={form.url() ?? undefined}>
+			{form.title() ? form.title() : "click here"}
+		</a>
+	) : (
 		<form style={{ margin: "auto" }} method="dialog" onSubmit={handleSubmit}>
 			<Stack spacing={1}>
 				<FormSection section={form} />
@@ -143,7 +78,7 @@ const RegisterError = () => {
 const registerAndForm = async (domainOrInvite: string) => {
 	const register = await borogove.Register.fromDomainOrInvite(domainOrInvite);
 	const form = await register.getForm();
-	return [register, form];
+	return [register, form[0]];
 };
 
 export const Register = () => {

@@ -23,6 +23,7 @@ export default defineConfig([
 			"no-undef": "off", // redundant vs typscript
 			"react/no-unknown-property": "off", // redundant vs typescript
 			"no-empty": "off",
+			"react/jsx-no-target-blank": "off",
 		},
 		settings: {
 			react: {
