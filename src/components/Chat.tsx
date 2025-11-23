@@ -963,7 +963,7 @@ export const ChatInner = () => {
 												<img
 													src={borogove.Identicon.svg(currentThread ?? "")}
 													alt="Thread icon"
-													style={{ width: "1em", height: "1em" }}
+													className="svg-inline--fa"
 												/>
 											) : (
 												<SpoolIcon />
