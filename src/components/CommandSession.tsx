@@ -1,6 +1,6 @@
 import * as borogove from "borogove";
 import { Button } from "@chatscope/chat-ui-kit-react";
-import { Suspense, useRef } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useAsyncValue, Await } from "react-router";
 import { CircularProgress } from "@mui/material";
 
@@ -8,12 +8,9 @@ import { FormSection } from "./Form";
 import { ios, webkit } from "../util";
 
 const CommandSessionInner = ({
-	idx,
 	updateSession,
 }: {
-	idx: number;
 	updateSession: (
-		idx: number,
 		session: Promise<borogove.CommandSession> | undefined,
 	) => void;
 }) => {
@@ -22,7 +19,8 @@ const CommandSessionInner = ({
 	const form = session.forms[0];
 
 	if (!form && ["completed", "canceled"].includes(session.status)) {
-		updateSession(idx, undefined);
+		updateSession(undefined);
+		return <CircularProgress />;
 	}
 
 	if (!form) {
@@ -33,24 +31,30 @@ const CommandSessionInner = ({
 		);
 	}
 
+	const execute = (action: string | null) => {
+		const data =
+			formRef.current && !form.isResult()
+				? new FormData(formRef.current)
+				: null;
+		updateSession(session.execute(action, data));
+	};
+
 	const commandActions = () => {
 		return (
 			<div className="command-actions">
 				{session.actions.toReversed().map((action) => (
 					<Button
-						key={action.value}
-						onClick={() =>
-							updateSession(
-								idx,
-								session.execute(action.value, new FormData(formRef.current!)),
-							)
+						type={
+							action.value === session.actions[0]?.value ? "submit" : "button"
 						}
+						key={action.value}
+						onClick={() => execute(action.value)}
 					>
 						{action.label}
 					</Button>
 				))}
 				{session.status !== "executing" && (
-					<Button onClick={() => updateSession(idx, undefined)}>Close</Button>
+					<Button onClick={() => updateSession(undefined)}>Close</Button>
 				)}
 			</div>
 		);
@@ -91,10 +95,15 @@ export const CommandSession = ({
 		session: Promise<borogove.CommandSession> | undefined,
 	) => void;
 }) => {
+	const [generation, setGeneration] = useState(idx);
+	const update = (session: Promise<borogove.CommandSession> | undefined) => {
+		setGeneration((g) => g + 1);
+		updateSession(idx, session);
+	};
 	return (
-		<Suspense key={idx} fallback={<CircularProgress />}>
+		<Suspense key={generation} fallback={<CircularProgress />}>
 			<Await resolve={session}>
-				<CommandSessionInner idx={idx} updateSession={updateSession} />
+				<CommandSessionInner updateSession={update} />
 			</Await>
 		</Suspense>
 	);
