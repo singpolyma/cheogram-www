@@ -112,7 +112,10 @@ const AppInner = () => {
 				if (event.data.data.type === borogove.MessageType.MessageCall) {
 					setTimeout(() => {
 						const chat = accounts[accountId]?.client?.getChat(chatId);
-						if (chat && chat.callStatus() === borogove.CallStatus.Incoming) {
+						if (
+							chat &&
+							chat.callStatus() === borogove.calls.CallStatus.Incoming
+						) {
 							chat.hangup();
 						}
 					}, 100);

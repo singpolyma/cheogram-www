@@ -269,11 +269,15 @@ export const Call = ({
 	const playingCancelledRef = useRef(false);
 	const callStatusEvent = useEffectEvent(() => {
 		let play = null;
-		if (callStatus === borogove.CallStatus.Outgoing) {
+		if (callStatus === borogove.calls.CallStatus.Outgoing) {
 			playingCancelledRef.current = false;
 			play = playRingback;
 		}
-		if (callStatus === borogove.CallStatus.Incoming && callAccountId && call) {
+		if (
+			callStatus === borogove.calls.CallStatus.Incoming &&
+			callAccountId &&
+			call
+		) {
 			playingCancelledRef.current = false;
 			play = playRingtone;
 			(async () => {
@@ -343,7 +347,7 @@ export const Call = ({
 				></audio>
 			))}
 
-			{callStatus === borogove.CallStatus.Ongoing && call && callChat && (
+			{callStatus === borogove.calls.CallStatus.Ongoing && call && callChat && (
 				<Draggable allowMobileScroll={true}>
 					<div className="call-overlay">
 						<Paper
@@ -501,9 +505,9 @@ export const Call = ({
 				call &&
 				callChat &&
 				[
-					borogove.CallStatus.Outgoing,
-					borogove.CallStatus.Connecting,
-					borogove.CallStatus.Failed,
+					borogove.calls.CallStatus.Outgoing,
+					borogove.calls.CallStatus.Connecting,
+					borogove.calls.CallStatus.Failed,
 				].includes(callStatus) && (
 					<Draggable allowMobileScroll={true}>
 						<div className="call-overlay">
@@ -522,10 +526,11 @@ export const Call = ({
 								/>
 
 								<h2>
-									{callStatus === borogove.CallStatus.Outgoing && "Calling…"}
-									{callStatus === borogove.CallStatus.Connecting &&
+									{callStatus === borogove.calls.CallStatus.Outgoing &&
+										"Calling…"}
+									{callStatus === borogove.calls.CallStatus.Connecting &&
 										"Connecting…"}
-									{callStatus === borogove.CallStatus.Failed &&
+									{callStatus === borogove.calls.CallStatus.Failed &&
 										"Failed to connect"}
 								</h2>
 
@@ -566,76 +571,78 @@ export const Call = ({
 					</Draggable>
 				)}
 
-			{callStatus === borogove.CallStatus.Incoming && call && callChat && (
-				<Draggable allowMobileScroll={true}>
-					<div className="call-overlay">
-						<Paper
-							elevation={4}
-							sx={{
-								transform: "translateX(-50%)",
-								padding: "1em 4em",
-								borderRadius: "1em",
-								textAlign: "center",
-							}}
-						>
-							<FontAwesomeIcon
-								icon={faGripHorizontal}
-								style={{ marginBottom: "1em" }}
-							/>
-
-							<h2>Incoming call</h2>
-
-							<div className="v-card">
-								<AvatarWithPlaceholder
-									className="u-photo"
-									photoUri={callChat.getPhoto()}
-									placeholderUri={callChat.getPlaceholder()}
-									displayName={callChat.getDisplayName()}
-									style={{ display: "inline-block", marginRight: "1em" }}
-									onClick={() =>
-										navigate(
-											href(
-												"./chats/:chatId",
-												{ chatId: call.get_chatId() },
-												searchParams,
-											),
-										)
-									}
+			{callStatus === borogove.calls.CallStatus.Incoming &&
+				call &&
+				callChat && (
+					<Draggable allowMobileScroll={true}>
+						<div className="call-overlay">
+							<Paper
+								elevation={4}
+								sx={{
+									transform: "translateX(-50%)",
+									padding: "1em 4em",
+									borderRadius: "1em",
+									textAlign: "center",
+								}}
+							>
+								<FontAwesomeIcon
+									icon={faGripHorizontal}
+									style={{ marginBottom: "1em" }}
 								/>
-								{callChat.getDisplayName()}
-							</div>
 
-							<div style={{ marginTop: "1.5em" }}>
-								<Button
-									border
-									onClick={() => {
-										call.accept();
-									}}
-									style={{
-										borderRadius: "10em",
-										padding: "0.5em 2em",
-									}}
-								>
-									Join Call
-								</Button>
-								<Button
-									onClick={() => {
-										call.hangup();
-									}}
-									style={{
-										background: "red",
-										borderRadius: "10em",
-										color: "white",
-										padding: "0.5em 2em",
-									}}
-								>
-									Decline
-								</Button>
-							</div>
-						</Paper>
-					</div>
-				</Draggable>
-			)}
+								<h2>Incoming call</h2>
+
+								<div className="v-card">
+									<AvatarWithPlaceholder
+										className="u-photo"
+										photoUri={callChat.getPhoto()}
+										placeholderUri={callChat.getPlaceholder()}
+										displayName={callChat.getDisplayName()}
+										style={{ display: "inline-block", marginRight: "1em" }}
+										onClick={() =>
+											navigate(
+												href(
+													"./chats/:chatId",
+													{ chatId: call.get_chatId() },
+													searchParams,
+												),
+											)
+										}
+									/>
+									{callChat.getDisplayName()}
+								</div>
+
+								<div style={{ marginTop: "1.5em" }}>
+									<Button
+										border
+										onClick={() => {
+											call.accept();
+										}}
+										style={{
+											borderRadius: "10em",
+											padding: "0.5em 2em",
+										}}
+									>
+										Join Call
+									</Button>
+									<Button
+										onClick={() => {
+											call.hangup();
+										}}
+										style={{
+											background: "red",
+											borderRadius: "10em",
+											color: "white",
+											padding: "0.5em 2em",
+										}}
+									>
+										Decline
+									</Button>
+								</div>
+							</Paper>
+						</div>
+					</Draggable>
+				)}
 		</>
 	);
 };

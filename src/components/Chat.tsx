@@ -744,7 +744,7 @@ export const ChatInner = () => {
 							}}
 						/>
 					)}
-					{activeChat.callStatus() === borogove.CallStatus.NoCall &&
+					{activeChat.callStatus() === borogove.calls.CallStatus.NoCall &&
 						activeChat.canVideoCall() && (
 							<Button
 								title="Start video call"
@@ -756,7 +756,7 @@ export const ChatInner = () => {
 								}
 							/>
 						)}
-					{activeChat.callStatus() === borogove.CallStatus.NoCall &&
+					{activeChat.callStatus() === borogove.calls.CallStatus.NoCall &&
 						activeChat.canAudioCall() && (
 							<Button
 								title="Start audio call"

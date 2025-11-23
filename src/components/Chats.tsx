@@ -298,10 +298,10 @@ export const Chats = () => {
 		if (c.syncing()) {
 			info = `Syncing...`;
 		}
-		if (c.callStatus() === borogove.CallStatus.Incoming) {
+		if (c.callStatus() === borogove.calls.CallStatus.Incoming) {
 			info = "📲 " + info;
 		}
-		if (c.callStatus() === borogove.CallStatus.Ongoing) {
+		if (c.callStatus() === borogove.calls.CallStatus.Ongoing) {
 			info = "📞 " + info;
 		}
 		if ((typingUsers[c.chatId] || []).length > 0) {
