@@ -222,6 +222,7 @@ html,
 		> form {
 			padding: 2em;
 			margin: auto;
+			max-width: 100%;
 
 			> section:first-of-type > .MuiStack-root > h1:first-of-type {
 				display: none; /* Shown in tab already */

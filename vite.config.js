@@ -99,6 +99,7 @@ export default defineConfig(({ mode }) => {
 							"@mui/material",
 							"@sqlite.org/sqlite-wasm",
 							"@xmpp/client",
+							"material-react-table",
 						],
 						borogove: ["borogove"],
 					},

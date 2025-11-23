@@ -11,7 +11,11 @@ import {
 	Stack,
 	InputAdornment,
 } from "@mui/material";
-import { useState } from "react";
+import {
+	MaterialReactTable,
+	useMaterialReactTable,
+} from "material-react-table";
+import { useState, useMemo } from "react";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { uuidv7 } from "uuidv7";
@@ -201,6 +205,49 @@ const FormField = ({
 	);
 };
 
+const FormTable = ({
+	header,
+	rows,
+}: {
+	header: borogove.FormField[];
+	rows: borogove.FormField[][];
+}) => {
+	"use no memo";
+
+	// have to use no memo or MaterialReactTable breaks
+	// So we memo manually here
+
+	const autocomplete = "autocomplete" as const;
+
+	const columns = useMemo(
+		() =>
+			header.map((field) => ({
+				id: field.name,
+				header: field.label ?? field.name,
+				filterVariant: autocomplete,
+				accessorFn: (row: borogove.FormField[]) =>
+					row.find((f) => f.name == field.name)?.value?.join("\n"),
+			})),
+		[header],
+	);
+
+	// max height required for sticky header
+	const table = useMaterialReactTable({
+		columns,
+		data: rows,
+		enableBottomToolbar: false,
+		enableClickToCopy: true,
+		enableFacetedValues: true,
+		enablePagination: false,
+		enableStickyHeader: true,
+		enableDensityToggle: false,
+		initialState: { density: "compact" },
+		muiTableContainerProps: { sx: { maxHeight: "calc(100vh - 21em)" } },
+	});
+
+	return <MaterialReactTable table={table} />;
+};
+
 export const FormSection = ({
 	section,
 	isResult,
@@ -229,6 +276,9 @@ export const FormSection = ({
 						{item.text && !item.status && <p>{item.text}</p>}
 						{item.field && (
 							<FormField field={item.field} isResult={isResult ?? false} />
+						)}
+						{item.tableHeader && item.tableRows && (
+							<FormTable header={item.tableHeader} rows={item.tableRows} />
 						)}
 						{item.section && (
 							<FormSection
