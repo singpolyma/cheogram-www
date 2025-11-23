@@ -128,9 +128,14 @@ const FormField = ({
 					autoSelect
 					defaultValue={field.options.find((o) => o.value === value) ?? value}
 					options={field.options}
-					onChange={(e, newValue) =>
-						setAutocompleteValue(openOptionValue(newValue))
-					}
+					onChange={(e, newValue) => {
+						if (typeof newValue === "string") {
+							const o = field.options.find((o) => o.label === newValue);
+							// Sometimes it sends us the label even if it matches a selection?
+							if (o) newValue = o;
+						}
+						setAutocompleteValue(openOptionValue(newValue));
+					}}
 					renderInput={(params) => (
 						<TextField {...params} label={field.label} />
 					)}
