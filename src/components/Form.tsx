@@ -26,7 +26,7 @@ const inputType = (field: borogove.FormField) => {
 	if (field.datatype.startsWith("html:")) return field.datatype.slice(5);
 	if (field.datatype == "xs:anyURI") return "url";
 	if (field.datatype == "xs:dateTime") return "datetime-local";
-	if (field.datatype == "xs:data") return "date";
+	if (field.datatype == "xs:date") return "date";
 	if (field.datatype == "xs:time") return "time";
 	if (
 		[
