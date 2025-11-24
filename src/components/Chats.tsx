@@ -557,6 +557,18 @@ export const Chats = () => {
 											placeholderUri={info.placeholder}
 											displayName={info.fn}
 										/>
+										<Conversation.Operations
+											visible={c.uiState === borogove.UiState.Pinned}
+										>
+											<Button
+												style={{
+													opacity:
+														c.uiState === borogove.UiState.Pinned ? 0.9 : 0.5,
+												}}
+												icon={<FontAwesomeIcon icon={faThumbtack} />}
+												onClick={() => c.togglePinned()}
+											/>
+										</Conversation.Operations>
 									</Conversation>
 								);
 							}}
