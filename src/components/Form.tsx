@@ -15,7 +15,7 @@ import {
 	MaterialReactTable,
 	useMaterialReactTable,
 } from "material-react-table";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useImperativeHandle, forwardRef } from "react";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { uuidv7 } from "uuidv7";
@@ -51,6 +51,31 @@ const openOptionValue = (v: borogove.FormOption | string | null): string => {
 
 	return v.value ?? "";
 };
+
+const ResultField = forwardRef(
+	({ field }: { field: borogove.FormField }, ref) => {
+		useImperativeHandle(ref, () => ({ focus: () => {}, value: field.value }), [
+			field.value,
+		]);
+
+		return (
+			<div>
+				{field.value.map((v, idx) =>
+					field.datatype === "xs:anyURI" ? (
+						<a key={idx} href={v} className="value">
+							{v}
+						</a>
+					) : (
+						<p key={idx} className="value">
+							{v}
+						</p>
+					),
+				)}
+			</div>
+		);
+	},
+);
+ResultField.displayName = "ResultField";
 
 const FormField = ({
 	field,
@@ -144,9 +169,11 @@ const FormField = ({
 		);
 	}
 
+	const readOnly = isResult || field.type == "fixed";
 	return (
 		<>
 			<TextField
+				slots={readOnly ? { htmlInput: ResultField } : {}}
 				label={field.label}
 				helperText={field.desc}
 				name={field.name}
@@ -155,7 +182,7 @@ const FormField = ({
 				multiline={field.type == "text-multiline" || field.value.length > 1}
 				required={field.required}
 				type={showPassword ? "text" : inputType(field)}
-				select={["list-single", "list-multi"].includes(field.type)}
+				select={!readOnly && ["list-single", "list-multi"].includes(field.type)}
 				slotProps={{
 					htmlInput: {
 						step,
@@ -165,12 +192,13 @@ const FormField = ({
 						min: field.rangeMin ?? undefined,
 						max: field.rangeMax ?? undefined,
 						list: datalistId,
+						field: field,
 					},
 					select: {
 						multiple: field.type == "list-multi",
 					},
 					input: {
-						readOnly: isResult || field.type == "fixed",
+						readOnly,
 						endAdornment:
 							field.type == "text-private" ? (
 								<InputAdornment position="end">

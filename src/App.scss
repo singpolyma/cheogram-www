@@ -209,6 +209,7 @@ html,
 		flex-direction: column;
 		overflow: auto;
 		flex: 1;
+		field-sizing: content;
 
 		> iframe {
 			flex: 1;
@@ -238,6 +239,16 @@ html,
 				padding-left: 0;
 				padding-right: 0;
 			}
+
+			.MuiInputBase-root .value {
+				display: block;
+				margin: 0;
+				padding: 16.5px 14px; /* Match MUI input */
+			}
+
+			.MuiInputBase-root.MuiInputBase-multiline .value {
+				padding: 0;
+			}
 		}
 
 		[readonly] {
@@ -251,6 +262,13 @@ html,
 
 		.MuiInputBase-root:hover {
 			[readonly] ~ fieldset.MuiOutlinedInput-notchedOutline {
+				border-color: rgba(0, 0, 0, 0.23);
+				border-width: 1px;
+			}
+		}
+
+		.MuiInputBase-root.Mui-readOnly:hover {
+			fieldset.MuiOutlinedInput-notchedOutline {
 				border-color: rgba(0, 0, 0, 0.23);
 				border-width: 1px;
 			}
