@@ -127,6 +127,8 @@ export const Chats = () => {
 				message.chatId() === activeChat?.chatId
 			)
 				return;
+			if (message.versions.length > 0) return; // No notify for edits
+
 			if (
 				!chat.notificationsFiltered() ||
 				(chat.notifyMention() &&
