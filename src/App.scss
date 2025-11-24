@@ -204,6 +204,11 @@ html,
 		flex: 1;
 	}
 
+	> .MuiList-root {
+		overflow: auto;
+		max-width: 100%;
+	}
+
 	.command-session {
 		display: flex;
 		flex-direction: column;
