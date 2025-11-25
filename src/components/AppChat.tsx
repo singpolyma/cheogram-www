@@ -12,37 +12,56 @@ import {
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { CommandMenuInner } from "./CommandMenu";
 import { CommandSession } from "./CommandSession";
-import { useEffectEvent } from "../util";
+import { useEffectEvent, ChatExtras } from "../util";
 
 export const AppChat = () => {
 	const navigate = useNavigate();
-	const { active, activeChat } = useOutletContext<{
-		active: boolean;
-		activeChat: borogove.Chat;
-	}>();
+	const { active, activeChat, getChatExtras, setChatExtras } =
+		useOutletContext<{
+			active: boolean;
+			activeChat: borogove.Chat;
+			getChatExtras: (id: string) => ChatExtras | undefined;
+			setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
+		}>();
 
 	const [commandsChatId, setCommandsChatId] = useState("");
 	const [commands, setCommands] = useState(
 		Promise.resolve([] as borogove.Command[]),
 	);
-
-	const newChat = useEffectEvent(() => {
-		setCommandsChatId(activeChat.chatId);
-		setCommands(activeChat.commands());
-	});
-	useEffect(() => {
-		newChat();
-	}, [activeChat.chatId]);
-
-	const reloadCommands = () => {
-		setCommands(activeChat.commands());
-	};
-
 	const [commandSessions, setCommandSessions] = useState<
 		Promise<borogove.CommandSession>[]
 	>([]);
 	const [tabNames, setTabNames] = useState<string[]>([]);
 	const [tabIndex, setTabIndex] = useState(0);
+
+	const newChat = useEffectEvent(() => {
+		setCommandsChatId(activeChat.chatId);
+		setCommands(activeChat.commands());
+
+		const extras = getChatExtras(activeChat.chatId);
+		setTabIndex(extras?.tabIndex ?? 0);
+		setTabNames(extras?.tabNames ?? []);
+		const sessions = extras?.commandSessions ?? [];
+		setCommandSessions(sessions);
+		sessions.forEach((session, idx) =>
+			session.then((s) =>
+				setTabNames((existing) =>
+					existing.map((value, i) => (i === idx ? s.name : value)),
+				),
+			),
+		);
+	});
+	useEffect(() => {
+		newChat();
+	}, [activeChat.chatId]);
+
+	useEffect(() => {
+		setChatExtras(commandsChatId, { commandSessions, tabNames, tabIndex });
+	}, [commandsChatId, commandSessions, tabNames, tabIndex, setChatExtras]);
+
+	const reloadCommands = () => {
+		setCommands(activeChat.commands());
+	};
 
 	const addCommandSession = (
 		name: string,

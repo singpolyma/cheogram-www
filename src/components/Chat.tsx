@@ -84,7 +84,7 @@ export const ChatInner = () => {
 		active: boolean;
 		activeChat: borogove.Chat;
 		client: borogove.Client;
-		getChatExtras: (id: string) => ChatExtras;
+		getChatExtras: (id: string) => ChatExtras | undefined;
 		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
 		typingUsers: Array<string>;
 		openNotificationsRef: MutableRefObject<Notification[]>;
@@ -238,11 +238,25 @@ export const ChatInner = () => {
 		setReadUpTo(activeChat.readUpTo());
 		setEditing(null);
 		setReplyTo(null);
+
 		const extras = getChatExtras(activeChat.chatId);
 		inputRef.current?.setContents(extras?.draftDelta ?? []);
 		setAttachments(extras?.attachments || []);
 		setCurrentThread(extras?.currentThread);
 		activeChat.setActive(true, extras?.currentThread ?? null);
+
+		setTabIndex(extras?.tabIndex ?? 0);
+		setTabNames(extras?.tabNames ?? []);
+		const sessions = extras?.commandSessions ?? [];
+		setCommandSessions(sessions);
+		sessions.forEach((session, idx) =>
+			session.then((s) =>
+				setTabNames((existing) =>
+					existing.map((value, i) => (i === idx ? s.name : value)),
+				),
+			),
+		);
+
 		setEditChatName(false);
 		updateInputEmpty();
 	});
@@ -261,6 +275,9 @@ export const ChatInner = () => {
 			attachments,
 			currentThread,
 			scrollTo,
+			tabIndex,
+			tabNames,
+			commandSessions,
 		});
 
 		activeChat.setActive(false, currentThread ?? null);

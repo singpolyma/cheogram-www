@@ -44,6 +44,9 @@ export type ChatExtras = {
 	attachments: Attachment[];
 	currentThread?: string;
 	scrollTo?: string;
+	tabIndex: number;
+	tabNames: string[];
+	commandSessions: Promise<borogove.CommandSession>[];
 };
 
 const emptyExtra = (v: ChatExtras[keyof ChatExtras]) => {
@@ -62,6 +65,9 @@ export const useChatExtras = () => {
 		setChatExtras: (id: string, update: Partial<ChatExtras>) => {
 			extras.current[id] = {
 				attachments: [],
+				tabIndex: 0,
+				tabNames: [],
+				commandSessions: [],
 				...extras.current[id],
 				...update,
 			};
