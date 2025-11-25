@@ -8,10 +8,11 @@ import {
 import "quill-mention/dist/quill.mention.css";
 import "quill/dist/quill.core.css";
 import "quill/dist/quill.snow.css";
+import * as emojiMart from "emoji-mart";
 import Delta from "quill-delta";
 import QuillInner from "quill";
-import type { ScrollBlot, EmbedBlot } from "parchment";
 import { Mention } from "quill-mention";
+import type { ScrollBlot, EmbedBlot } from "parchment";
 const Embed = QuillInner.import("blots/embed") as typeof EmbedBlot;
 
 (
@@ -269,14 +270,26 @@ export const Quill = forwardRef(
 						},
 					},
 					mention: {
-						mentionDenotationChars: ["@"],
+						mentionDenotationChars: ["@", ":"],
 						isolateCharacter: true,
 						source: async function (
 							searchTerm: string,
 							renderList: (lst: unknown[]) => void,
 							mentionChar: string,
 						) {
-							if (mentionHandlerRef.current) {
+							if (mentionChar === ":") {
+								emojiMart.init({
+									data: { ...(await import("@emoji-mart/data")) },
+								});
+								const results =
+									(await emojiMart.SearchIndex.search(searchTerm)) ?? [];
+								renderList(
+									results.map((emoji: typeof emojiMart.Data) => ({
+										...emoji,
+										value: `${emoji.skins[0]?.native} ${emoji.id}`,
+									})),
+								);
+							} else if (mentionHandlerRef.current) {
 								mentionHandlerRef.current(searchTerm, renderList, mentionChar);
 							} else {
 								renderList([]);
@@ -325,6 +338,7 @@ export const Quill = forwardRef(
 Quill.displayName = "Quill";
 
 interface MentionBlotData {
+	id: string;
 	value: string;
 	denotationChar: string;
 }
@@ -344,6 +358,13 @@ class MentionBlot extends Embed {
 	static render?(data: MentionBlotData): HTMLElement;
 
 	static create(data: MentionBlotData) {
+		if (data.denotationChar === ":") {
+			// Not really a mention
+			const span = document.createElement("span");
+			span.innerText = emojiMart.Data.emojis[data.id].skins[0].native;
+			return MentionBlot.setDataValues(span, data);
+		}
+
 		const node = super.create() as HTMLElement;
 
 		if (typeof this.render === "function") {
@@ -371,6 +392,10 @@ class MentionBlot extends Embed {
 
 	html() {
 		const data = this.value();
+		if (data.mention.denotationChar === ":") {
+			return emojiMart.Data.emojis[data.mention.id].skins[0].native;
+		}
+
 		const node = document.createElement("span");
 		node.className = "v-card";
 		node.innerText = data.mention.value;
