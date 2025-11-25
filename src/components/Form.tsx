@@ -238,7 +238,7 @@ const FormField = ({
 	);
 };
 
-const FormTable = ({
+export const FormTable = ({
 	header,
 	rows,
 }: {

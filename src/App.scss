@@ -209,6 +209,46 @@ html,
 		max-width: 100%;
 	}
 
+	.command-log {
+		padding: 1em;
+		overflow: auto;
+		flex: 1;
+
+		> section {
+			padding: 1em;
+			border-bottom: 1px dotted black;
+		}
+
+		section {
+			display: grid;
+			grid-template-columns: max-content 1fr;
+			row-gap: 0.5em;
+			column-gap: 1em;
+
+			h1 {
+				font-size: 1em;
+			}
+
+			> *:not(.field) {
+				grid-column: 1 / -1;
+			}
+
+			> .field {
+				display: contents;
+				align-items: start;
+
+				label {
+					font-style: italic;
+					opacity: 0.9;
+				}
+
+				> * {
+					display: table-cell;
+				}
+			}
+		}
+	}
+
 	.command-session {
 		display: flex;
 		flex-direction: column;

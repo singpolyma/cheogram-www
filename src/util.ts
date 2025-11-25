@@ -47,6 +47,7 @@ export type ChatExtras = {
 	tabIndex: number;
 	tabNames: string[];
 	commandSessions: Promise<borogove.CommandSession>[];
+	commandLog: { id: string; form: borogove.Form; data: FormData }[];
 };
 
 const emptyExtra = (v: ChatExtras[keyof ChatExtras]) => {
@@ -68,6 +69,7 @@ export const useChatExtras = () => {
 				tabIndex: 0,
 				tabNames: [],
 				commandSessions: [],
+				commandLog: [],
 				...extras.current[id],
 				...update,
 			};

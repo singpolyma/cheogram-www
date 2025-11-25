@@ -9,10 +9,12 @@ import { ios, webkit } from "../util";
 
 const CommandSessionInner = ({
 	updateSession,
+	logStep,
 }: {
 	updateSession: (
 		session: Promise<borogove.CommandSession> | undefined,
 	) => void;
+	logStep: (form: borogove.Form, data: FormData) => void;
 }) => {
 	const session = useAsyncValue() as borogove.CommandSession;
 	const formRef = useRef<HTMLFormElement>(null);
@@ -37,6 +39,7 @@ const CommandSessionInner = ({
 				? new FormData(formRef.current)
 				: null;
 		updateSession(session.execute(action, data));
+		if (action !== "cancel") logStep(form, data ?? new FormData());
 	};
 
 	const commandActions = () => {
@@ -75,7 +78,7 @@ const CommandSessionInner = ({
 				</>
 			) : (
 				<form method="dialog" ref={formRef}>
-					<FormSection section={session.forms[0]} isResult={form.isResult()} />
+					<FormSection section={form} isResult={form.isResult()} />
 					{commandActions()}
 				</form>
 			)}
@@ -87,6 +90,7 @@ export const CommandSession = ({
 	session,
 	idx,
 	updateSession,
+	logStep,
 }: {
 	session: Promise<borogove.CommandSession>;
 	idx: number;
@@ -94,6 +98,7 @@ export const CommandSession = ({
 		idx: number,
 		session: Promise<borogove.CommandSession> | undefined,
 	) => void;
+	logStep?: (form: borogove.Form, data: FormData) => void;
 }) => {
 	const [generation, setGeneration] = useState(idx);
 	const update = (session: Promise<borogove.CommandSession> | undefined) => {
@@ -103,7 +108,10 @@ export const CommandSession = ({
 	return (
 		<Suspense key={generation} fallback={<CircularProgress />}>
 			<Await resolve={session}>
-				<CommandSessionInner updateSession={update} />
+				<CommandSessionInner
+					updateSession={update}
+					logStep={logStep ?? (() => {})}
+				/>
 			</Await>
 		</Suspense>
 	);

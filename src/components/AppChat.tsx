@@ -1,7 +1,8 @@
 import * as borogove from "borogove";
-import { MenuList, CircularProgress, Tabs, Tab } from "@mui/material";
+import { Alert, MenuList, CircularProgress, Tabs, Tab } from "@mui/material";
 import { Await, useNavigate, useOutletContext } from "react-router";
 import { Suspense, useState, useEffect } from "react";
+import { uuidv7 } from "uuidv7";
 import {
 	Avatar,
 	ChatContainer,
@@ -12,7 +13,57 @@ import {
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { CommandMenuInner } from "./CommandMenu";
 import { CommandSession } from "./CommandSession";
+import { FormTable } from "./Form";
 import { useEffectEvent, ChatExtras } from "../util";
+
+const LogItem = ({
+	form,
+	data,
+}: {
+	form: borogove.FormSection;
+	data: FormData;
+}) => {
+	return (
+		<section>
+			{form.title() && <h1>{form.title()}</h1>}
+			{form instanceof borogove.Form && form.url() && (
+				<a href={form.url() ?? undefined}>{form.url()}</a>
+			)}
+			{form.items().map((item) => (
+				<>
+					{item.text && item.status === "success" && (
+						<Alert severity="success">{item.text}</Alert>
+					)}
+					{item.text && item.status === "info" && (
+						<Alert severity="info">{item.text}</Alert>
+					)}
+					{item.text && item.status === "warn" && (
+						<Alert severity="warning">{item.text}</Alert>
+					)}
+					{item.text && item.status === "error" && (
+						<Alert severity="error">{item.text}</Alert>
+					)}
+					{item.text && !item.status && <p>{item.text}</p>}
+					{item.field && (
+						<div className="field">
+							<label>{item.field.label}</label>
+							<span>
+								{(data.getAll(item.field.name).length > 0
+									? data.getAll(item.field.name)
+									: item.field.value
+								).join("\n")}
+							</span>
+						</div>
+					)}
+					{item.tableHeader && item.tableRows && (
+						<FormTable header={item.tableHeader} rows={item.tableRows} />
+					)}
+					{item.section && <LogItem form={item.section} data={data} />}
+				</>
+			))}
+		</section>
+	);
+};
 
 export const AppChat = () => {
 	const navigate = useNavigate();
@@ -33,12 +84,16 @@ export const AppChat = () => {
 	>([]);
 	const [tabNames, setTabNames] = useState<string[]>([]);
 	const [tabIndex, setTabIndex] = useState(0);
+	const [log, setLog] = useState<
+		{ id: string; form: borogove.Form; data: FormData }[]
+	>([]);
 
 	const newChat = useEffectEvent(() => {
 		setCommandsChatId(activeChat.chatId);
 		setCommands(activeChat.commands());
 
 		const extras = getChatExtras(activeChat.chatId);
+		setLog(extras?.commandLog ?? []);
 		setTabIndex(extras?.tabIndex ?? 0);
 		setTabNames(extras?.tabNames ?? []);
 		const sessions = extras?.commandSessions ?? [];
@@ -71,11 +126,12 @@ export const AppChat = () => {
 		setCommandSessions((existing) => {
 			const idx = existing.length;
 			setTabIndex(idx + 1);
-			session.then((s) =>
+			session.then((s) => {
 				setTabNames((existing) =>
 					existing.map((value, i) => (i === idx ? s.name : value)),
-				),
-			);
+				);
+				if (s.forms[0]) logStep(s.forms[0], new FormData());
+			});
 			return existing.concat([session]);
 		});
 	};
@@ -88,17 +144,26 @@ export const AppChat = () => {
 		if (session === undefined) {
 			setTabIndex(0);
 		} else {
-			session.then((s) =>
+			session.then((s) => {
 				setTabNames((existing) =>
 					existing.map((value, i) => (i === idx ? s.name : value)),
-				),
-			);
+				);
+				if (s.forms[0]) logStep(s.forms[0], new FormData());
+			});
 		}
 		setCommandSessions((existing) =>
 			existing
 				.map((value, i) => (i === idx ? session : value))
 				.filter((v) => !!v),
 		);
+	};
+
+	const logStep = (form: borogove.Form, data: FormData) => {
+		const log = getChatExtras(commandsChatId)?.commandLog ?? [];
+		const id = uuidv7();
+		const commandLog = [{ id, form, data }, ...log];
+		setChatExtras(commandsChatId, { commandLog });
+		setLog(commandLog);
 	};
 
 	return (
@@ -124,6 +189,7 @@ export const AppChat = () => {
 					{commandSessions.map((session, idx) => (
 						<Tab key={idx} label={tabNames[idx]} />
 					))}
+					{log.length > 0 && <Tab label="History" />}
 				</Tabs>
 				{tabIndex === 0 && (
 					<Suspense key={commandsChatId} fallback={<CircularProgress />}>
@@ -137,12 +203,20 @@ export const AppChat = () => {
 						</Await>
 					</Suspense>
 				)}
-				{tabIndex > 0 && (
+				{tabIndex > 0 && tabIndex <= commandSessions.length && (
 					<CommandSession
 						session={commandSessions[tabIndex - 1]}
 						updateSession={updateCommandSession}
+						logStep={logStep}
 						idx={tabIndex - 1}
 					/>
+				)}
+				{tabIndex > commandSessions.length && (
+					<div className="command-log">
+						{log.map(({ id, ...props }) => (
+							<LogItem key={id} {...props} />
+						))}
+					</div>
 				)}
 			</div>
 		</ChatContainer>
