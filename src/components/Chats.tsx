@@ -49,7 +49,7 @@ import {
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
 import { SettingsContext } from "./Settings";
-import { href, showNotification, useEffectEvent, useDrafts } from "../util";
+import { href, showNotification, useEffectEvent, useChatExtras } from "../util";
 
 borogove.Config.relativeHashUri = true;
 
@@ -177,7 +177,7 @@ export const Chats = () => {
 		};
 	}, [client]);
 
-	const { getDraft, setDraft } = useDrafts();
+	const { getChatExtras, setChatExtras } = useChatExtras();
 
 	// Request permissions once the user is logged in and seeing the app
 	useEffect(() => {
@@ -293,9 +293,9 @@ export const Chats = () => {
 
 	const conversationInfo = (c: borogove.Chat) => {
 		let info: string | JSX.Element = c.preview();
-		const draft = getDraft(c.chatId);
-		if (c.chatId !== params.chatId && draft?.text) {
-			info = "Draft: " + draft.text;
+		const extras = getChatExtras(c.chatId);
+		if (c.chatId !== params.chatId && extras?.draftText) {
+			info = "Draft: " + extras.draftText;
 		}
 		if (c.syncing()) {
 			info = `Syncing...`;
@@ -538,7 +538,7 @@ export const Chats = () => {
 										unreadCnt={c.unreadCount()}
 										accessKey={index < 10 ? "" + (index + 1) : undefined}
 										onClick={() => {
-											const scrollTo = getDraft(c.chatId)?.scrollTo;
+											const scrollTo = getChatExtras(c.chatId)?.scrollTo;
 											navigate(
 												href(
 													"./chats/:chatId",
@@ -622,8 +622,8 @@ export const Chats = () => {
 						active: !showSidebar && !showRightSidebar,
 						activeChat,
 						persistence,
-						getDraft,
-						setDraft,
+						getChatExtras,
+						setChatExtras,
 						client,
 						openNotificationsRef,
 						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],

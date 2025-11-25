@@ -55,7 +55,7 @@ import { CallMessage } from "./CallMessage";
 import { CommandMenu } from "./CommandMenu";
 import { CommandSession } from "./CommandSession";
 import { SettingsContext } from "./Settings";
-import { useEffectEvent, Attachment, Draft } from "../util";
+import { useEffectEvent, Attachment, ChatExtras } from "../util";
 
 borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
@@ -76,16 +76,16 @@ export const ChatInner = () => {
 		active,
 		activeChat,
 		client,
-		getDraft,
-		setDraft,
+		getChatExtras,
+		setChatExtras,
 		typingUsers,
 		openNotificationsRef,
 	} = useOutletContext<{
 		active: boolean;
 		activeChat: borogove.Chat;
 		client: borogove.Client;
-		getDraft: (id: string) => Draft;
-		setDraft: (id: string, d: Draft | null) => void;
+		getChatExtras: (id: string) => ChatExtras;
+		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
 		typingUsers: Array<string>;
 		openNotificationsRef: MutableRefObject<Notification[]>;
 	}>();
@@ -97,7 +97,7 @@ export const ChatInner = () => {
 	const [tabIndex, setTabIndex] = useState(0);
 	const [attachments, setAttachments] = useState<Attachment[]>([]);
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
-	const [currentThread, setCurrentThread] = useState<string | null>(null);
+	const [currentThread, setCurrentThread] = useState<string | undefined>();
 	const [editing, setEditing] = useState<string | null>(null);
 	const [replyTo, setReplyTo] = useState<borogove.ChatMessage | null>(null);
 	const [readUpTo, setReadUpTo] = useState<string | null>(null);
@@ -238,30 +238,32 @@ export const ChatInner = () => {
 		setReadUpTo(activeChat.readUpTo());
 		setEditing(null);
 		setReplyTo(null);
-		const draft = getDraft(activeChat.chatId);
-		inputRef.current?.setContents(draft?.delta ?? []);
-		setAttachments(draft?.attachments || []);
-		setCurrentThread(draft?.currentThread);
-		activeChat.setActive(true, draft?.currentThread);
+		const extras = getChatExtras(activeChat.chatId);
+		inputRef.current?.setContents(extras?.draftDelta ?? []);
+		setAttachments(extras?.attachments || []);
+		setCurrentThread(extras?.currentThread);
+		activeChat.setActive(true, extras?.currentThread ?? null);
 		setEditChatName(false);
 		updateInputEmpty();
 	});
 
 	const cleanupConversation = useEffectEvent(() => {
-		const text = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
-		const delta = inputRef.current?.getContents();
+		const draftText = (inputRef.current?.getText() || "").replace(/\s*\n/, "");
+		const draftDelta = inputRef.current?.getContents();
 		// scrollTo isn't really part of the user's draft but it's part of the
 		// user's UI state and is needed in the same places
 		// Use window.location to get any updates that we didn't tell router about
-		const scrollTo = !atBottom && scrollTop.current ? scrollTop.current : null;
-		const hasDraft =
-			text || attachments.length > 0 || currentThread || scrollTo;
-		setDraft(
-			activeChat.chatId,
-			hasDraft ? { text, delta, attachments, currentThread, scrollTo } : null,
-		);
+		const scrollTo =
+			!atBottom && scrollTop.current ? scrollTop.current : undefined;
+		setChatExtras(activeChat.chatId, {
+			draftText,
+			draftDelta,
+			attachments,
+			currentThread,
+			scrollTo,
+		});
 
-		activeChat.setActive(false, currentThread);
+		activeChat.setActive(false, currentThread ?? null);
 	});
 
 	useEffect(() => {
@@ -357,7 +359,7 @@ export const ChatInner = () => {
 
 	const setSelectedThread = (threadId: string | null) => {
 		activeChat.setActive(true, threadId);
-		setCurrentThread(threadId);
+		setCurrentThread(threadId ?? undefined);
 	};
 
 	const avatarClick = (group: Group) => {
@@ -419,7 +421,10 @@ export const ChatInner = () => {
 	}, [location, navigate]);
 
 	const handleChange = () => {
-		activeChat.typing(currentThread, inputRef.current?.getText() ?? null);
+		activeChat.typing(
+			currentThread ?? null,
+			inputRef.current?.getText() ?? null,
+		);
 		updateInputEmpty();
 	};
 
@@ -544,7 +549,7 @@ export const ChatInner = () => {
 			})),
 		);
 		setReplyTo(m.replyToMessage);
-		setCurrentThread(m.threadId);
+		setCurrentThread(m.threadId ?? undefined);
 		setEditing(m.localId);
 		inputRef.current.clipboard.dangerouslyPasteHTML(content);
 		setTimeout(() => {

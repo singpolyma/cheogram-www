@@ -38,21 +38,37 @@ export function useEffectEvent<Args extends unknown[], R>(
 }
 
 export type Attachment = { attachment: borogove.ChatAttachment; uri: string };
-export type Draft = {
-	text?: string;
-	delta?: Delta;
-	attachments?: Attachment[];
-	currentThread: string | null;
-	scrollTo?: string | null;
+export type ChatExtras = {
+	draftText?: string;
+	draftDelta?: Delta;
+	attachments: Attachment[];
+	currentThread?: string;
+	scrollTo?: string;
+};
+
+const emptyExtra = (v: ChatExtras[keyof ChatExtras]) => {
+	if (v === undefined) return true;
+	if (typeof v === "string") return v.length < 1;
+	if (v instanceof Array) return v.length < 1;
+	return true; // Prentend the Delta is empty so if text is we can delete
 };
 
 // We never show this while it is changing so it doesn't need to be reactive
-export const useDrafts = () => {
-	const drafts = useRef<Record<string, Draft | null>>({});
+export const useChatExtras = () => {
+	const extras = useRef<Record<string, ChatExtras | undefined>>({});
 
 	return {
-		getDraft: (id: string) => drafts.current[id],
-		setDraft: (id: string, draft: Draft | null) => (drafts.current[id] = draft),
+		getChatExtras: (id: string) => extras.current[id],
+		setChatExtras: (id: string, update: Partial<ChatExtras>) => {
+			extras.current[id] = {
+				attachments: [],
+				...extras.current[id],
+				...update,
+			};
+			if (Object.values(extras.current[id]).every(emptyExtra)) {
+				delete extras.current[id];
+			}
+		},
 	};
 };
 
