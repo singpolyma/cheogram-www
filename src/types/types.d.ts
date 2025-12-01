@@ -19,6 +19,7 @@ interface ImportMeta {
 
 interface Window {
 	accounts: Record<string, unknown>;
+	bundle: any;
 }
 
 declare module "quill-autoformat";

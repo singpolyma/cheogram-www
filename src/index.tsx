@@ -1,4 +1,4 @@
-import React from "react";
+import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import { About } from "./components/About";
 import { Account } from "./components/Account";
@@ -16,6 +16,7 @@ import { NuqsAdapter } from "nuqs/adapters/react-router/v7";
 import { SearchMessages } from "./components/SearchMessages";
 import { Settings } from "./components/Settings";
 import { ThemeProvider as MuiThemeProvider, createTheme } from "@mui/material";
+import "./ext";
 import "~build/console";
 
 const muiTheme = createTheme({
@@ -32,7 +33,7 @@ const muiTheme = createTheme({
 
 const root = ReactDOM.createRoot(document.getElementById("root")!);
 root.render(
-	<React.StrictMode>
+	<StrictMode>
 		<MuiThemeProvider theme={muiTheme}>
 			<ConfirmDialog />
 			<NuqsAdapter defaultOptions={{ shallow: false }}>
@@ -65,7 +66,7 @@ root.render(
 				</BrowserRouter>
 			</NuqsAdapter>
 		</MuiThemeProvider>
-	</React.StrictMode>,
+	</StrictMode>,
 );
 
 if (navigator.serviceWorker) {
