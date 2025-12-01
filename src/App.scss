@@ -235,8 +235,13 @@ html,
 	}
 
 	> .MuiList-root {
-		overflow: auto;
+		overflow-x: hidden;
+		overflow-y: auto;
 		max-width: 100%;
+
+		li.MuiMenuItem-root {
+			white-space: normal;
+		}
 	}
 
 	.command-log {
