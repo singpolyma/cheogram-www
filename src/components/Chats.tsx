@@ -75,10 +75,12 @@ export const Chats = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [searchQ, setSearchQ] = useQueryState("q");
-	const { persistence, client, logout } = useOutletContext<{
+	const { persistence, client, logout, status, setStatus } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
 		logout: (completely: boolean) => void;
+		status: string;
+		setStatus: (status: string) => void;
 	}>();
 	const { audibleNotifications, messageRequests } = useContext(SettingsContext);
 
@@ -738,6 +740,8 @@ export const Chats = () => {
 						getChatExtras,
 						setChatExtras,
 						client,
+						status,
+						setStatus,
 						openNotificationsRef,
 						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
 					}}

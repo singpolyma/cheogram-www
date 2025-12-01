@@ -26,7 +26,11 @@ export const Home = () => {
 	} else if (Object.keys(accounts).length < 1) {
 		return <Navigate to="/login" />;
 	} else {
-		const accountId = initialSelectedAccount || Object.keys(accounts)[0];
+		const accountId =
+			initialSelectedAccount &&
+			Object.keys(accounts).includes(initialSelectedAccount || "")
+				? initialSelectedAccount
+				: Object.keys(accounts)[0];
 		return <Navigate to={href("/accounts/:accountId", { accountId })} />;
 	}
 };

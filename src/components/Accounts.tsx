@@ -1,5 +1,6 @@
 import {
 	NavLink,
+	Navigate,
 	href,
 	Outlet,
 	useOutletContext,
@@ -126,6 +127,7 @@ export const Accounts = () => {
 			await sub.unsubscribe(); // TODO: this isn't per account...
 		}
 
+		persistence.set("ui#selectedAccount", null);
 		const newAccounts = { ...accounts };
 		delete newAccounts[params.accountId];
 		setAccounts(newAccounts);
@@ -141,6 +143,10 @@ export const Accounts = () => {
 			[params.accountId]: { ...accounts[params.accountId], status },
 		});
 	};
+
+	if (!account?.client && params.chatId) {
+		return <Navigate to="/" />;
+	}
 
 	return (
 		<>
