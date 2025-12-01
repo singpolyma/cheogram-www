@@ -51,7 +51,15 @@ const LogItem = ({
 								{(data.getAll(item.field.name).length > 0
 									? data.getAll(item.field.name)
 									: item.field.value
-								).join("\n")}
+								).map((v, idx) =>
+									item.field?.datatype === "xs:anyURI" ? (
+										<a key={idx} href={"" + v}>
+											{"" + v}
+										</a>
+									) : (
+										<span key={idx}>{"" + v}</span>
+									),
+								)}
 							</span>
 						</div>
 					)}
