@@ -168,7 +168,7 @@ export const Login = () => {
 				{!account || needAuth ? (
 					<button>{account ? "Login" : "Next"}</button>
 				) : (
-					<CircularProgress />
+					<CircularProgress color="secondary" />
 				)}
 				{!account && (
 					<Link to="/register?with=jabber.fr">Don&#39;t have an account?</Link>
