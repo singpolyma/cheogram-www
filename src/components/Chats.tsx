@@ -195,7 +195,7 @@ export const Chats = () => {
 		};
 	}, [client]);
 
-	const { getChatExtras, setChatExtras } = useChatExtras();
+	const { getChatExtras, setChatExtras } = useChatExtras(client.accountId());
 
 	// Request permissions once the user is logged in and seeing the app
 	useEffect(() => {

@@ -58,23 +58,24 @@ const emptyExtra = (v: ChatExtras[keyof ChatExtras]) => {
 };
 
 // We never show this while it is changing so it doesn't need to be reactive
-export const useChatExtras = () => {
+export const useChatExtras = (accountId: string) => {
 	const extras = useRef<Record<string, ChatExtras | undefined>>({});
 
 	return {
-		getChatExtras: (id: string) => extras.current[id],
+		getChatExtras: (id: string) => extras.current[`${accountId}\x00${id}`],
 		setChatExtras: (id: string, update: Partial<ChatExtras>) => {
-			extras.current[id] = {
+			const fullId = `${accountId}\x00${id}`;
+			extras.current[fullId] = {
 				attachments: [],
 				tabIndex: 0,
 				tabNames: [],
 				commandSessions: [],
 				commandLog: [],
-				...extras.current[id],
+				...extras.current[fullId],
 				...update,
 			};
-			if (Object.values(extras.current[id]).every(emptyExtra)) {
-				delete extras.current[id];
+			if (Object.values(extras.current[fullId]).every(emptyExtra)) {
+				delete extras.current[fullId];
 			}
 		},
 	};
