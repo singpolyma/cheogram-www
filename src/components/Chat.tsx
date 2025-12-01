@@ -854,7 +854,7 @@ export const ChatInner = () => {
 									variant="middle"
 									textAlign="center"
 								>
-									you&#39;ve read up to this point
+									New messages
 								</Divider>
 							);
 						} else {
