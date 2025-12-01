@@ -132,3 +132,28 @@ export const showNotification = async (
 		return notif;
 	}
 };
+
+const negatedScriptRegex = {
+	Latn: /(?=\p{L})\P{Script=Latin}/u,
+	Cyrl: /(?=\p{L})\P{Script=Cyrillic}/u,
+	Arab: /(?=\p{L})\P{Script=Arabic}/u,
+	Hans: /(?=\p{L})\P{Script=Han}/u,
+	Hant: /(?=\p{L})\P{Script=Han}/u,
+	Jpan: /(?=\p{L})[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+	Kore: /(?=\p{L})[^\p{Script=Hangul}\p{Script=Han}]/u,
+	Deva: /(?=\p{L})\P{Script=Devanagari}/u,
+	Guru: /(?=\p{L})\P{Script=Gurmukhi}/u,
+	Ethi: /(?=\p{L})\P{Script=Ethiopic}/u,
+	Hebr: /(?=\p{L})\P{Script=Hebrew}/u,
+	Grek: /(?=\p{L})\P{Script=Greek}/u,
+};
+
+export const badScript = (s: string) => {
+	for (const lang of navigator.languages) {
+		const script = (new Intl.Locale(lang).maximize().script ??
+			"Latn") as keyof typeof negatedScriptRegex;
+		if (!negatedScriptRegex[script].test(s)) return false;
+	}
+
+	return true;
+};

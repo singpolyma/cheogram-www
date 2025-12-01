@@ -1,17 +1,26 @@
 import * as borogove from "borogove";
 import { createContext, useContext } from "react";
 import { useOutletContext } from "react-router";
-import { Switch, FormControlLabel } from "@mui/material";
+import {
+	FormLabel,
+	FormControl,
+	RadioGroup,
+	Radio,
+	Switch,
+	FormControlLabel,
+} from "@mui/material";
 
 export type SettingsData = {
 	enterIsSend: boolean;
 	richTextToolbar: boolean;
 	audibleNotifications: boolean;
+	messageRequests: "invites" | "spam" | "strangers";
 };
 export const SettingsContext = createContext<SettingsData>({
 	enterIsSend: true,
 	richTextToolbar: false,
 	audibleNotifications: false,
+	messageRequests: "spam",
 });
 
 export const Settings = () => {
@@ -20,7 +29,12 @@ export const Settings = () => {
 		setSettings: (x: SettingsData) => void;
 	}>();
 	const settings = useContext(SettingsContext);
-	const { audibleNotifications, enterIsSend, richTextToolbar } = settings;
+	const {
+		audibleNotifications,
+		enterIsSend,
+		richTextToolbar,
+		messageRequests,
+	} = settings;
 
 	return (
 		<section>
@@ -75,6 +89,39 @@ export const Settings = () => {
 				}
 				label="Audible notifications"
 			/>
+
+			<FormControl>
+				<FormLabel>Hide chats in Message Requests area</FormLabel>
+				<RadioGroup
+					value={messageRequests}
+					onChange={(e) => {
+						persistence.set("config#messageRequests", e.target.value);
+						setSettings({
+							...settings,
+							messageRequests: e.target.value as
+								| "invites"
+								| "spam"
+								| "strangers",
+						});
+					}}
+				>
+					<FormControlLabel
+						value="invites"
+						control={<Radio />}
+						label="Invites Only"
+					/>
+					<FormControlLabel
+						value="spam"
+						control={<Radio />}
+						label="Invites & Suspected SPAM"
+					/>
+					<FormControlLabel
+						value="strangers"
+						control={<Radio />}
+						label="Messages from Strangers"
+					/>
+				</RadioGroup>
+			</FormControl>
 		</section>
 	);
 };

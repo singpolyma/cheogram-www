@@ -161,6 +161,8 @@ const initialP = (async () => {
 				"" + (await persistence.get("config#richTextToolbar")) === "true",
 			audibleNotifications:
 				"" + (await persistence.get("config#audibleNotifications")) === "true",
+			messageRequests:
+				(await persistence.get("config#messageRequests")) ?? "spam",
 		},
 	};
 })();

@@ -41,6 +41,9 @@ $main-container-sidebar-right-max-width: 22em;
 	--color-secondary: #{$color-secondary};
 	--color-secondary-light: #{$color-secondary-light};
 	--color-secondary-dark: #{$color-secondary-dark};
+	--color-on-secondary: #1e0038;
+	--color-danger: rgb(211, 47, 47);
+	--color-on-danger: #fff;
 	--default-border-color: #{rgba-to-rgb(
 			rgba(scale-color($color-primary-dark, $saturation: -55%), 0.4),
 			#fff
@@ -202,6 +205,33 @@ html,
 	[data-virtuoso-scroller] {
 		margin-bottom: 2em;
 		flex: 1;
+	}
+
+	.invite-approve {
+		flex: 2;
+		text-align: center;
+
+		.cs-button {
+			background: var(--color-danger);
+			color: var(--color-on-danger);
+			padding: 0.5em 1em;
+			border-radius: 10em;
+
+			&:first-of-type {
+				color: var(--color-on-secondary);
+				background: var(--color-secondary-dark);
+			}
+
+			&.spam {
+				background: transparent;
+				border: 1px solid var(--color-danger);
+				color: var(--color-text);
+			}
+		}
+
+		p {
+			opacity: 0.7;
+		}
 	}
 
 	> .MuiList-root {
@@ -463,7 +493,7 @@ html,
 		}
 
 		button {
-			color: #1e0038;
+			color: var(--color-on-secondary);
 			background: var(--color-secondary-dark);
 			border: 1px solid transparent;
 			margin-left: 1em;
@@ -927,6 +957,23 @@ section.cs-message {
 		align-items: center;
 		justify-content: center;
 		margin-top: 1.5em;
+	}
+}
+
+button.MuiFab-root {
+	position: absolute;
+	bottom: 1em;
+	left: 50%;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	text-transform: none;
+
+	.MuiChip-root {
+		margin-right: 0.5em;
+	}
+
+	svg {
+		margin-left: 0.5em;
 	}
 }
 

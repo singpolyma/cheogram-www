@@ -69,7 +69,8 @@ type Group = {
 };
 
 export const ChatInner = () => {
-	const { enterIsSend, richTextToolbar } = useContext(SettingsContext);
+	const { enterIsSend, richTextToolbar, messageRequests } =
+		useContext(SettingsContext);
 	const navigate = useNavigate();
 	const location = useLocation();
 	const {
@@ -77,17 +78,19 @@ export const ChatInner = () => {
 		activeChat,
 		client,
 		getChatExtras,
+		isInvite,
+		openNotificationsRef,
 		setChatExtras,
 		typingUsers,
-		openNotificationsRef,
 	} = useOutletContext<{
 		active: boolean;
 		activeChat: borogove.Chat;
 		client: borogove.Client;
 		getChatExtras: (id: string) => ChatExtras | undefined;
+		isInvite: boolean;
+		openNotificationsRef: MutableRefObject<Notification[]>;
 		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
 		typingUsers: Array<string>;
-		openNotificationsRef: MutableRefObject<Notification[]>;
 	}>();
 
 	const [commandSessions, setCommandSessions] = useState<
@@ -175,6 +178,11 @@ export const ChatInner = () => {
 	const [atBottom, setAtBottom] = useState(
 		!hashIndex || groups.length - hashIndex < 2,
 	);
+
+	const isGroupChat =
+		activeChat.getParticipants().length > 2 ||
+		activeChat instanceof borogove.Channel;
+	const invitedBy = activeChat.invitedBy();
 
 	const clearAttachments = () => {
 		for (const attachment of attachments) {
@@ -752,11 +760,13 @@ export const ChatInner = () => {
 					)}
 				</ConversationHeader.Content>
 				<ConversationHeader.Actions>
-					<Button
-						title="Edit chat name"
-						icon={<FontAwesomeIcon icon={faPencil} />}
-						onClick={() => setEditChatName(true)}
-					/>
+					{!isInvite && (
+						<Button
+							title="Edit chat name"
+							icon={<FontAwesomeIcon icon={faPencil} />}
+							onClick={() => setEditChatName(true)}
+						/>
+					)}
 					{!activeChat.isTrusted() && (
 						<AddUserButton
 							title="Trust this chat"
@@ -852,7 +862,7 @@ export const ChatInner = () => {
 									direction={g.incoming ? "incoming" : "outgoing"}
 									sender={g.senderId}
 								>
-									{(activeChat.getParticipants().length > 2 ||
+									{(isGroupChat ||
 										(g.senderId !== activeChat.chatId && g.incoming)) && (
 										<AvatarWithPlaceholder
 											as={Avatar}
@@ -930,9 +940,57 @@ export const ChatInner = () => {
 						/>
 					</>
 				)}
+				{isInvite && (
+					<div className="invite-approve">
+						{invitedBy && <p>Invited by {invitedBy.displayName}</p>}
+						{(isGroupChat || messageRequests === "strangers") && (
+							<Button
+								border
+								onClick={() => {
+									activeChat.setTrusted(true);
+									activeChat.bookmark();
+								}}
+							>
+								{isGroupChat ? "Join" : "Approve"}
+							</Button>
+						)}
+						{messageRequests !== "strangers" && !isGroupChat && (
+							<Button border onClick={() => activeChat.bookmark()}>
+								Accept
+							</Button>
+						)}
+						{isGroupChat && activeChat.uiState === borogove.UiState.Invited && (
+							<Button border onClick={() => activeChat.close()}>
+								Decline
+							</Button>
+						)}
+						<Button border onClick={() => activeChat.block()}>
+							Block{" "}
+							{isGroupChat &&
+								activeChat.uiState === borogove.UiState.Invited &&
+								"Inviter"}
+						</Button>
+						<Button
+							border
+							className="spam"
+							onClick={() => activeChat.block(true, activeChat.lastMessage)}
+						>
+							Report SPAM
+						</Button>
+						<p>
+							{isGroupChat
+								? "Join"
+								: messageRequests === "strangers"
+									? "Approve"
+									: "Accept"}{" "}
+							to continue chatting. If blocked, the contact will not be able to
+							reach you.
+						</p>
+					</div>
+				)}
 			</div>
 
-			{tabIndex === 0 && (
+			{tabIndex === 0 && !isInvite && (
 				<div as={MessageInput} id="message-input-root">
 					{replyTo && (
 						<div className="reply">

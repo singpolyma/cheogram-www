@@ -1,7 +1,16 @@
 import * as borogove from "borogove";
 import Fuse from "fuse.js";
-import useMediaQuery from "@mui/material/useMediaQuery";
-import { Menu, MenuItem, Dialog, ListItemIcon, Tabs, Tab } from "@mui/material";
+import {
+	Chip,
+	Fab,
+	Menu,
+	MenuItem,
+	Dialog,
+	ListItemIcon,
+	Tabs,
+	Tab,
+	useMediaQuery,
+} from "@mui/material";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
 import { Virtuoso } from "react-virtuoso";
 import { useDebounce } from "usehooks-ts";
@@ -36,6 +45,7 @@ import {
 	Search,
 } from "@chatscope/chat-ui-kit-react";
 import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
+import ArrowForward from "@mui/icons-material/ArrowForward";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPencil,
@@ -49,7 +59,13 @@ import {
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { confirmDialog } from "./ConfirmDialog";
 import { SettingsContext } from "./Settings";
-import { href, showNotification, useEffectEvent, useChatExtras } from "../util";
+import {
+	href,
+	showNotification,
+	useEffectEvent,
+	useChatExtras,
+	badScript,
+} from "../util";
 
 borogove.Config.relativeHashUri = true;
 
@@ -64,7 +80,7 @@ export const Chats = () => {
 		client: borogove.Client;
 		logout: (completely: boolean) => void;
 	}>();
-	const { audibleNotifications } = useContext(SettingsContext);
+	const { audibleNotifications, messageRequests } = useContext(SettingsContext);
 
 	const showSidebar = !params.chatId;
 	const showRightSidebar = location.pathname.endsWith("/details");
@@ -318,7 +334,7 @@ export const Chats = () => {
 		};
 	};
 
-	const conversationSearch = new Fuse<borogove.Chat>(chats, {
+	const chatSearch = new Fuse<borogove.Chat>(chats, {
 		useExtendedSearch: true,
 		keys: [
 			{
@@ -343,20 +359,38 @@ export const Chats = () => {
 		searchChats();
 	}, [debouncedSearch]);
 
-	const renderConversations: Array<
-		{ item: borogove.Chat } | borogove.AvailableChat
-	> = searchQ
-		? (searchQ === availableChats.q
-				? availableChats.chats.filter(
-						(result) => !chats.find((c) => c.chatId === result.chatId),
-					)
-				: ([] as Array<Fuse.FuseResult<borogove.Chat> | borogove.AvailableChat>)
-			).concat(conversationSearch.search(searchQ))
-		: chats.map((c) => ({ item: c }));
+	const filteredChats = searchQ
+		? chatSearch.search(searchQ).map((r) => r.item)
+		: chats;
 
-	const apps = (
-		searchQ ? conversationSearch.search(searchQ).map((r) => r.item) : chats
-	).filter((c) => c.isApp());
+	const isInvite = (c: borogove.Chat) => {
+		if (c.uiState === borogove.UiState.Invited) return true;
+		if (messageRequests === "strangers") return !c.isTrusted();
+		if (messageRequests === "spam" && c.lastMessage?.text) {
+			if (c.isTrusted() || c.isBookmarked) return false;
+			return badScript(c.lastMessage.text);
+		}
+		return false;
+	};
+	const activeChatIsInvite = activeChat ? isInvite(activeChat) : false;
+
+	const renderConversations: Array<borogove.Chat | borogove.AvailableChat> = (
+		searchQ && searchQ === availableChats.q
+			? availableChats.chats.filter(
+					(result) => !chats.find((c) => c.chatId === result.chatId),
+				)
+			: ([] as Array<borogove.Chat | borogove.AvailableChat>)
+	).concat(filteredChats.filter((c) => !isInvite(c)));
+
+	const apps = filteredChats.filter((c) => c.isApp());
+	const invites = filteredChats.filter((c) => isInvite(c));
+
+	useEffect(() => {
+		setTimeout(() => {
+			if (invites.length < 1 && tabIndex > 1) setTabIndex(0);
+			if (apps.length < 1 && invites.length < 1) setTabIndex(0);
+		}, 0);
+	}, [apps, invites, tabIndex]);
 
 	return (
 		<MainContainer responsive>
@@ -417,14 +451,15 @@ export const Chats = () => {
 					onChange={(q) => setSearchQ(q || null)}
 					onClearClick={() => setSearchQ(null)}
 				/>
-				{apps.length > 0 && (
+				{(apps.length > 0 || invites.length > 0) && (
 					<Tabs
 						value={tabIndex}
 						variant="fullWidth"
 						onChange={(e, idx) => setTabIndex(idx)}
 					>
 						<Tab label="Messages" />
-						<Tab label="Apps" />
+						{apps.length > 0 && <Tab label="Apps" />}
+						{invites.length > 0 && <Tab label="Requests" />}
 					</Tabs>
 				)}
 				{tabIndex === 0 && (
@@ -469,7 +504,7 @@ export const Chats = () => {
 							totalCount={renderConversations.length}
 							itemContent={(index) => {
 								const result = renderConversations[index];
-								if (!("item" in result)) {
+								if (result instanceof borogove.AvailableChat) {
 									return (
 										<Conversation
 											key={result.chatId}
@@ -524,7 +559,7 @@ export const Chats = () => {
 									);
 								}
 
-								const c: borogove.Chat = result.item;
+								const c: borogove.Chat = result;
 
 								// Helper for getting the data of the first participant
 								const info = conversationInfo(c);
@@ -537,6 +572,12 @@ export const Chats = () => {
 										active={params.chatId === c.chatId}
 										unreadCnt={c.unreadCount()}
 										accessKey={index < 10 ? "" + (index + 1) : undefined}
+										style={
+											invites.length > 0 &&
+											index >= renderConversations.length - 1
+												? { paddingBottom: "5em" }
+												: {}
+										}
 										onClick={() => {
 											const scrollTo = getChatExtras(c.chatId)?.scrollTo;
 											navigate(
@@ -573,9 +614,19 @@ export const Chats = () => {
 								);
 							}}
 						/>
+						{invites.length > 0 && (
+							<Fab
+								color="secondary"
+								variant="extended"
+								onClick={() => setTabIndex(apps.length > 0 ? 2 : 1)}
+							>
+								<Chip label={invites.length} /> Message requests{" "}
+								<ArrowForward />
+							</Fab>
+						)}
 					</>
 				)}
-				{tabIndex === 1 && (
+				{apps.length > 0 && tabIndex === 1 && (
 					<Virtuoso
 						totalCount={apps.length}
 						itemContent={(index) => {
@@ -610,6 +661,67 @@ export const Chats = () => {
 						}}
 					/>
 				)}
+				{((apps.length > 0 && tabIndex === 2) ||
+					(apps.length < 1 && tabIndex == 1)) && (
+					<>
+						<Virtuoso
+							totalCount={invites.length}
+							itemContent={(index) => {
+								const c: borogove.Chat = invites[index];
+
+								// Helper for getting the data of the first participant
+								const info = conversationInfo(c);
+
+								return (
+									<Conversation
+										key={c.chatId}
+										name={info.fn}
+										active={params.chatId === c.chatId}
+										style={
+											index >= invites.length - 1
+												? { paddingBottom: "5em" }
+												: {}
+										}
+										onClick={() => {
+											navigate(
+												href(
+													"./chats/:chatId",
+													{ chatId: c.chatId },
+													searchParams,
+												),
+											);
+										}}
+									>
+										<AvatarWithPlaceholder
+											as={Avatar}
+											photoUri={info.photo}
+											placeholderUri={info.placeholder}
+											displayName={info.fn}
+										/>
+									</Conversation>
+								);
+							}}
+						/>
+						<Fab
+							color="error"
+							variant="extended"
+							onClick={() => {
+								confirmDialog({
+									message:
+										"Do you want to report every message request as SPAM?",
+									accept: () => {
+										for (const invite of invites) {
+											invite.block(true, invite.lastMessage);
+										}
+									},
+									reject: () => {},
+								});
+							}}
+						>
+							Report all as SPAM
+						</Fab>
+					</>
+				)}
 			</Sidebar>
 
 			{params.chatId && !activeChat ? (
@@ -620,6 +732,7 @@ export const Chats = () => {
 				<Outlet
 					context={{
 						active: !showSidebar && !showRightSidebar,
+						isInvite: activeChatIsInvite,
 						activeChat,
 						persistence,
 						getChatExtras,
@@ -716,13 +829,11 @@ export const Chats = () => {
 							<Button onClick={() => activeChat.unblock(true)}>Unblock</Button>
 						)}
 						{!activeChat.isBlocked && (
-							<Button onClick={() => activeChat.block(null, true)}>
-								Block
-							</Button>
+							<Button onClick={() => activeChat.block()}>Block</Button>
 						)}
 						{!activeChat.isBlocked && (
 							<Button
-								onClick={() => activeChat.block(activeChat.lastMessage, true)}
+								onClick={() => activeChat.block(true, activeChat.lastMessage)}
 							>
 								Report Spam
 							</Button>
