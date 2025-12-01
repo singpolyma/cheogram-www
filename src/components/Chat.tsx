@@ -217,6 +217,8 @@ export const ChatInner = () => {
 				lastMessage.serverId || lastMessage.localId,
 				lastMessage.timestamp,
 			);
+			if (newMessages.length < 1) return;
+
 			setMessages([...messages, ...newMessages]);
 		}
 	};
