@@ -514,6 +514,16 @@ html,
 	}
 }
 
+.cs-conversation__operations:not(.cs-conversation__operations--visible) {
+	display: none;
+}
+
+.cs-conversation:hover {
+	.cs-conversation__operations:not(.cs-conversation__operations--visible) {
+		display: flex;
+	}
+}
+
 .cs-conversation__info {
 	min-height: 1.5em;
 }
