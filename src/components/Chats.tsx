@@ -132,6 +132,8 @@ export const Chats = () => {
 		}
 	}
 
+	const activeInTab = useRef<{ messages?: string; apps?: string }>({});
+
 	const openNotificationsRef = useRef([] as Notification[]);
 	const notificationEvent = useEffectEvent((message: borogove.ChatMessage) => {
 		(async () => {
@@ -457,7 +459,41 @@ export const Chats = () => {
 					<Tabs
 						value={tabIndex}
 						variant="fullWidth"
-						onChange={(e, idx) => setTabIndex(idx)}
+						onChange={(e, idx) => {
+							if (tabIndex === 0) {
+								activeInTab.current.messages = activeChat?.chatId;
+							}
+							if (tabIndex === 1 && activeChat?.isApp()) {
+								activeInTab.current.apps = activeChat?.chatId;
+							}
+
+							setTabIndex(idx);
+
+							if (idx === 0 && activeInTab.current.messages) {
+								navigate(
+									href(
+										"/accounts/:accountId/chats/:chatId",
+										{
+											accountId: client.accountId(),
+											chatId: activeInTab.current.messages,
+										},
+										searchParams,
+									),
+								);
+							}
+							if (idx === 1 && activeInTab.current.apps) {
+								navigate(
+									href(
+										"/accounts/:accountId/apps/:chatId",
+										{
+											accountId: client.accountId(),
+											chatId: activeInTab.current.apps,
+										},
+										searchParams,
+									),
+								);
+							}
+						}}
 					>
 						<Tab label="Messages" />
 						{apps.length > 0 && <Tab label="Apps" />}
