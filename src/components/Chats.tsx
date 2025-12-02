@@ -11,6 +11,7 @@ import {
 	Tab,
 	useMediaQuery,
 } from "@mui/material";
+import UnsplashPicker, { InsertIntoApplicationUploader } from "unsplash-react";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
 import { Virtuoso } from "react-virtuoso";
 import { useDebounce } from "usehooks-ts";
@@ -133,6 +134,7 @@ export const Chats = () => {
 	}
 
 	const activeInTab = useRef<{ messages?: string; apps?: string }>({});
+	const [wallpaper, setWallpaper] = useState<string | undefined>();
 
 	const openNotificationsRef = useRef([] as Notification[]);
 	const notificationEvent = useEffectEvent((message: borogove.ChatMessage) => {
@@ -252,6 +254,7 @@ export const Chats = () => {
 	const [tabIndex, setTabIndex] = useState(
 		location.pathname.match(/\/apps[/$]/) ? 1 : 0,
 	);
+	const [showChooseBackground, setShowChooseBackground] = useState(false);
 	const [scanQRCode, setScanQRCode] = useState(false);
 	const [qrStatus, setQRStatus] = useState("Loading camera...");
 	const qrDecodeTimeout = useRef<number | null>(null);
@@ -779,6 +782,7 @@ export const Chats = () => {
 						status,
 						setStatus,
 						openNotificationsRef,
+						wallpaper,
 						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
 					}}
 				/>
@@ -878,6 +882,9 @@ export const Chats = () => {
 								Report Spam
 							</Button>
 						)}
+						<Button onClick={() => setShowChooseBackground(true)}>
+							Set Background
+						</Button>
 
 						{activeChat.getParticipants().length > 2 && (
 							<>
@@ -897,6 +904,39 @@ export const Chats = () => {
 					</section>
 				</Sidebar>
 			)}
+
+			<Dialog
+				open={showChooseBackground}
+				onClose={() => setShowChooseBackground(false)}
+				fullWidth={true}
+			>
+				<div
+					style={{
+						height:
+							window.innerWidth < 600
+								? (window.innerWidth * 4) / 3 + "px"
+								: "700px",
+						maxHeight: "80vh",
+						overflowY: "auto",
+					}}
+				>
+					<UnsplashPicker
+						applicationName={import.meta.env.VITE_APP_TITLE}
+						accessKey={import.meta.env.VITE_UNSPLASH_ACCESS_KEY}
+						preferredSize={{ width: screen.width, height: screen.height }}
+						Uploader={InsertIntoApplicationUploader}
+						defaultSearch="illustration abstract texture"
+						onFinishedUploading={(inurl) => {
+							const url =
+								inurl.replace(/(?:fm|crop|cs|q)=[^&]+&?/g, "") +
+								"&auto=format&fit=crop&crop=entropy&q=70";
+							persistence.set(`ui#wallpaper/${activeChat?.chatId}`, url);
+							setWallpaper(url);
+							setShowChooseBackground(false);
+						}}
+					/>
+				</div>
+			</Dialog>
 
 			<Dialog
 				open={scanQRCode}

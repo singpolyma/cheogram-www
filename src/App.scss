@@ -207,6 +207,13 @@ html,
 		flex: 1;
 	}
 
+	> .MuiTabs-root,
+	.invite-approve,
+	> .MuiList-root,
+	.command-session {
+		background: var(--default-bg-color);
+	}
+
 	.invite-approve {
 		flex: 2;
 		text-align: center;
@@ -396,6 +403,12 @@ html,
 		bottom: 1rem;
 		transition: opacity 0.5s ease-in-out;
 		z-index: 100;
+		border-radius: 100%;
+		background: color-mix(
+			in srgb,
+			var(--default-bg-color) 50%,
+			transparent 50%
+		);
 	}
 
 	.jump-to-bottom.visible {

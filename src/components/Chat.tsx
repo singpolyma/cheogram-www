@@ -80,8 +80,10 @@ export const ChatInner = () => {
 		getChatExtras,
 		isInvite,
 		openNotificationsRef,
+		persistence,
 		setChatExtras,
 		typingUsers,
+		wallpaper,
 	} = useOutletContext<{
 		active: boolean;
 		activeChat: borogove.Chat;
@@ -89,8 +91,10 @@ export const ChatInner = () => {
 		getChatExtras: (id: string) => ChatExtras | undefined;
 		isInvite: boolean;
 		openNotificationsRef: MutableRefObject<Notification[]>;
+		persistence: borogove.persistence.KeyValueStore;
 		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
 		typingUsers: Array<string>;
+		wallpaper: string | undefined;
 	}>();
 
 	const [commandSessions, setCommandSessions] = useState<
@@ -107,6 +111,7 @@ export const ChatInner = () => {
 	const [editChatName, setEditChatName] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
 	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
+	const [theWallpaper, setTheWallpaper] = useState<string | undefined>();
 	const scrollTop = useRef<string | null>(null);
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef<HTMLDivElement | null>(null);
@@ -300,6 +305,12 @@ export const ChatInner = () => {
 			cleanupConversation();
 		};
 	}, [activeChat.chatId]);
+
+	useEffect(() => {
+		persistence
+			.get(`ui#wallpaper/${activeChat?.chatId}`)
+			.then((url) => setTheWallpaper(url ?? undefined));
+	}, [activeChat.chatId, wallpaper, persistence]);
 
 	useEffect(() => {
 		if (inputRef.current) {
@@ -813,6 +824,11 @@ export const ChatInner = () => {
 				as={MessageList}
 				className="cs-message-list"
 				ref={messageListContainer}
+				style={{
+					background: theWallpaper
+						? `url(${theWallpaper}) center / cover no-repeat`
+						: "inherit",
+				}}
 			>
 				{commandSessions.length > 0 && (
 					<Tabs
