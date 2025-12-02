@@ -8,14 +8,12 @@ import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import {
-	Await,
 	useNavigate,
 	useLocation,
 	useOutletContext,
 	useAsyncValue,
 } from "react-router";
 import {
-	Suspense,
 	useState,
 	useEffect,
 	useRef,
@@ -49,6 +47,7 @@ import {
 
 import SpoolIcon from "../spool.svg?react";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { AwaitOnce } from "./AwaitOnce";
 import { MessageBubble } from "./MessageBubble";
 import { MessageMenuInChat } from "./MessageMenuInChat";
 import { CallMessage } from "./CallMessage";
@@ -1124,17 +1123,14 @@ export const ChatInner = () => {
 	);
 };
 
-let messagesChatId: string | undefined = undefined;
-let messagesOuter = Promise.resolve([] as borogove.ChatMessage[]);
 export const Chat = () => {
 	const { activeChat } = useOutletContext<{ activeChat: borogove.Chat }>();
 
-	let messages = messagesOuter;
-	if (messagesChatId !== activeChat.chatId) {
+	const getMessages = () => {
 		const messageId = location.hash.startsWith("#message:")
 			? location.hash.slice(9)
 			: null;
-		messages = messageId
+		return messageId
 			? activeChat
 					.getMessagesAround(messageId, null)
 					.then((around) =>
@@ -1143,19 +1139,15 @@ export const Chat = () => {
 							: activeChat.getMessagesBefore(null, null),
 					)
 			: activeChat.getMessagesBefore(null, null);
-	}
-
-	useEffect(() => {
-		// Store in an effect because we cannot store during render by the rules
-		messagesChatId = activeChat.chatId;
-		messagesOuter = messages;
-	}, [messages, activeChat.chatId]);
+	};
 
 	return (
-		<Suspense key={activeChat.chatId} fallback={<CircularProgress />}>
-			<Await resolve={messages}>
-				<ChatInner />
-			</Await>
-		</Suspense>
+		<AwaitOnce
+			key={activeChat.chatId}
+			fallback={<CircularProgress />}
+			resolve={getMessages}
+		>
+			<ChatInner />
+		</AwaitOnce>
 	);
 };
