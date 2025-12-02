@@ -62,6 +62,7 @@ export const MessageMenuInChat = ({
 	return (
 		<Message.Header className={menu ? "active" : ""} {...rest}>
 			<Button
+				aria-haspopup="menu"
 				title="Open message menu"
 				icon={<FontAwesomeIcon icon={faSquareCaretDown} />}
 				onClick={(e) => setMenu(e.currentTarget)}

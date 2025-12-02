@@ -56,6 +56,7 @@ export const CommandMenu = ({
 	return (
 		<>
 			<Button
+				aria-haspopup="menu"
 				border
 				icon={<FontAwesomeIcon icon={faBars} />}
 				onClick={(e) => {
