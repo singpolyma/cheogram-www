@@ -816,7 +816,11 @@ export const Chats = () => {
 			)}
 
 			{activeChat && (
-				<Sidebar position="right" className={showRightSidebar ? "active" : ""}>
+				<Sidebar
+					position="right"
+					scrollable={false}
+					className={showRightSidebar ? "active" : ""}
+				>
 					<Button
 						icon={<FontAwesomeIcon icon={faXmark} />}
 						onClick={() =>
@@ -917,15 +921,25 @@ export const Chats = () => {
 						{activeChat.getParticipants().length > 2 && (
 							<>
 								<h3>Members</h3>
-								<ul>
+								<ul className="participants">
 									{activeChat
 										.getParticipants()
 										.sort()
-										.map((p) => (
-											<li key={`participant-${p}`}>
-												{activeChat.getParticipantDetails(p).displayName}
-											</li>
-										))}
+										.map((p) => {
+											const details = activeChat.getParticipantDetails(p);
+											return (
+												<li key={`participant-${p}`}>
+													<AvatarWithPlaceholder
+														as={Avatar}
+														photoUri={details.photoUri}
+														placeholderUri={details.placeholderUri}
+														displayName={details.displayName}
+														size="sm"
+													/>
+													{details.displayName}
+												</li>
+											);
+										})}
 								</ul>
 							</>
 						)}

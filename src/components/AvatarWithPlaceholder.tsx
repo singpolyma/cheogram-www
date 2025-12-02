@@ -14,6 +14,7 @@ export const AvatarWithPlaceholder = ({
 	placeholderUri?: string | null;
 	status?: UserStatus;
 	onClick?: () => void;
+	size?: "xs" | "sm" | "md" | "lg" | "fluid";
 }) => {
 	return (
 		<Avatar {...rest}>

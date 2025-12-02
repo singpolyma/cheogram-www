@@ -620,6 +620,8 @@ div.cs-message__content {
 	}
 
 	&.cs-sidebar--right {
+		overflow-x: hidden;
+		overflow-y: auto;
 		text-align: center;
 		padding: 0.5em;
 
@@ -632,7 +634,6 @@ div.cs-message__content {
 			display: block;
 			text-align: left;
 			margin: auto;
-			width: fit-content;
 
 			> h3 {
 				font-size: 1em;
@@ -658,6 +659,17 @@ div.cs-message__content {
 					padding: 0.2em 0;
 					border-bottom: 1px solid #ccc;
 					margin-bottom: 0.5em;
+				}
+			}
+
+			.participants {
+				li {
+					display: flex;
+					white-space: nowrap;
+				}
+
+				.cs-avatar {
+					margin-right: 0.5em;
 				}
 			}
 
