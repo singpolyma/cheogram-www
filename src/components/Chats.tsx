@@ -504,10 +504,10 @@ export const Chats = () => {
 					</Tabs>
 				)}
 				{tabIndex === 0 && (
-					<>
+					<nav aria-label="Chat List">
 						{searchQ && searchQ.length > 0 && (
 							<Conversation
-								name={"Search messages for"}
+								name="Search messages for"
 								info={searchQ}
 								onClick={() => {
 									navigate(
@@ -523,6 +523,7 @@ export const Chats = () => {
 							>
 								<Conversation.Operations visible>
 									<Button
+										title="Search messages"
 										icon={
 											<FontAwesomeIcon icon={faMagnifyingGlassArrowRight} />
 										}
@@ -542,6 +543,7 @@ export const Chats = () => {
 							</Conversation>
 						)}
 						<Virtuoso
+							aria-label="Chat List"
 							totalCount={renderConversations.length}
 							itemContent={(index) => {
 								const result = renderConversations[index];
@@ -619,6 +621,12 @@ export const Chats = () => {
 												? { paddingBottom: "5em" }
 												: {}
 										}
+										aria-label={info.fn}
+										tabIndex={0}
+										onKeyDown={(e) =>
+											(e.key === "Enter" || e.key === " ") &&
+											e.currentTarget.click()
+										}
 										onClick={() => {
 											const scrollTo = getChatExtras(c.chatId)?.scrollTo;
 											navigate(
@@ -648,6 +656,11 @@ export const Chats = () => {
 														c.uiState === borogove.UiState.Pinned ? 0.9 : 0.5,
 												}}
 												icon={<FontAwesomeIcon icon={faThumbtack} />}
+												title={
+													c.uiState === borogove.UiState.Pinned
+														? "Unpin Chat"
+														: "Pin Chat"
+												}
 												onClick={() => c.togglePinned()}
 											/>
 										</Conversation.Operations>
@@ -665,10 +678,11 @@ export const Chats = () => {
 								<ArrowForward />
 							</Fab>
 						)}
-					</>
+					</nav>
 				)}
 				{apps.length > 0 && tabIndex === 1 && (
 					<Virtuoso
+						aria-label="App List"
 						totalCount={apps.length}
 						itemContent={(index) => {
 							const c: borogove.Chat = apps[index];
@@ -681,6 +695,12 @@ export const Chats = () => {
 									key={c.chatId}
 									name={info.fn}
 									active={params.chatId === c.chatId}
+									aria-label={info.fn}
+									tabIndex={0}
+									onKeyDown={(e) =>
+										(e.key === "Enter" || e.key === " ") &&
+										e.currentTarget.click()
+									}
 									onClick={() => {
 										navigate(
 											href(
@@ -706,6 +726,7 @@ export const Chats = () => {
 					(apps.length < 1 && tabIndex == 1)) && (
 					<>
 						<Virtuoso
+							aria-label="Message Request List"
 							totalCount={invites.length}
 							itemContent={(index) => {
 								const c: borogove.Chat = invites[index];
@@ -722,6 +743,12 @@ export const Chats = () => {
 											index >= invites.length - 1
 												? { paddingBottom: "5em" }
 												: {}
+										}
+										aria-label={info.fn}
+										tabIndex={0}
+										onKeyDown={(e) =>
+											(e.key === "Enter" || e.key === " ") &&
+											e.currentTarget.click()
 										}
 										onClick={() => {
 											navigate(
@@ -796,6 +823,7 @@ export const Chats = () => {
 							navigate(location.pathname.replace(/\/details$/, ""))
 						}
 						style={{ float: "right" }}
+						title="Close sidebar"
 					/>
 					<h2>Chat details</h2>
 					<code>{activeChat.chatId}</code>

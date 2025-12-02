@@ -16,12 +16,17 @@ export const AvatarWithPlaceholder = ({
 	onClick?: () => void;
 }) => {
 	return (
-		<Avatar {...rest} title={displayName}>
+		<Avatar {...rest}>
 			<Image
 				src={photoUri}
+				title={displayName}
 				alt={displayName}
 				placeholder={
-					<img src={placeholderUri ?? undefined} alt={displayName} />
+					<img
+						src={placeholderUri ?? undefined}
+						title={displayName}
+						alt={displayName}
+					/>
 				}
 			/>
 			{typeof status === "string" && <Status status={status} size="md" />}

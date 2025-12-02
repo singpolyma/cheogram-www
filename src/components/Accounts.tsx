@@ -162,8 +162,7 @@ export const Accounts = () => {
 							to={href("/accounts/:accountId", { accountId })}
 						>
 							<AvatarWithPlaceholder
-								displayName={user?.displayName}
-								title={accountId}
+								displayName={`Account: ${accountId}`}
 								placeholderUri={user?.placeholderUri}
 								photoUri={user?.photoUri}
 								status={

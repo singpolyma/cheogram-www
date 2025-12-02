@@ -202,7 +202,7 @@ export const AppChat = () => {
 				{tabIndex === 0 && (
 					<Suspense key={commandsChatId} fallback={<CircularProgress />}>
 						<Await resolve={commands}>
-							<MenuList>
+							<MenuList autoFocus>
 								<CommandMenuInner
 									closeMenu={() => {}}
 									addSession={addCommandSession}

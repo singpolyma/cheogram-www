@@ -851,6 +851,7 @@ export const ChatInner = () => {
 				)}
 				<Virtuoso
 					style={{ display: tabIndex === 0 ? "block" : "none" }}
+					aria-label="Chat Messages"
 					key={virtuosoGeneration}
 					ref={messageList}
 					followOutput={true}
@@ -876,10 +877,7 @@ export const ChatInner = () => {
 						} else {
 							const user = activeChat.getParticipantDetails(g.senderId);
 							return (
-								<MessageGroup
-									direction={g.incoming ? "incoming" : "outgoing"}
-									sender={g.senderId}
-								>
+								<MessageGroup direction={g.incoming ? "incoming" : "outgoing"}>
 									{(isGroupChat ||
 										(g.senderId !== activeChat.chatId && g.incoming)) && (
 										<AvatarWithPlaceholder
@@ -1068,7 +1066,10 @@ export const ChatInner = () => {
 											)
 										}
 									/>
-									<AttachmentButton onClick={handleAttach} />
+									<AttachmentButton
+										title="Attach media to message"
+										onClick={handleAttach}
+									/>
 								</>
 							)}
 						</div>
@@ -1086,6 +1087,7 @@ export const ChatInner = () => {
 								{!editing && (
 									<div className="cs-message-input__tools">
 										<SendButton
+											title="Send message"
 											onClick={handleSend}
 											disabled={inputEmpty && attachments.length < 1}
 										/>

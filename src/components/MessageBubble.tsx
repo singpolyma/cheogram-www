@@ -105,6 +105,7 @@ export const MessageBubble = ({
 	const body = DOMPurify.sanitize(m.html(sender));
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
+	const shortDateTimeHuman = shortDateTimeOnlyToday(new Date(m.timestamp));
 	const fullDateTimeHuman = new Date(m.timestamp)
 		.toLocaleString([], {
 			dateStyle: "full",
@@ -114,7 +115,12 @@ export const MessageBubble = ({
 
 	return (
 		<Message
-			model={{ direction: m.isIncoming() ? "incoming" : "outgoing", position }}
+			model={{
+				direction: m.isIncoming() ? "incoming" : "outgoing",
+				position,
+				sender: sender.displayName,
+				sentTime: shortDateTimeHuman,
+			}}
 			onClick={() => setSelectedThread(m.threadId)}
 			id={`message:${m.serverId || m.localId}`}
 			data-server-id={m.serverId}
@@ -163,7 +169,7 @@ export const MessageBubble = ({
 							)}
 							{m.timestamp && ["last", "single"].includes(position) && (
 								<time dateTime={m.timestamp} title={fullDateTimeHuman}>
-									{shortDateTimeOnlyToday(new Date(m.timestamp))}
+									{shortDateTimeHuman}
 								</time>
 							)}
 							{m.versions.length > 0 && (
