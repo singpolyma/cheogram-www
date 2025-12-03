@@ -214,7 +214,7 @@ export const MessageBubble = ({
 							m.senderId !== chat.chatId) &&
 							["last", "single"].includes(position) &&
 							m.isIncoming() && (
-								<div className="v-card sender">{sender?.displayName}</div>
+								<div className="h-card sender">{sender?.displayName}</div>
 							)}
 					</div>
 				</div>

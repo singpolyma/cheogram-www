@@ -1011,7 +1011,7 @@ export const ChatInner = () => {
 						<div className="reply">
 							<span>
 								Replying to{" "}
-								<span className="v-card">
+								<span className="h-card">
 									{
 										activeChat.getParticipantDetails(replyTo.senderId)
 											?.displayName

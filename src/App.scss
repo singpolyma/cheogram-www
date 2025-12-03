@@ -477,11 +477,11 @@ html,
 			display: flex;
 			flex-wrap: wrap;
 			flex-direction: row;
-			div:not(.v-card.sender) {
+			div:not(.h-card.sender) {
 				order: 2;
 				flex: 1;
 			}
-			.v-card.sender {
+			.h-card.sender {
 				margin-right: 1em;
 				order: 1;
 			}
@@ -489,7 +489,7 @@ html,
 
 		.small.cs-message--incoming .meta {
 			flex-direction: column;
-			div:not(.v-card.sender) {
+			div:not(.h-card.sender) {
 				margin-left: 0;
 				order: 0;
 			}
@@ -646,9 +646,17 @@ div.cs-message__content {
 				width: 100%;
 				text-align: left;
 				border-radius: 0;
-				border-bottom: 1px solid #ccc;
 				margin-bottom: 0.5em;
 				padding: 0.2em 0;
+
+				&:not(.h-card) {
+					border-bottom: 1px solid #ccc;
+				}
+			}
+
+			> .MuiCircularProgress-root {
+				border: none;
+				margin: auto;
 			}
 
 			ul,
@@ -663,9 +671,12 @@ div.cs-message__content {
 			}
 
 			.participants {
-				li {
+				li > button {
 					display: flex;
 					white-space: nowrap;
+					color: var(--color-text);
+					margin: 0;
+					padding: 0;
 				}
 
 				.cs-avatar {
@@ -693,6 +704,26 @@ div.cs-message__content {
 	}
 }
 
+#profile-dialog {
+	.MuiPaper-root {
+		padding: 0.5em;
+	}
+
+	.cs-avatar {
+		width: 15em;
+		height: 15em;
+		margin: 2em auto;
+	}
+
+	.MuiCircularProgress-root {
+		margin: auto;
+	}
+
+	.h-card {
+		overflow-wrap: anywhere;
+	}
+}
+
 #message-input-root {
 	border-top: 1px solid var(--default-border-color);
 
@@ -710,7 +741,7 @@ div.cs-message__content {
 		padding: 0 1em;
 		line-height: 2;
 
-		.v-card {
+		.h-card {
 			font-weight: bold;
 		}
 
@@ -896,7 +927,7 @@ div.cs-message__content {
 		display: none;
 	}
 
-	.v-card.sender {
+	.h-card.sender {
 		color: var(--color-primary-dark);
 	}
 }
@@ -1001,11 +1032,163 @@ section.cs-message {
 		}
 	}
 
-	.v-card {
+	.h-card {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		margin-top: 1.5em;
+	}
+}
+
+.h-card.profile {
+	display: flex;
+	flex-direction: column;
+
+	> * {
+		display: flex;
+		width: 100%;
+		text-align: left;
+		border-radius: 0;
+		border-bottom: 1px solid #ccc;
+		margin-bottom: 0.5em;
+		padding: 0.2em 0;
+		line-height: 1;
+		gap: 0.5em;
+	}
+
+	a.u-email::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/envelope.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	a.u-tel::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/phone.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	a.u-url::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/link.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	a.u-impp::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/message.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	.p-org::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/building.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	.p-pronouns::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/genderless.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	.p-tz::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/user-clock.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	time::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/calendar.svg) no-repeat
+			center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	.dt-bday::before {
+		content: "";
+		mask: url(@fortawesome/fontawesome-free/svgs/solid/cake-candles.svg)
+			no-repeat center;
+		background: var(--color-text);
+		height: 1em;
+		width: 1em;
+		display: block;
+		flex-shrink: 0;
+	}
+
+	a.u-url[href^="https://www.patreon.com/c/"]::before
+	{
+		mask-image: url(@fortawesome/fontawesome-free/svgs/brands/patreon.svg);
+	}
+
+	a.u-url[href^="https://patreon.com/c/"]::before
+	{
+		mask-image: url(@fortawesome/fontawesome-free/svgs/brands/patreon.svg);
+	}
+
+	a.u-url[href^="https://liberapay.com/"]::before
+	{
+		mask-image: url(/public/liberapay.svg);
+	}
+
+	a.u-url[href^="bitcoin:"]::before {
+		mask-image: url(@fortawesome/fontawesome-free/svgs/brands/bitcoin.svg);
+	}
+
+	a.u-url[href^="bitcoincash:"]::before {
+		mask-image: url(/public/bitcoincash.svg);
+	}
+
+	a.u-url[href^="ethereum:"]::before {
+		mask-image: url(@fortawesome/fontawesome-free/svgs/brands/ethereum.svg);
+	}
+
+	a.u-url[href^="monero:"]::before {
+		mask-image: url(@fortawesome/fontawesome-free/svgs/brands/monero.svg);
+	}
+
+	a.u-impp[href^="xmpp:"]::before {
+		mask: none;
+		background: url(/public/jabber.svg) no-repeat center;
 	}
 }
 

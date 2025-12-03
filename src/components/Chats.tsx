@@ -2,6 +2,7 @@ import * as borogove from "borogove";
 import Fuse from "fuse.js";
 import {
 	Chip,
+	CircularProgress,
 	Fab,
 	Menu,
 	MenuItem,
@@ -58,7 +59,9 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { AwaitOnce } from "./AwaitOnce";
 import { confirmDialog } from "./ConfirmDialog";
+import { Profile } from "./Profile";
 import { SettingsContext } from "./Settings";
 import {
 	href,
@@ -255,6 +258,9 @@ export const Chats = () => {
 		location.pathname.match(/\/apps[/$]/) ? 1 : 0,
 	);
 	const [showChooseBackground, setShowChooseBackground] = useState(false);
+	const [popupParticipant, setPopupParticipant] = useState<
+		{ id: string; details: borogove.Participant } | undefined
+	>();
 	const [scanQRCode, setScanQRCode] = useState(false);
 	const [qrStatus, setQRStatus] = useState("Loading camera...");
 	const qrDecodeTimeout = useRef<number | null>(null);
@@ -929,22 +935,67 @@ export const Chats = () => {
 											const details = activeChat.getParticipantDetails(p);
 											return (
 												<li key={`participant-${p}`}>
-													<AvatarWithPlaceholder
-														as={Avatar}
-														photoUri={details.photoUri}
-														placeholderUri={details.placeholderUri}
-														displayName={details.displayName}
-														size="sm"
-													/>
-													{details.displayName}
+													<Button
+														onClick={() =>
+															setPopupParticipant({ id: p, details })
+														}
+													>
+														<AvatarWithPlaceholder
+															photoUri={details.photoUri}
+															placeholderUri={details.placeholderUri}
+															size="sm"
+														/>
+														{details.displayName}
+													</Button>
 												</li>
 											);
 										})}
 								</ul>
 							</>
 						)}
+						{showRightSidebar && activeChat.getParticipants().length === 2 && (
+							<>
+								<h3>Profile</h3>
+								{activeChat
+									.getParticipants()
+									.map((p) => activeChat.getParticipantDetails(p))
+									.filter((p) => !p.isSelf)
+									.map((p) => (
+										<AwaitOnce
+											key={activeChat.chatId}
+											resolve={() => p.profile(client)}
+											fallback={<CircularProgress />}
+										>
+											{(profile) => <Profile profile={profile} />}
+										</AwaitOnce>
+									))}
+							</>
+						)}
 					</section>
 				</Sidebar>
+			)}
+
+			{popupParticipant && (
+				<Dialog
+					key={popupParticipant.id}
+					open={!!popupParticipant}
+					onClose={() => setPopupParticipant(undefined)}
+					id="profile-dialog"
+				>
+					<AvatarWithPlaceholder
+						photoUri={popupParticipant.details.photoUri}
+						placeholderUri={popupParticipant.details.placeholderUri}
+						displayName={popupParticipant.details.displayName}
+						size="fluid"
+					/>
+
+					<AwaitOnce
+						resolve={() => popupParticipant.details.profile(client)}
+						fallback={<CircularProgress />}
+					>
+						{(profile) => <Profile profile={profile} />}
+					</AwaitOnce>
+				</Dialog>
 			)}
 
 			<Dialog

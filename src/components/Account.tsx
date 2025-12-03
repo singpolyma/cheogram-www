@@ -1,8 +1,11 @@
 import * as borogove from "borogove";
 import encodeQR from "qr";
-import { useOutletContext } from "react-router";
-import { ChatContainer, MessageList } from "@chatscope/chat-ui-kit-react";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { AwaitOnce } from "./AwaitOnce";
+import { ChatContainer, MessageList } from "@chatscope/chat-ui-kit-react";
+import { CircularProgress } from "@mui/material";
+import { Profile } from "./Profile";
+import { useOutletContext } from "react-router";
 
 export const Account = () => {
 	const { active, client, status, setStatus } = useOutletContext<{
@@ -27,6 +30,16 @@ export const Account = () => {
 						placeholderUri={self?.placeholderUri}
 						photoUri={self?.photoUri}
 					/>
+
+					{self && (
+						<AwaitOnce
+							key={client.accountId()}
+							resolve={() => self.profile(client)}
+							fallback={<CircularProgress />}
+						>
+							{(profile) => <Profile profile={profile} />}
+						</AwaitOnce>
+					)}
 
 					<form
 						onSubmit={(e) => {

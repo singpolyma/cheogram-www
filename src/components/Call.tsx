@@ -534,7 +534,7 @@ export const Call = ({
 										"Failed to connect"}
 								</h2>
 
-								<div className="v-card">
+								<div className="h-card">
 									<AvatarWithPlaceholder
 										className="u-photo"
 										photoUri={callChat.getPhoto()}
@@ -592,7 +592,7 @@ export const Call = ({
 
 								<h2>Incoming call</h2>
 
-								<div className="v-card">
+								<div className="h-card">
 									<AvatarWithPlaceholder
 										className="u-photo"
 										photoUri={callChat.getPhoto()}

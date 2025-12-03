@@ -346,7 +346,7 @@ interface MentionBlotData {
 class MentionBlot extends Embed {
 	static blotName = "mention";
 	static tagName = "span";
-	static className = "v-card";
+	static className = "h-card";
 
 	private hoverHandler?: EventListener;
 	private clickHandler?: EventListener;
@@ -397,7 +397,7 @@ class MentionBlot extends Embed {
 		}
 
 		const node = document.createElement("span");
-		node.className = "v-card";
+		node.className = "h-card";
 		node.innerText = data.mention.value;
 		return node.outerHTML;
 	}

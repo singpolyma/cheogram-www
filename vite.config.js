@@ -62,6 +62,9 @@ export default defineConfig(({ mode }) => {
 							"gloop01.svg",
 							"gloop02.svg",
 							"spool.svg",
+							"bitcoincash.svg",
+							"jabber.svg",
+							"liberapay.svg",
 						];
 					},
 					configureCustomSWViteBuild: (config) => {
