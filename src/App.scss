@@ -937,7 +937,6 @@ section.cs-message {
 	position: relative;
 
 	.cs-message__header {
-		display: none;
 		opacity: 0;
 
 		> .cs-button {
@@ -949,7 +948,6 @@ section.cs-message {
 
 	&:hover .cs-message__header,
 	.active.cs-message__header {
-		display: block;
 		opacity: 1;
 	}
 
