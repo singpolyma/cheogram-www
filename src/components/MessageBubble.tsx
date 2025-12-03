@@ -13,6 +13,16 @@ import {
 	faReply,
 } from "@fortawesome/free-solid-svg-icons";
 
+function longDateTimeOnlyToday(date: Date) {
+	const today =
+		new Date().toLocaleString([], { dateStyle: "short" }) ===
+		date.toLocaleString([], { dateStyle: "short" });
+	return date.toLocaleString([], {
+		dateStyle: today ? undefined : "long",
+		timeStyle: "short",
+	});
+}
+
 function shortDateTimeOnlyToday(date: Date) {
 	const today =
 		new Date().toLocaleString([], { dateStyle: "short" }) ===
@@ -106,6 +116,7 @@ export const MessageBubble = ({
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
 	const shortDateTimeHuman = shortDateTimeOnlyToday(new Date(m.timestamp));
+	const longDateTimeHuman = longDateTimeOnlyToday(new Date(m.timestamp));
 	const fullDateTimeHuman = new Date(m.timestamp)
 		.toLocaleString([], {
 			dateStyle: "full",
@@ -119,7 +130,7 @@ export const MessageBubble = ({
 				direction: m.isIncoming() ? "incoming" : "outgoing",
 				position,
 				sender: sender.displayName,
-				sentTime: shortDateTimeHuman,
+				sentTime: longDateTimeHuman,
 			}}
 			onClick={() => setSelectedThread(m.threadId)}
 			id={`message:${m.serverId || m.localId}`}
