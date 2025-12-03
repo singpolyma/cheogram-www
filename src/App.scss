@@ -1230,6 +1230,10 @@ button.MuiFab-root {
 	> .MuiCircularProgress-root {
 		margin: auto;
 	}
+
+	> .cs-chat-container.active {
+		display: flex;
+	}
 }
 
 @media (max-width: 576px) {
@@ -1238,13 +1242,8 @@ button.MuiFab-root {
 			display: flex;
 		}
 
-		> .cs-chat-container.active {
+		> .cs-sidebar--left.cs-sidebar.active {
 			display: flex;
-		}
-
-		> .cs-sidebar--left.cs-sidebar.active,
-		.cs-sidebar--right.cs-sidebar.active {
-			display: block;
 			flex-basis: 100%;
 			max-width: 100%;
 		}
@@ -1260,6 +1259,21 @@ button.MuiFab-root {
 
 	#account-nav:has(~ .cs-main-container > .cs-sidebar--left.active) {
 		display: block;
+	}
+}
+
+@media (max-width: 700px) {
+	.cs-main-container--responsive {
+		> .cs-sidebar--left:has(~ .cs-sidebar--right.active),
+		.cs-chat-container:has(~ .cs-sidebar--right.active) {
+			display: none;
+		}
+
+		.cs-sidebar--right.cs-sidebar.active {
+			display: block;
+			flex-basis: 100%;
+			max-width: 100%;
+		}
 	}
 }
 
