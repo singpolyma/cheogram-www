@@ -938,6 +938,7 @@ section.cs-message {
 
 	.cs-message__header {
 		opacity: 0;
+		transition: opacity 0.3s ease-in-out;
 
 		> .cs-button {
 			font-size: 1.5em;
@@ -947,6 +948,7 @@ section.cs-message {
 	}
 
 	&:hover .cs-message__header,
+	.cs-message__header:has(*:focus-visible),
 	.active.cs-message__header {
 		opacity: 1;
 	}
