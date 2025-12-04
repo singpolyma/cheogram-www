@@ -505,13 +505,13 @@ html,
 		}
 
 		input,
-		button {
+		button:not(.cs-button) {
 			padding: 1em;
 			border-radius: 10em;
 			border: 1px solid var(--default-border-color);
 		}
 
-		button {
+		button:not(.cs-button) {
 			color: var(--color-on-secondary);
 			background: var(--color-secondary-dark);
 			border: 1px solid transparent;

@@ -1,22 +1,40 @@
 import * as borogove from "borogove";
 import encodeQR from "qr";
+import {
+	Button,
+	ChatContainer,
+	MessageList,
+} from "@chatscope/chat-ui-kit-react";
+import { CircularProgress } from "@mui/material";
+import { useOutletContext } from "react-router";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faRightFromBracket } from "@fortawesome/free-solid-svg-icons";
+
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
-import { ChatContainer, MessageList } from "@chatscope/chat-ui-kit-react";
-import { CircularProgress } from "@mui/material";
 import { Profile } from "./Profile";
-import { useOutletContext } from "react-router";
+import { confirmDialog } from "./ConfirmDialog";
 
 export const Account = () => {
-	const { active, client, status, setStatus } = useOutletContext<{
+	const { active, client, status, setStatus, logout } = useOutletContext<{
 		active: boolean;
 		client: borogove.Client;
 		status: string;
 		setStatus: (status: string) => void;
+		logout: (completely: boolean) => void;
 	}>();
 	const self = client
 		.getChat(client.accountId())
 		?.getParticipantDetails(client.accountId());
+
+	const confirmThenLogout = () => {
+		confirmDialog({
+			message:
+				"Do you want to also delete all chats and messages from this device?",
+			accept: () => logout(true),
+			reject: () => logout(false),
+		});
+	};
 
 	return (
 		<ChatContainer className={active ? "active" : undefined}>
@@ -30,16 +48,6 @@ export const Account = () => {
 						placeholderUri={self?.placeholderUri}
 						photoUri={self?.photoUri}
 					/>
-
-					{self && (
-						<AwaitOnce
-							key={client.accountId()}
-							resolve={() => self.profile(client)}
-							fallback={<CircularProgress />}
-						>
-							{(profile) => <Profile profile={profile} />}
-						</AwaitOnce>
-					)}
 
 					<form
 						onSubmit={(e) => {
@@ -56,6 +64,23 @@ export const Account = () => {
 						/>
 						<button>Save</button>
 					</form>
+
+					{self && (
+						<AwaitOnce
+							key={client.accountId()}
+							resolve={() => self.profile(client)}
+							fallback={<CircularProgress />}
+						>
+							{(profile) => <Profile profile={profile} />}
+						</AwaitOnce>
+					)}
+
+					<Button
+						icon={<FontAwesomeIcon icon={faRightFromBracket} />}
+						onClick={confirmThenLogout}
+					>
+						Remove this account
+					</Button>
 
 					{status === "auth" && (
 						<form

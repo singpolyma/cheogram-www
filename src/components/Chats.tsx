@@ -53,7 +53,6 @@ import {
 	faPencil,
 	faXmark,
 	faMagnifyingGlassArrowRight,
-	faRightFromBracket,
 	faThumbtack,
 	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
@@ -79,12 +78,12 @@ export const Chats = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [searchQ, setSearchQ] = useQueryState("q");
-	const { persistence, client, logout, status, setStatus } = useOutletContext<{
+	const { persistence, client, status, setStatus, logout } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
-		logout: (completely: boolean) => void;
 		status: string;
 		setStatus: (status: string) => void;
+		logout: (completely: boolean) => void;
 	}>();
 	const { audibleNotifications, messageRequests } = useContext(SettingsContext);
 
@@ -304,15 +303,6 @@ export const Chats = () => {
 		[scanQRCode, setSearchQ],
 	);
 
-	const confirmThenLogout = () => {
-		confirmDialog({
-			message:
-				"Do you want to also delete all chats and messages from this device?",
-			accept: () => logout(true),
-			reject: () => logout(false),
-		});
-	};
-
 	const startChat = (availableChat: borogove.AvailableChat, trust: boolean) => {
 		const chat = client.startChat(availableChat);
 		if (trust) chat.setTrusted(trust);
@@ -451,11 +441,6 @@ export const Chats = () => {
 								Scan QR Code
 							</MenuItem>
 						</Menu>
-						<Button
-							title="Remove this account"
-							icon={<FontAwesomeIcon icon={faRightFromBracket} />}
-							onClick={confirmThenLogout}
-						/>
 					</ConversationHeader.Actions>
 				</ConversationHeader>
 				<Search
@@ -816,6 +801,7 @@ export const Chats = () => {
 						setStatus,
 						openNotificationsRef,
 						wallpaper,
+						logout,
 						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
 					}}
 				/>
