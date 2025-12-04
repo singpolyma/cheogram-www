@@ -535,6 +535,33 @@ export const Chats = () => {
 						)}
 						<Virtuoso
 							aria-label="Chat List"
+							onKeyDown={(e) => {
+								const active = document.activeElement as HTMLDivElement;
+								const scroller = (e.target as HTMLDivElement)?.parentElement
+									?.parentElement?.parentElement?.parentElement;
+								if (
+									e.key === "Tab" &&
+									active?.dataset?.virtuosoScroller !== "true" &&
+									scroller &&
+									active
+								) {
+									if (
+										scroller.getBoundingClientRect().bottom -
+											active.getBoundingClientRect().bottom <
+										75
+									) {
+										scroller.scrollBy(0, 75);
+									}
+
+									if (
+										active.getBoundingClientRect().top -
+											scroller.getBoundingClientRect().top <
+										75
+									) {
+										scroller.scrollBy(0, -75);
+									}
+								}
+							}}
 							totalCount={renderConversations.length}
 							itemContent={(index) => {
 								const result = renderConversations[index];
