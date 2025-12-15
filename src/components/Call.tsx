@@ -299,7 +299,7 @@ export const Call = ({
 				} catch (e) {
 					console.error(e);
 				}
-				await new Promise((resolve) => setTimeout(resolve, 1000));
+				await new Promise((resolve) => setTimeout(resolve, 2000));
 			}
 		})();
 	});
