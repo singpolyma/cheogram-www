@@ -1,6 +1,6 @@
 import * as borogove from "borogove";
 import { useRef, useState } from "react";
-import { Button, IconButton, Stack } from "@mui/material";
+import { Button, IconButton, Stack, TextField, MenuItem } from "@mui/material";
 import EditIcon from "@mui/icons-material/ModeEdit";
 
 import { Profile } from "./Profile";
@@ -11,11 +11,12 @@ export const EditableProfile = ({
 	saveProfile,
 }: {
 	initial: borogove.Profile;
-	saveProfile: (builder: borogove.ProfileBuilder) => void;
+	saveProfile: (builder: borogove.ProfileBuilder, pub: boolean) => void;
 }) => {
 	const editProfileRef = useRef<HTMLFormElement | null>(null);
 	const [profile, setProfile] = useState(initial);
 	const [editing, setEditing] = useState(false);
+	const [pub, setPub] = useState(true);
 
 	return (
 		<>
@@ -29,6 +30,18 @@ export const EditableProfile = ({
 				<form method="dialog" ref={editProfileRef}>
 					<Stack spacing={2}>
 						<EditProfile profile={profile} setProfile={setProfile} />
+						<TextField
+							label="Permissions"
+							helperText="Everyone can see your display name, who can see the rest of the profile?"
+							fullWidth
+							select={true}
+							value={pub ? "open" : "presence"}
+							onChange={(e) => setPub(e.target.value === "open")}
+						>
+							<MenuItem value="open">Everyone</MenuItem>
+							<MenuItem value="presence">Contacts</MenuItem>
+						</TextField>
+
 						<Stack direction="row" spacing={1} alignItems="center">
 							<Button
 								variant="outlined"
@@ -47,7 +60,7 @@ export const EditableProfile = ({
 								type="submit"
 								onClick={() => {
 									if (editProfileRef.current?.reportValidity()) {
-										saveProfile(new borogove.ProfileBuilder(profile));
+										saveProfile(new borogove.ProfileBuilder(profile), pub);
 										setEditing(false);
 									}
 								}}

@@ -58,7 +58,9 @@ export const Account = () => {
 							{(profile) => (
 								<EditableProfile
 									initial={profile}
-									saveProfile={(profile) => client.setProfile(profile, true)}
+									saveProfile={(profile, pub) =>
+										client.setProfile(profile, pub)
+									}
 								/>
 							)}
 						</AwaitOnce>
