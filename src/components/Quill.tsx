@@ -30,6 +30,7 @@ export const Quill = forwardRef(
 			toolbar,
 			placeholder,
 			mentionHandler,
+			attachFiles,
 			...rest
 		}: HTMLAttributes<HTMLDivElement> & {
 			readOnly?: boolean;
@@ -55,6 +56,7 @@ export const Quill = forwardRef(
 				) => void,
 				mentionChar: string,
 			) => void;
+			attachFiles: (files: File[]) => Promise<void>;
 		},
 		fwdRef,
 	) => {
@@ -118,6 +120,25 @@ export const Quill = forwardRef(
 								["clean"],
 							]
 						: false,
+					uploader: {
+						mimetypes: ["image/png", "image/jpeg"],
+						handler: (range: Range, files: File[]) => {
+							const small = files.filter((file) => file.size <= 128000);
+							const large = files.filter((file) => file.size > 128000);
+
+							if (small.length > 0) {
+								(
+									quill.uploader.constructor as unknown as {
+										DEFAULTS: {
+											handler: (range: Range, files: File[]) => void;
+										};
+									}
+								).DEFAULTS.handler.call(quill.uploader, range, small);
+							}
+
+							if (large.length > 0) attachFiles(large);
+						},
+					},
 					keyboard: {
 						bindings: {
 							enter: {
@@ -329,7 +350,7 @@ export const Quill = forwardRef(
 				}
 				container.innerHTML = "";
 			};
-		}, [fwdRef, placeholder]);
+		}, [fwdRef, placeholder, attachFiles]);
 
 		return <div {...rest} ref={containerRef}></div>;
 	},

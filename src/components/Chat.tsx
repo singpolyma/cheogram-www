@@ -544,26 +544,30 @@ export const ChatInner = () => {
 		setReplyTo(null);
 	};
 
+	const attachFiles = async (files: File[]) => {
+		setAttachmentProgress(true);
+		await Promise.all(
+			files.map((file) =>
+				client.prepareAttachment(file).then((attachment) => {
+					if (attachment === null) throw "Attachment failed";
+
+					setAttachments([
+						...attachments,
+						{ attachment, uri: URL.createObjectURL(file) },
+					]);
+				}),
+			),
+		);
+		setAttachmentProgress(false);
+	};
+
 	const handleAttach = () => {
 		const input = document.createElement("input");
 		input.type = "file";
 		input.multiple = true;
-		input.addEventListener("change", async () => {
+		input.addEventListener("change", () => {
 			if (!input.files || input.files.length < 1) return; // Nothing selected
-			setAttachmentProgress(true);
-			await Promise.all(
-				Array.from(input.files ?? []).map((file) =>
-					client.prepareAttachment(file).then((attachment) => {
-						if (attachment === null) throw "Attachment failed";
-
-						setAttachments([
-							...attachments,
-							{ attachment, uri: URL.createObjectURL(file) },
-						]);
-					}),
-				),
-			);
-			setAttachmentProgress(false);
+			attachFiles(Array.from(input.files));
 		});
 		input.click();
 	};
@@ -1081,6 +1085,7 @@ export const ChatInner = () => {
 									onTextChange={handleChange}
 									enterIsSend={enterIsSend && handleSend}
 									mentionHandler={mentionHandler}
+									attachFiles={attachFiles}
 									placeholder="Send message"
 								/>
 								{!editing && (
