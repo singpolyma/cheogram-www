@@ -943,7 +943,12 @@ export const Chats = () => {
 								<ul className="participants">
 									{activeChat
 										.getParticipants()
-										.sort()
+										.sort(
+											new Intl.Collator(undefined, {
+												numeric: true,
+												sensitivity: "base",
+											}).compare,
+										)
 										.map((p) => {
 											const details = activeChat.getParticipantDetails(p);
 											return (
