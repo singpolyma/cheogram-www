@@ -12,7 +12,7 @@ import { faRightFromBracket } from "@fortawesome/free-solid-svg-icons";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
-import { Profile } from "./Profile";
+import { EditableProfile } from "./EditableProfile";
 import { confirmDialog } from "./ConfirmDialog";
 
 export const Account = () => {
@@ -49,29 +49,18 @@ export const Account = () => {
 						photoUri={self?.photoUri}
 					/>
 
-					<form
-						onSubmit={(e) => {
-							e.preventDefault();
-							client.setDisplayName(e.currentTarget.fn.value);
-						}}
-					>
-						<input
-							key={"nicknameWithDefault" + client.displayName()}
-							type="text"
-							name="fn"
-							autoComplete="nickname"
-							defaultValue={client.displayName()}
-						/>
-						<button>Save</button>
-					</form>
-
 					{self && (
 						<AwaitOnce
 							key={client.accountId()}
 							resolve={() => self.profile(client)}
 							fallback={<CircularProgress />}
 						>
-							{(profile) => <Profile profile={profile} />}
+							{(profile) => (
+								<EditableProfile
+									initial={profile}
+									saveProfile={(profile) => client.setProfile(profile, true)}
+								/>
+							)}
 						</AwaitOnce>
 					)}
 

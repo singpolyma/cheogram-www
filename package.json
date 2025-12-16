@@ -7,6 +7,7 @@
 	"dependencies": {
 		"@chatscope/chat-ui-kit-react": "^2.0.3",
 		"@chatscope/chat-ui-kit-styles": "^1.4.0",
+		"@dnd-kit/sortable": "^10.0.0",
 		"@emoji-mart/data": "^1.1.2",
 		"@emoji-mart/react": "^1.1.1",
 		"@emotion/react": "^11.14.0",

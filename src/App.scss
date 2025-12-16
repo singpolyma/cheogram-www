@@ -504,24 +504,20 @@ html,
 			margin: 0.5em auto;
 		}
 
-		input,
-		button:not(.cs-button) {
-			padding: 1em;
-			border-radius: 10em;
-			border: 1px solid var(--default-border-color);
-		}
-
-		button:not(.cs-button) {
-			color: var(--color-on-secondary);
-			background: var(--color-secondary-dark);
-			border: 1px solid transparent;
-			margin-left: 1em;
-		}
-
 		.cs-avatar.cs-avatar--md {
 			width: 10em;
 			height: 10em;
-			margin: 2em auto;
+			margin: 0 auto;
+		}
+
+		.MuiCircularProgress-root {
+			display: block;
+			margin: auto;
+		}
+
+		.MuiIconButton-root {
+			display: flex;
+			margin-left: auto;
 		}
 
 		.qrcode {
