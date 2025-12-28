@@ -551,8 +551,8 @@ export const ChatInner = () => {
 				client.prepareAttachment(file).then((attachment) => {
 					if (attachment === null) throw "Attachment failed";
 
-					setAttachments([
-						...attachments,
+					setAttachments((existing) => [
+						...existing,
 						{ attachment, uri: URL.createObjectURL(file) },
 					]);
 				}),
