@@ -1287,13 +1287,32 @@ button.MuiFab-root {
 		display: block;
 		padding: 0.5em;
 		color: white;
+		text-decoration: none;
+
+		.cs-avatar {
+			margin: auto;
+		}
 
 		svg {
 			display: block;
 			margin: auto;
 			height: 1.5em;
-			padding-top: 0.5em;
-			padding-bottom: 0.5em;
+			width: auto;
+			padding: 0.5em 0;
+			box-sizing: content-box;
+
+			&.MuiSvgIcon-root {
+				padding: 0.15em 0;
+			}
+
+			&:has(~ .label) {
+				height: 1.3em;
+			}
+		}
+
+		> .label {
+			font-size: 0.7em;
+			text-align: center;
 		}
 
 		&[href="/settings"] {

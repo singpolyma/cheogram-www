@@ -7,15 +7,21 @@ import {
 	useParams,
 	useNavigate,
 } from "react-router";
-import { useEffect, useState } from "react";
+import { Fragment, useContext, useEffect, useState } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import AppsIcon from "@mui/icons-material/AppsRounded";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPlus,
 	faGear,
 	faCircleInfo,
+	faMessage,
+	faUserPlus,
 } from "@fortawesome/free-solid-svg-icons";
+
+import { SettingsContext } from "./Settings";
+import { isInvite, useChats } from "../util";
 
 const keys = ["z", "x", "c", "v", "b", "n"];
 
@@ -25,6 +31,11 @@ export const Accounts = () => {
 	const params = useParams();
 	const account = params.accountId ? accounts[params.accountId] : null;
 	const navigate = useNavigate();
+	const { messageRequests } = useContext(SettingsContext);
+
+	const chats = useChats(account?.client);
+	const anyApps = !!chats.find((c) => c.isApp());
+	const anyInvites = !!chats.find((c) => isInvite(messageRequests, c));
 
 	useEffect(() => {
 		if (!params.accountId) return;
@@ -157,41 +168,62 @@ export const Accounts = () => {
 						.getChat(accountId)
 						?.getParticipantDetails(accountId);
 					return (
-						<NavLink
-							key={`account-${accountId}`}
-							to={href("/accounts/:accountId", { accountId })}
-						>
-							<AvatarWithPlaceholder
-								displayName={`Account: ${accountId}`}
-								placeholderUri={user?.placeholderUri}
-								photoUri={user?.photoUri}
-								status={
-									accounts[accountId].status === "online"
-										? "available"
-										: "unavailable"
-								}
+						<Fragment key={`account-${accountId}`}>
+							<NavLink
+								to={href("/accounts/:accountId", { accountId })}
 								accessKey={keys[idx]}
-							/>
-							{!accountsUnread[accountId] || accountsUnread[accountId] < 1 ? (
-								""
-							) : (
-								<div
-									className="cs-conversation__unread"
-									title={"" + accountsUnread[accountId]}
-								>
-									{accountsUnread[accountId]}
-								</div>
+							>
+								<AvatarWithPlaceholder
+									displayName={`Account: ${accountId}`}
+									placeholderUri={user?.placeholderUri}
+									photoUri={user?.photoUri}
+									status={
+										accounts[accountId].status === "online"
+											? "available"
+											: "unavailable"
+									}
+								/>
+								{!accountsUnread[accountId] || accountsUnread[accountId] < 1 ? (
+									""
+								) : (
+									<div
+										className="cs-conversation__unread"
+										title={"" + accountsUnread[accountId]}
+									>
+										{accountsUnread[accountId]}
+									</div>
+								)}
+							</NavLink>
+							{params.accountId === accountId && (
+								<NavLink to={href("/accounts/:accountId/chats", { accountId })}>
+									<FontAwesomeIcon icon={faMessage} />
+									<div className="label">Messages</div>
+								</NavLink>
 							)}
-						</NavLink>
+							{params.accountId === accountId && anyApps && (
+								<NavLink to={href("/accounts/:accountId/apps", { accountId })}>
+									<AppsIcon />
+									<div className="label">Apps</div>
+								</NavLink>
+							)}
+							{params.accountId === accountId && anyInvites && (
+								<NavLink
+									to={href("/accounts/:accountId/requests", { accountId })}
+								>
+									<FontAwesomeIcon icon={faUserPlus} />
+									<div className="label">Requests</div>
+								</NavLink>
+							)}
+						</Fragment>
 					);
 				})}
-				<NavLink to="/login">
+				<NavLink to="/login" title="Add Account">
 					<FontAwesomeIcon icon={faPlus} />
 				</NavLink>
-				<NavLink to="/settings">
+				<NavLink to="/settings" title="Settings">
 					<FontAwesomeIcon icon={faGear} />
 				</NavLink>
-				<NavLink to="/about">
+				<NavLink to="/about" title="About">
 					<FontAwesomeIcon icon={faCircleInfo} />
 				</NavLink>
 			</nav>

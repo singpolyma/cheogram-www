@@ -8,8 +8,6 @@ import {
 	MenuItem,
 	Dialog,
 	ListItemIcon,
-	Tabs,
-	Tab,
 	useMediaQuery,
 } from "@mui/material";
 import UnsplashPicker, { InsertIntoApplicationUploader } from "unsplash-react";
@@ -17,14 +15,7 @@ import { QRCanvas, frontalCamera } from "qr/dom.js";
 import { Virtuoso } from "react-virtuoso";
 import { useDebounce } from "usehooks-ts";
 import { useQueryState } from "nuqs";
-import {
-	useState,
-	useEffect,
-	useRef,
-	useSyncExternalStore,
-	useCallback,
-	useContext,
-} from "react";
+import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import {
 	Outlet,
 	Navigate,
@@ -33,6 +24,7 @@ import {
 	useSearchParams,
 	useLocation,
 	useOutletContext,
+	useMatch,
 } from "react-router";
 import {
 	Button,
@@ -67,7 +59,8 @@ import {
 	showNotification,
 	useEffectEvent,
 	useChatExtras,
-	badScript,
+	isInvite,
+	useChats,
 } from "../util";
 
 borogove.Config.relativeHashUri = true;
@@ -87,38 +80,13 @@ export const Chats = () => {
 	}>();
 	const { audibleNotifications, messageRequests } = useContext(SettingsContext);
 
-	const showSidebar = !params.chatId;
-	const showRightSidebar = location.pathname.endsWith("/details");
-
-	const chatProxies = useRef(new WeakMap()).current;
-	const chatsRef = useRef<borogove.Chat[] | null>(client.getChats());
-	const chats: borogove.Chat[] = useSyncExternalStore(
-		(callback) => {
-			const token = client.addChatsUpdatedListener((updatedChats) => {
-				for (const chat of updatedChats) {
-					chatProxies.delete(chat);
-				}
-
-				chatsRef.current = null;
-				callback();
-			});
-
-			return () => {
-				client.removeEventListener(token);
-			};
-		},
-		() => {
-			if (chatsRef.current != null) return chatsRef.current;
-
-			return (chatsRef.current = client.getChats().map((chat) => {
-				if (!chatProxies.has(chat)) {
-					chatProxies.set(chat, new Proxy(chat, {}));
-				}
-				return chatProxies.get(chat);
-			}));
-		},
+	const subnav = useMatch("/accounts/:accountId/:subnav/*")?.params?.subnav;
+	const showSidebar = !params.chatId && subnav;
+	const showRightSidebar = !!useMatch(
+		"/accounts/:accountId/:subnav/:chatId/details",
 	);
 
+	const chats = useChats(client);
 	const activeChat = params.chatId
 		? chats.find((c) => c.chatId === params.chatId)
 		: null;
@@ -135,7 +103,6 @@ export const Chats = () => {
 		}
 	}
 
-	const activeInTab = useRef<{ messages?: string; apps?: string }>({});
 	const [wallpaper, setWallpaper] = useState<string | undefined>();
 
 	const openNotificationsRef = useRef([] as Notification[]);
@@ -170,7 +137,6 @@ export const Chats = () => {
 
 	const [typingUsers, setTypingUsers] = useState<Record<string, string[]>>({});
 	useEffect(() => {
-		chatsRef.current = null;
 		const userStateToken = client.addUserStateListener(
 			(userId, chatId, threadId, state) => {
 				void threadId;
@@ -253,9 +219,6 @@ export const Chats = () => {
 	const [addContactAnchorEl, setAddContactAnchorEl] =
 		useState<null | HTMLElement>(null);
 
-	const [tabIndex, setTabIndex] = useState(
-		location.pathname.match(/\/apps[/$]/) ? 1 : 0,
-	);
 	const [showChooseBackground, setShowChooseBackground] = useState(false);
 	const [popupParticipant, setPopupParticipant] = useState<
 		{ id: string; details: borogove.Participant } | undefined
@@ -366,16 +329,9 @@ export const Chats = () => {
 		? chatSearch.search(searchQ).map((r) => r.item)
 		: chats;
 
-	const isInvite = (c: borogove.Chat) => {
-		if (c.uiState === borogove.UiState.Invited) return true;
-		if (messageRequests === "strangers") return !c.isTrusted();
-		if (messageRequests === "spam" && c.lastMessage?.text) {
-			if (c.isTrusted() || c.isBookmarked) return false;
-			return badScript(c.lastMessage.text);
-		}
-		return false;
-	};
-	const activeChatIsInvite = activeChat ? isInvite(activeChat) : false;
+	const activeChatIsInvite = activeChat
+		? isInvite(messageRequests, activeChat)
+		: false;
 
 	const renderConversations: Array<borogove.Chat | borogove.AvailableChat> = (
 		searchQ && searchQ === availableChats.q
@@ -383,17 +339,72 @@ export const Chats = () => {
 					(result) => !chats.find((c) => c.chatId === result.chatId),
 				)
 			: ([] as Array<borogove.Chat | borogove.AvailableChat>)
-	).concat(filteredChats.filter((c) => !isInvite(c)));
+	).concat(filteredChats.filter((c) => !isInvite(messageRequests, c)));
 
 	const apps = filteredChats.filter((c) => c.isApp());
-	const invites = filteredChats.filter((c) => isInvite(c));
+	const invites = filteredChats.filter((c) => isInvite(messageRequests, c));
 
+	const anyApps = !!chats.find((c) => c.isApp());
+	const anyInvites = !!chats.find((c) => isInvite(messageRequests, c));
+	const activeInTab = useRef<{ chats?: string; apps?: string }>({});
+	const isMobile = useMediaQuery("(max-width: 576px)");
 	useEffect(() => {
-		setTimeout(() => {
-			if (invites.length < 1 && tabIndex > 1) setTabIndex(0);
-			if (apps.length < 1 && invites.length < 1) setTabIndex(0);
-		}, 0);
-	}, [apps, invites, tabIndex]);
+		if (
+			(!anyInvites && subnav === "requests") ||
+			(!anyApps && subnav === "apps")
+		) {
+			navigate(
+				href(
+					"/accounts/:accountId/chats",
+					{
+						accountId: client.accountId(),
+					},
+					searchParams,
+				),
+			);
+		} else if (!activeChat?.chatId && !isMobile) {
+			if (subnav === "chats" && activeInTab.current.chats) {
+				navigate(
+					href(
+						"/accounts/:accountId/chats/:chatId",
+						{
+							accountId: client.accountId(),
+							chatId: activeInTab.current.chats,
+						},
+						searchParams,
+					),
+				);
+			}
+
+			if (subnav === "apps" && activeInTab.current.apps) {
+				navigate(
+					href(
+						"/accounts/:accountId/apps/:chatId",
+						{
+							accountId: client.accountId(),
+							chatId: activeInTab.current.apps,
+						},
+						searchParams,
+					),
+				);
+			}
+		}
+
+		const tabState = activeInTab.current;
+		return () => {
+			if (subnav === "chats") tabState.chats = activeChat?.chatId;
+			if (subnav === "apps") tabState.apps = activeChat?.chatId;
+		};
+	}, [
+		anyApps,
+		anyInvites,
+		subnav,
+		activeChat?.chatId,
+		client,
+		navigate,
+		searchParams,
+		isMobile,
+	]);
 
 	return (
 		<MainContainer responsive>
@@ -404,14 +415,22 @@ export const Chats = () => {
 			>
 				<ConversationHeader>
 					<ConversationHeader.Content>
-						<h1>Messages</h1>
+						<h1>
+							{subnav === "apps"
+								? "Apps"
+								: subnav === "requests"
+									? "Message Requests"
+									: "Messages"}
+						</h1>
 					</ConversationHeader.Content>
 					<ConversationHeader.Actions>
-						<Button
-							title="Start new chat"
-							icon={<FontAwesomeIcon icon={faPencil} />}
-							onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
-						/>
+						{subnav !== "apps" && subnav !== "requests" && (
+							<Button
+								title="Start new chat"
+								icon={<FontAwesomeIcon icon={faPencil} />}
+								onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
+							/>
+						)}
 						<Menu
 							open={!!addContactAnchorEl}
 							anchorEl={addContactAnchorEl}
@@ -449,52 +468,7 @@ export const Chats = () => {
 					onChange={(q) => setSearchQ(q || null)}
 					onClearClick={() => setSearchQ(null)}
 				/>
-				{(apps.length > 0 || invites.length > 0) && (
-					<Tabs
-						value={tabIndex}
-						variant="fullWidth"
-						onChange={(e, idx) => {
-							if (tabIndex === 0) {
-								activeInTab.current.messages = activeChat?.chatId;
-							}
-							if (tabIndex === 1 && activeChat?.isApp()) {
-								activeInTab.current.apps = activeChat?.chatId;
-							}
-
-							setTabIndex(idx);
-
-							if (idx === 0 && activeInTab.current.messages) {
-								navigate(
-									href(
-										"/accounts/:accountId/chats/:chatId",
-										{
-											accountId: client.accountId(),
-											chatId: activeInTab.current.messages,
-										},
-										searchParams,
-									),
-								);
-							}
-							if (idx === 1 && activeInTab.current.apps) {
-								navigate(
-									href(
-										"/accounts/:accountId/apps/:chatId",
-										{
-											accountId: client.accountId(),
-											chatId: activeInTab.current.apps,
-										},
-										searchParams,
-									),
-								);
-							}
-						}}
-					>
-						<Tab label="Messages" />
-						{apps.length > 0 && <Tab label="Apps" />}
-						{invites.length > 0 && <Tab label="Requests" />}
-					</Tabs>
-				)}
-				{tabIndex === 0 && (
+				{subnav !== "apps" && subnav != "requests" && (
 					<nav aria-label="Chat List">
 						{searchQ && searchQ.length > 0 && (
 							<Conversation
@@ -690,7 +664,17 @@ export const Chats = () => {
 							<Fab
 								color="secondary"
 								variant="extended"
-								onClick={() => setTabIndex(apps.length > 0 ? 2 : 1)}
+								onClick={() =>
+									navigate(
+										href(
+											"/accounts/:accountId/requests",
+											{
+												accountId: client.accountId(),
+											},
+											searchParams,
+										),
+									)
+								}
 							>
 								<Chip label={invites.length} /> Message requests{" "}
 								<ArrowForward />
@@ -698,7 +682,7 @@ export const Chats = () => {
 						)}
 					</nav>
 				)}
-				{apps.length > 0 && tabIndex === 1 && (
+				{subnav === "apps" && (
 					<Virtuoso
 						aria-label="App List"
 						totalCount={apps.length}
@@ -740,8 +724,7 @@ export const Chats = () => {
 						}}
 					/>
 				)}
-				{((apps.length > 0 && tabIndex === 2) ||
-					(apps.length < 1 && tabIndex == 1)) && (
+				{subnav === "requests" && (
 					<>
 						<Virtuoso
 							aria-label="Message Request List"
@@ -771,7 +754,7 @@ export const Chats = () => {
 										onClick={() => {
 											navigate(
 												href(
-													"./chats/:chatId",
+													"./requests/:chatId",
 													{ chatId: c.chatId },
 													searchParams,
 												),
@@ -1052,7 +1035,7 @@ export const Chats = () => {
 			<Dialog
 				open={scanQRCode}
 				onClose={() => setScanQRCode(false)}
-				fullScreen={useMediaQuery("(max-width: 576px)")}
+				fullScreen={isMobile}
 				onClick={() => setScanQRCode(false)}
 			>
 				<video ref={qrScanVideo}></video>

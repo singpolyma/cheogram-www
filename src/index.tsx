@@ -4,7 +4,7 @@ import { About } from "./components/About";
 import { Account } from "./components/Account";
 import { Accounts } from "./components/Accounts";
 import { App } from "./App";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router";
+import { BrowserRouter, Route, Routes } from "react-router";
 import { AppChat } from "./components/AppChat";
 import { Chat } from "./components/Chat";
 import { Chats } from "./components/Chats";
@@ -45,15 +45,19 @@ root.render(
 							<Route path="register" element={<Register />} />
 							<Route path="accounts" element={<Accounts />}>
 								<Route path=":accountId" element={<Chats />}>
-									<Route index element={<Navigate to="./chats" />} />
+									<Route index element={<Account />} />
 									<Route path="search" element={<SearchMessages />} />
 									<Route path="chats">
-										<Route index element={<Account />} />
+										<Route index element={<div />} />
 										<Route path=":chatId/details?" element={<Chat />} />
 									</Route>
 									<Route path="apps">
-										<Route index element={<Account />} />
+										<Route index element={<div />} />
 										<Route path=":chatId" element={<AppChat />} />
+									</Route>
+									<Route path="requests">
+										<Route index element={<div />} />
+										<Route path=":chatId/details?" element={<Chat />} />
 									</Route>
 								</Route>
 							</Route>

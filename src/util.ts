@@ -1,7 +1,7 @@
 import * as borogove from "borogove";
 import Delta from "quill-delta";
 import { href as rhref } from "react-router";
-import { useRef, useCallback, useEffect } from "react";
+import { useRef, useCallback, useEffect, useSyncExternalStore } from "react";
 
 export const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
 export const webkit =
@@ -157,4 +157,52 @@ export const badScript = (s: string) => {
 	}
 
 	return true;
+};
+
+export const isInvite = (messageRequests: string, c: borogove.Chat) => {
+	if (c.uiState === borogove.UiState.Invited) return true;
+	if (messageRequests === "strangers") return !c.isTrusted();
+	if (messageRequests === "spam" && c.lastMessage?.text) {
+		if (c.isTrusted() || c.isBookmarked) return false;
+		return badScript(c.lastMessage.text);
+	}
+	return false;
+};
+
+export const useChats = (
+	client: borogove.Client | undefined,
+): borogove.Chat[] => {
+	const chatProxies = useRef(new WeakMap()).current;
+	const chatsRef = useRef<borogove.Chat[] | null>(client?.getChats() || []);
+
+	useEffect(() => {
+		chatsRef.current = client ? null : [];
+	}, [client]);
+
+	return useSyncExternalStore(
+		(callback) => {
+			const token = client?.addChatsUpdatedListener((updatedChats) => {
+				for (const chat of updatedChats) {
+					chatProxies.delete(chat);
+				}
+
+				chatsRef.current = null;
+				callback();
+			});
+
+			return () => {
+				if (client && token) client.removeEventListener(token);
+			};
+		},
+		() => {
+			if (chatsRef.current != null) return chatsRef.current;
+
+			return (chatsRef.current = (client?.getChats() || []).map((chat) => {
+				if (!chatProxies.has(chat)) {
+					chatProxies.set(chat, new Proxy(chat, {}));
+				}
+				return chatProxies.get(chat);
+			}));
+		},
+	);
 };
