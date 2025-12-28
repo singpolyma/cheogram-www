@@ -1255,8 +1255,9 @@ button.MuiFab-root {
 		display: none;
 	}
 
-	#account-nav:has(~ .cs-main-container > .cs-sidebar--left.active) {
-		display: block;
+	#account-nav:has(~ .cs-main-container > .cs-sidebar--left.active),
+	#account-nav:has(~ .cs-main-container > .active > .cs-message-list.account) {
+		display: flex;
 	}
 }
 
