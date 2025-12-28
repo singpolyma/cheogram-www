@@ -155,7 +155,7 @@ export const Accounts = () => {
 		});
 	};
 
-	if (!account?.client && params.chatId) {
+	if (!account?.client && params.accountId) {
 		return <Navigate to="/" />;
 	}
 
