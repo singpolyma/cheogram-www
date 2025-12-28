@@ -64,6 +64,7 @@ export const Quill = forwardRef(
 		const defaultValueRef = useRef(defaultValue);
 		const onTextChangeRef = useRef(onTextChange);
 		const onSelectionChangeRef = useRef(onSelectionChange);
+		const attachFilesRef = useRef(attachFiles);
 		const mentionHandlerRef = useRef(mentionHandler);
 		const enterIsSendRef = useRef(enterIsSend);
 		const toolbarRef = useRef(toolbar);
@@ -72,6 +73,7 @@ export const Quill = forwardRef(
 		useLayoutEffect(() => {
 			onTextChangeRef.current = onTextChange;
 			onSelectionChangeRef.current = onSelectionChange;
+			attachFilesRef.current = attachFiles;
 			toolbarRef.current = toolbar;
 			enterIsSendRef.current = enterIsSend;
 			mentionHandlerRef.current = mentionHandler;
@@ -136,7 +138,7 @@ export const Quill = forwardRef(
 								).DEFAULTS.handler.call(quill.uploader, range, small);
 							}
 
-							if (large.length > 0) attachFiles(large);
+							if (large.length > 0) attachFilesRef.current(large);
 						},
 					},
 					keyboard: {
@@ -350,7 +352,7 @@ export const Quill = forwardRef(
 				}
 				container.innerHTML = "";
 			};
-		}, [fwdRef, placeholder, attachFiles]);
+		}, [fwdRef, placeholder]);
 
 		return <div {...rest} ref={containerRef}></div>;
 	},
