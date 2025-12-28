@@ -5,7 +5,7 @@ Header set Cross-Origin-Embedder-Policy require-corp env=NEEDS_CORP
 
 Header set Cross-Origin-Resource-Policy same-origin
 Header set Referrer-Policy strict-origin-when-cross-origin
-Header set Content-Security-Policy "default-src https: data:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'none'; connect-src https: data: blob: wss:; object-src 'none'; child-src 'none'; worker-src 'self' blob:; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests; base-uri 'self'
+Header set Content-Security-Policy "default-src https: data: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'none'; connect-src https: data: blob: wss:; object-src 'none'; child-src 'none'; worker-src 'self' blob:; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests; base-uri 'self'
 AddType "application/wasm" wasm
 
 <IfModule mod_rewrite.c>
