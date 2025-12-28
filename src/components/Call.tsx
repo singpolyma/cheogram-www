@@ -487,6 +487,7 @@ export const Call = ({
 							<Button
 								icon={<FontAwesomeIcon icon={faPhone} />}
 								onClick={() => call.hangup()}
+								accessKey=","
 								style={{
 									background: "red",
 									borderRadius: "100%",
@@ -556,6 +557,7 @@ export const Call = ({
 
 								<Button
 									onClick={() => call.hangup()}
+									accessKey=","
 									style={{
 										background: "red",
 										borderRadius: "10em",
@@ -615,9 +617,8 @@ export const Call = ({
 								<div style={{ marginTop: "1.5em" }}>
 									<Button
 										border
-										onClick={() => {
-											call.accept();
-										}}
+										onClick={() => call.accept()}
+										accessKey="."
 										style={{
 											borderRadius: "10em",
 											padding: "0.5em 2em",
@@ -626,9 +627,8 @@ export const Call = ({
 										Join Call
 									</Button>
 									<Button
-										onClick={() => {
-											call.hangup();
-										}}
+										onClick={() => call.hangup()}
+										accessKey=","
 										style={{
 											background: "red",
 											borderRadius: "10em",
