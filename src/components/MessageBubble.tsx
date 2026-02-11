@@ -75,6 +75,23 @@ export const attachmentContent = (
 	}
 };
 
+const linkMeta = (meta: borogove.LinkMetadata) => {
+	const image = meta.image.find((image) => image.match(/^(data|https):/));
+
+	return (
+		<a
+			className="h-item"
+			href={meta.url}
+			title={"Description of " + meta.about}
+		>
+			{image && <img className="u-photo" src={image} alt="Image of link" />}
+			{meta.title && <div className="p-name">{meta.title}</div>}
+			<div className="u-url">{meta.url}</div>
+			{meta.description && <div className="p-summary">{meta.description}</div>}
+		</a>
+	);
+};
+
 export const MessageBubble = ({
 	chat,
 	accountId,
@@ -168,6 +185,7 @@ export const MessageBubble = ({
 						</>
 					)}
 					<Message.HtmlContent html={body} />
+					{m.linkMetadata.map((meta) => linkMeta(meta))}
 					{m.attachments.map((attachment) => attachmentContent(attachment))}
 					<div className="meta">
 						<div>
