@@ -739,6 +739,7 @@ export const Chats = () => {
 									<Conversation
 										key={c.chatId}
 										name={info.fn}
+										info={info.info}
 										active={params.chatId === c.chatId}
 										style={
 											index >= invites.length - 1
