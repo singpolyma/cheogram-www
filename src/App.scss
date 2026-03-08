@@ -440,6 +440,10 @@ input {
 			margin-bottom: 0;
 		}
 
+		p:not(:last-of-type) {
+			padding-bottom: 0.5em;
+		}
+
 		.cs-message-group__content {
 			flex: 1;
 		}
