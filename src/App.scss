@@ -541,9 +541,11 @@ input {
 	display: none;
 }
 
-.cs-conversation:hover {
-	.cs-conversation__operations:not(.cs-conversation__operations--visible) {
-		display: flex;
+@media (any-hover: hover) {
+	.cs-conversation:hover {
+		.cs-conversation__operations:not(.cs-conversation__operations--visible) {
+			display: flex;
+		}
 	}
 }
 
