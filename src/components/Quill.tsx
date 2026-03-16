@@ -295,6 +295,10 @@ export const Quill = forwardRef(
 					mention: {
 						mentionDenotationChars: ["@", ":"],
 						isolateCharacter: true,
+						allowedChars: (mentionChar: string) => {
+							if (mentionChar === ":") return /^[a-zA-Z0-9_)(/$*-]*$/;
+							return null;
+						},
 						source: async function (
 							searchTerm: string,
 							renderList: (lst: unknown[]) => void,
@@ -304,13 +308,17 @@ export const Quill = forwardRef(
 								emojiMart.init({
 									data: { ...(await import("@emoji-mart/data")) },
 								});
+								const emoticon =
+									(await emojiMart.SearchIndex.search(":" + searchTerm)) ?? [];
 								const results =
 									(await emojiMart.SearchIndex.search(searchTerm)) ?? [];
 								renderList(
-									results.map((emoji: typeof emojiMart.Data) => ({
-										...emoji,
-										value: `${emoji.skins[0]?.native} ${emoji.id}`,
-									})),
+									emoticon
+										.concat(results)
+										.map((emoji: typeof emojiMart.Data) => ({
+											...emoji,
+											value: `${emoji.skins[0]?.native} ${emoji.id}`,
+										})),
 								);
 							} else if (mentionHandlerRef.current) {
 								mentionHandlerRef.current(searchTerm, renderList, mentionChar);
