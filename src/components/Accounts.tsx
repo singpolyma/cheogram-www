@@ -10,6 +10,7 @@ import {
 import { Fragment, useContext, useEffect, useState } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
+import { useMediaQuery } from "@mui/material";
 import AppsIcon from "@mui/icons-material/AppsRounded";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -36,6 +37,7 @@ export const Accounts = () => {
 	const chats = useChats(account?.client);
 	const anyApps = !!chats.find((c) => c.isApp());
 	const anyInvites = !!chats.find((c) => isInvite(messageRequests, c));
+	const isMobile = useMediaQuery("(max-width: 576px)");
 
 	useEffect(() => {
 		if (!params.accountId) return;
@@ -194,12 +196,15 @@ export const Accounts = () => {
 									</div>
 								)}
 							</NavLink>
-							{params.accountId === accountId && (
-								<NavLink to={href("/accounts/:accountId/chats", { accountId })}>
-									<FontAwesomeIcon icon={faMessage} />
-									<div className="label">Messages</div>
-								</NavLink>
-							)}
+							{params.accountId === accountId &&
+								(isMobile || anyApps || anyInvites) && (
+									<NavLink
+										to={href("/accounts/:accountId/chats", { accountId })}
+									>
+										<FontAwesomeIcon icon={faMessage} />
+										<div className="label">Messages</div>
+									</NavLink>
+								)}
 							{params.accountId === accountId && anyApps && (
 								<NavLink to={href("/accounts/:accountId/apps", { accountId })}>
 									<AppsIcon />
