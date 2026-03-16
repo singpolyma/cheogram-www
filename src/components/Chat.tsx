@@ -57,7 +57,7 @@ import { SettingsContext } from "./Settings";
 import { useEffectEvent, Attachment, ChatExtras } from "../util";
 
 borogove.Config.relativeHashUri = true;
-DOMPurify.setConfig({ FORBID_TAGS: ["style"] });
+DOMPurify.setConfig({ FORBID_TAGS: ["style", "form", "input", "select"] });
 
 type Group = {
 	senderId: string;
