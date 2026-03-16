@@ -90,7 +90,7 @@ export const ChatInner = () => {
 		getChatExtras: (id: string) => ChatExtras | undefined;
 		isInvite: boolean;
 		openNotificationsRef: MutableRefObject<Notification[]>;
-		persistence: borogove.persistence.KeyValueStore;
+		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
 		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
 		typingUsers: Array<string>;
 		wallpaper: string | undefined;
@@ -104,9 +104,9 @@ export const ChatInner = () => {
 	const [attachments, setAttachments] = useState<Attachment[]>([]);
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
 	const [currentThread, setCurrentThread] = useState<string | undefined>();
-	const [editing, setEditing] = useState<string | null>(null);
+	const [editing, setEditing] = useState<borogove.ChatMessage | null>(null);
 	const [replyTo, setReplyTo] = useState<borogove.ChatMessage | null>(null);
-	const [readUpTo, setReadUpTo] = useState<string | null>(null);
+	const [readUpTo, setReadUpTo] = useState<borogove.ChatMessage | null>(null);
 	const [editChatName, setEditChatName] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
 	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
@@ -124,9 +124,7 @@ export const ChatInner = () => {
 		(groups, message, idx, messages) => {
 			const lastGroup = groups.at(-1);
 			const markerGroup: Array<"readUpToMarker"> =
-				readUpTo &&
-				[message.serverId, message.localId].includes(readUpTo) &&
-				idx + 1 < messages.length
+				readUpTo && message.canReplace(readUpTo) && idx + 1 < messages.length
 					? ["readUpToMarker"]
 					: [];
 			// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
@@ -203,23 +201,18 @@ export const ChatInner = () => {
 
 	const onYReachStart = async () => {
 		if (messages[0]) {
-			const newMessages = await activeChat.getMessagesBefore(
-				messages[0].serverId || messages[0].localId,
-				messages[0].timestamp,
-			);
+			const newMessages = await activeChat.getMessagesBefore(messages[0]);
 			setMessages([...newMessages, ...messages]);
 		}
 	};
 
 	const onYReachEnd = async () => {
 		if (
-			lastMessage &&
-			lastMessage.serverId !== activeChat.lastMessageId() &&
-			lastMessage.localId !== activeChat.lastMessageId()
+			!activeChat.lastMessage ||
+			!lastMessage?.canReplace(activeChat.lastMessage)
 		) {
 			const newMessages = await activeChat.getMessagesAfter(
-				lastMessage.serverId || lastMessage.localId,
-				lastMessage.timestamp,
+				lastMessage ?? null,
 			);
 			if (newMessages.length < 1) return;
 
@@ -232,8 +225,16 @@ export const ChatInner = () => {
 
 		if (hashIndex) {
 			messageList.current.scrollToIndex({ index: hashIndex });
-		} else {
-			const got = await activeChat.getMessagesAround(messageId, null);
+		} else if (messageId) {
+			const message = await persistence.getMessage(
+				client.accountId(),
+				activeChat.chatId,
+				messageId,
+				null,
+			);
+			if (!message) throw "Did not find message: " + messageId;
+
+			const got = await activeChat.getMessagesAround(message);
 			if (got.length > 0) {
 				// Loading to blank is not super helpful
 				setMessages(got);
@@ -248,8 +249,8 @@ export const ChatInner = () => {
 		}
 	}, [location]);
 
-	const newActiveConversation = useEffectEvent(() => {
-		setReadUpTo(activeChat.readUpTo());
+	const newActiveConversation = useEffectEvent(async () => {
+		setReadUpTo(await activeChat.readUpTo());
 		setEditing(null);
 		setReplyTo(null);
 
@@ -327,12 +328,7 @@ export const ChatInner = () => {
 				if (message.chatId() !== activeChat.chatId) return;
 
 				setMessages((messages) => {
-					const updateIdx = messages.findIndex(
-						(m) =>
-							(m.serverId && m.serverId === message.serverId) ||
-							(m.localId === message.localId &&
-								(!message.isIncoming() || message.versions.length > 0)),
-					);
+					const updateIdx = messages.findIndex((m) => message.canReplace(m));
 					if (updateIdx > -1) {
 						return [
 							...messages.slice(0, updateIdx),
@@ -590,7 +586,7 @@ export const ChatInner = () => {
 		);
 		setReplyTo(m.replyToMessage);
 		setCurrentThread(m.threadId ?? undefined);
-		setEditing(m.localId);
+		setEditing(m);
 		inputRef.current.clipboard.dangerouslyPasteHTML(content);
 		setTimeout(() => {
 			if (!inputRef.current) return;
@@ -711,12 +707,11 @@ export const ChatInner = () => {
 
 	const jumpToBottom = async () => {
 		if (
-			lastMessage &&
-			lastMessage.serverId !== activeChat.lastMessageId() &&
-			lastMessage.localId !== activeChat.lastMessageId()
+			!activeChat.lastMessage ||
+			!lastMessage?.canReplace(activeChat.lastMessage)
 		) {
 			// We haven't loaded all messages so we need to load not just scroll
-			setMessages(await activeChat.getMessagesBefore(null, null));
+			setMessages(await activeChat.getMessagesBefore(null));
 			setAtBottom(true);
 		} else {
 			messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
@@ -1128,21 +1123,30 @@ export const ChatInner = () => {
 };
 
 export const Chat = () => {
-	const { activeChat } = useOutletContext<{ activeChat: borogove.Chat }>();
+	const { client, activeChat, persistence } = useOutletContext<{
+		client: borogove.Client;
+		activeChat: borogove.Chat;
+		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
+	}>();
 
-	const getMessages = () => {
+	const getMessages = async () => {
 		const messageId = location.hash.startsWith("#message:")
 			? location.hash.slice(9)
 			: null;
-		return messageId
-			? activeChat
-					.getMessagesAround(messageId, null)
-					.then((around) =>
-						around.length > 0
-							? around
-							: activeChat.getMessagesBefore(null, null),
-					)
-			: activeChat.getMessagesBefore(null, null);
+		const message =
+			messageId &&
+			(await persistence.getMessage(
+				client.accountId(),
+				activeChat.chatId,
+				messageId,
+				null,
+			));
+		if (message) {
+			const messages = await activeChat.getMessagesAround(message);
+			if (messages.length > 0) return messages;
+		}
+
+		return activeChat.getMessagesBefore(null);
 	};
 
 	return (

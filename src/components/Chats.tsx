@@ -312,13 +312,18 @@ export const Chats = () => {
 		],
 	});
 
-	const searchChats = useEffectEvent(() => {
+	const searchChats = useEffectEvent(async () => {
 		const search = searchQ;
 		if (search) {
-			client.findAvailableChats(search, (q, chats) => {
-				if (search === q) setAvailableChats({ q: q, chats: chats });
-				return search !== q;
-			});
+			setAvailableChats({ q: search, chats: [] });
+			const iterator = client.findAvailableChats(search);
+			for await (const availableChat of iterator) {
+				setAvailableChats((existing) =>
+					availableChat && existing.q === search
+						? { q: search, chats: [...existing.chats, availableChat] }
+						: existing,
+				);
+			}
 		}
 	});
 	useEffect(() => {
@@ -619,16 +624,18 @@ export const Chats = () => {
 											(e.key === "Enter" || e.key === " ") &&
 											e.currentTarget.click()
 										}
-										onClick={() => {
+										onClick={async () => {
 											const scrollTo = getChatExtras(c.chatId)?.scrollTo;
+											const readUpTo = await c.readUpTo();
+											const readUpToId = readUpTo?.serverId;
 											navigate(
 												href(
 													"./chats/:chatId",
 													{ chatId: c.chatId },
 													searchParams,
 												) +
-													(scrollTo || c.readUpTo()
-														? `#message:${scrollTo || c.readUpTo()}`
+													(scrollTo || readUpToId
+														? `#message:${scrollTo || readUpToId}`
 														: ""),
 											);
 										}}
