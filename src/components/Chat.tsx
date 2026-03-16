@@ -519,7 +519,6 @@ export const ChatInner = () => {
 		const message = replyTo
 			? replyTo.reply()
 			: new borogove.ChatMessageBuilder();
-		message.localId = uuidv7();
 		message.threadId = currentThread || message.threadId;
 		for (const { attachment } of attachments) {
 			message.addAttachment(attachment);

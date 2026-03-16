@@ -2,7 +2,6 @@ import * as borogove from "borogove";
 import { Alert, MenuList, CircularProgress, Tabs, Tab } from "@mui/material";
 import { Await, useNavigate, useOutletContext } from "react-router";
 import { Suspense, useState, useEffect } from "react";
-import { uuidv7 } from "uuidv7";
 import {
 	Avatar,
 	ChatContainer,
@@ -168,7 +167,7 @@ export const AppChat = () => {
 
 	const logStep = (form: borogove.Form, data: FormData) => {
 		const log = getChatExtras(commandsChatId)?.commandLog ?? [];
-		const id = uuidv7();
+		const id = crypto.randomUUID();
 		const commandLog = [{ id, form, data }, ...log];
 		setChatExtras(commandsChatId, { commandLog });
 		setLog(commandLog);

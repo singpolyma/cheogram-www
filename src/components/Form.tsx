@@ -18,7 +18,6 @@ import {
 import { useState, useMemo, useImperativeHandle, forwardRef } from "react";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { uuidv7 } from "uuidv7";
 
 const inputType = (field: borogove.FormField) => {
 	if (field.type == "text-private") return "password";
@@ -91,7 +90,7 @@ const FormField = ({
 		field.value,
 	);
 	const [showPassword, setShowPassword] = useState(false);
-	const [datalistId] = useState("datalist:" + uuidv7());
+	const [datalistId] = useState("datalist:" + crypto.randomUUID());
 	const step = ["xs:decimal", "xs:double"].includes(field.datatype)
 		? "any"
 		: undefined;
