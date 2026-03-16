@@ -129,7 +129,7 @@ export const Chats = () => {
 					chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)
 			) {
 				if (audibleNotifications) new Audio("/message.opus").play();
-				const notif = await showNotification(client.accountId(), message);
+				const notif = await showNotification(client.accountId(), chat, message);
 				if (notif) openNotificationsRef.current.push(notif);
 			}
 		})();

@@ -83,6 +83,7 @@ export const useChatExtras = (accountId: string) => {
 
 export const showNotification = async (
 	accountId: string,
+	chat: borogove.Chat,
 	message: borogove.ChatMessage,
 ) => {
 	if (!Notification?.permission) return;
@@ -100,10 +101,23 @@ export const showNotification = async (
 		}
 	}
 
-	const title = "Message from " + message.chatId();
+	const participant = chat.getParticipantDetails(message.senderId);
+	const title =
+		"Message from " + (participant?.displayName ?? message.chatId());
+	let icon = participant.photoUri ?? participant.placeholderUri;
+	if (!icon.startsWith("data:")) {
+		const response = await fetch(icon);
+		const mime = response.headers.get("Content-Type");
+		if (response.ok && mime) {
+			const buffer = await response.arrayBuffer();
+			const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
+			icon = `data:${mime};base64,${base64}`;
+		}
+	}
 	const options = {
 		body: message.text ?? undefined,
-		tag: tag,
+		icon,
+		tag,
 		renotify: true,
 		timestamp: new Date(message.timestamp).getTime(),
 		vibrate: [50, 50, 50],
