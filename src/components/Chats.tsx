@@ -452,7 +452,10 @@ export const Chats = () => {
 										setAddContactAnchorEl(null);
 									}}
 								>
-									<Search placeholder="Search by name, ID" />
+									<Search
+										placeholder="Search by name, ID"
+										onKeyDown={(e) => e.stopPropagation()}
+									/>
 								</form>
 							</MenuItem>
 							<MenuItem
