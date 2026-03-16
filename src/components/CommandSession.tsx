@@ -72,7 +72,10 @@ const CommandSessionInner = ({
 							{form.title() ?? "click here"}
 						</a>
 					) : (
-						<iframe src={form.url() ?? undefined}></iframe>
+						<iframe
+							src={form.url() ?? undefined}
+							allow="microphone *; camera *"
+						></iframe>
 					)}
 					{commandActions()}
 				</>
