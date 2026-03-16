@@ -13,14 +13,7 @@ import {
 	useOutletContext,
 	useAsyncValue,
 } from "react-router";
-import {
-	useState,
-	useEffect,
-	useRef,
-	useCallback,
-	useContext,
-	MutableRefObject,
-} from "react";
+import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import { uuidv7 } from "uuidv7";
 import {
 	Button,
@@ -78,7 +71,6 @@ export const ChatInner = () => {
 		client,
 		getChatExtras,
 		isInvite,
-		openNotificationsRef,
 		persistence,
 		setChatExtras,
 		typingUsers,
@@ -89,7 +81,6 @@ export const ChatInner = () => {
 		client: borogove.Client;
 		getChatExtras: (id: string) => ChatExtras | undefined;
 		isInvite: boolean;
-		openNotificationsRef: MutableRefObject<Notification[]>;
 		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
 		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
 		typingUsers: Array<string>;
@@ -651,12 +642,6 @@ export const ChatInner = () => {
 		setTimeout(async () => {
 			activeChat.markReadUpTo(mostRecentMessage);
 			const tag = client.accountId() + ">" + activeChat.chatId;
-			openNotificationsRef.current.forEach((notif) => {
-				if (notif.tag === tag) notif.close();
-			});
-			openNotificationsRef.current = openNotificationsRef.current.filter(
-				(notif) => notif.tag !== tag,
-			);
 			if (navigator.serviceWorker) {
 				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
 				if (serviceWorkerRegistration.getNotifications) {
@@ -667,7 +652,7 @@ export const ChatInner = () => {
 				}
 			}
 		}, 0);
-	}, [activeChat, client, openNotificationsRef]);
+	}, [activeChat, client]);
 
 	const onItemsRendered = (
 		items: Array<{ data?: Group | "readUpToMarker" }>,

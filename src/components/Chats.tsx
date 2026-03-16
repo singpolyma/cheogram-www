@@ -57,7 +57,6 @@ import { Profile } from "./Profile";
 import { SettingsContext } from "./Settings";
 import {
 	href,
-	showNotification,
 	useEffectEvent,
 	useChatExtras,
 	isInvite,
@@ -79,7 +78,7 @@ export const Chats = () => {
 		setStatus: (status: string) => void;
 		logout: (completely: boolean) => void;
 	}>();
-	const { audibleNotifications, messageRequests } = useContext(SettingsContext);
+	const { messageRequests } = useContext(SettingsContext);
 
 	const subnav = useMatch("/accounts/:accountId/:subnav/*")?.params?.subnav;
 	const showSidebar = !params.chatId && subnav;
@@ -106,36 +105,6 @@ export const Chats = () => {
 
 	const [wallpaper, setWallpaper] = useState<string | undefined>();
 
-	const openNotificationsRef = useRef([] as Notification[]);
-	const notificationEvent = useEffectEvent((message: borogove.ChatMessage) => {
-		(async () => {
-			if (message.type === borogove.MessageType.MessageCall) return;
-			const chat = client.getChat(message.chatId());
-			if (!chat) return;
-
-			if (
-				!document.hidden &&
-				document.hasFocus() &&
-				message.chatId() === activeChat?.chatId
-			)
-				return;
-			if (message.versions.length > 0) return; // No notify for edits
-
-			if (
-				!chat.notificationsFiltered() ||
-				(chat.notifyMention() &&
-					(message.text ?? "").indexOf(client.displayName()) >= 0) ||
-				(chat.notifyReply() &&
-					message.replyToMessage &&
-					chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)
-			) {
-				if (audibleNotifications) new Audio("/message.opus").play();
-				const notif = await showNotification(client.accountId(), chat, message);
-				if (notif) openNotificationsRef.current.push(notif);
-			}
-		})();
-	});
-
 	const [typingUsers, setTypingUsers] = useState<Record<string, string[]>>({});
 	useEffect(() => {
 		const userStateToken = client.addUserStateListener(
@@ -156,15 +125,8 @@ export const Chats = () => {
 			},
 		);
 
-		const messageToken = client.addChatMessageListener(
-			(message: borogove.ChatMessage) => {
-				if (message.isIncoming()) notificationEvent(message);
-			},
-		);
-
 		return () => {
 			client.removeEventListener(userStateToken);
-			client.removeEventListener(messageToken);
 		};
 	}, [client]);
 
@@ -822,7 +784,6 @@ export const Chats = () => {
 						client,
 						status,
 						setStatus,
-						openNotificationsRef,
 						wallpaper,
 						logout,
 						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],

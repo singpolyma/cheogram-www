@@ -6,8 +6,14 @@ import * as borogove from "borogove";
 import { borogove_persistence_Sqlite as borogoveSqlite } from "borogove/sqlite-wasm";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
-import { Await, useAsyncValue, Outlet, useNavigate } from "react-router";
-import { ios, webkit, href } from "./util";
+import {
+	Await,
+	useAsyncValue,
+	Outlet,
+	useNavigate,
+	useParams,
+} from "react-router";
+import { ios, webkit, href, useEffectEvent, showNotification } from "./util";
 import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 
@@ -58,7 +64,39 @@ const AppInner = () => {
 		};
 	const [accounts, setAccounts] = useState(initialAccounts);
 	const [settings, setSettings] = useState<SettingsData>(initialSettings);
+	const params = useParams();
 	const navigate = useNavigate();
+
+	const notificationEvent = useEffectEvent(
+		(client: borogove.Client, message: borogove.ChatMessage) => {
+			(async () => {
+				if (!message.isIncoming()) return;
+				if (message.type === borogove.MessageType.MessageCall) return;
+				const chat = client.getChat(message.chatId());
+				if (!chat) return;
+
+				if (
+					!document.hidden &&
+					document.hasFocus() &&
+					message.chatId() === params.chatId
+				)
+					return;
+				if (message.versions.length > 0) return; // No notify for edits
+
+				if (
+					!chat.notificationsFiltered() ||
+					(chat.notifyMention() &&
+						(message.text ?? "").indexOf(client.displayName()) >= 0) ||
+					(chat.notifyReply() &&
+						message.replyToMessage &&
+						chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)
+				) {
+					if (settings.audibleNotifications) new Audio("/message.opus").play();
+					await showNotification(client.accountId(), chat, message);
+				}
+			})();
+		},
+	);
 
 	useEffect(() => {
 		window.accounts = Object.freeze(accounts);
@@ -78,6 +116,9 @@ const AppInner = () => {
 						client.addStatusOfflineListener(() => setStatus("connecting")),
 						client.addConnectionFailedListener(() => setStatus("error")),
 						client.addPasswordNeededListener(() => setStatus("auth")),
+						client.addChatMessageListener((message) =>
+							notificationEvent(client, message),
+						),
 					],
 				];
 			}),
