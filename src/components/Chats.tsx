@@ -8,6 +8,7 @@ import {
 	MenuItem,
 	Dialog,
 	ListItemIcon,
+	ListSubheader,
 	useMediaQuery,
 } from "@mui/material";
 import UnsplashPicker, { InsertIntoApplicationUploader } from "unsplash-react";
@@ -441,6 +442,7 @@ export const Chats = () => {
 							anchorEl={addContactAnchorEl}
 							onClose={() => setAddContactAnchorEl(null)}
 						>
+							<ListSubheader>Start new chat</ListSubheader>
 							<MenuItem>
 								<form
 									onSubmit={(e) => {

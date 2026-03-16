@@ -132,6 +132,10 @@ input {
 	font-size: inherit;
 }
 
+li.MuiListSubheader-root {
+	line-height: 35px;
+}
+
 #root {
 	display: flex;
 	padding-bottom: env(safe-area-inset-bottom, 0px);
