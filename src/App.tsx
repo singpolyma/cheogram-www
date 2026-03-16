@@ -3,6 +3,7 @@ import { CircularProgress } from "@mui/material";
 import { newAccount } from "./components/Login";
 import { Suspense, useEffect, useState } from "react";
 import * as borogove from "borogove";
+import { borogove_persistence_Sqlite as borogoveSqlite } from "borogove/sqlite-wasm";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
 import { Await, useAsyncValue, Outlet, useNavigate } from "react-router";
@@ -29,7 +30,7 @@ const mediaStore = borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
 if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
-	persistence = new borogove.persistence.Sqlite("snikket.sqlite3", mediaStore);
+	persistence = new borogoveSqlite("snikket.sqlite3", mediaStore);
 	mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
 } else {
 	persistence = idbp;
