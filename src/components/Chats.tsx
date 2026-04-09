@@ -909,7 +909,10 @@ export const Chats = () => {
 										.map((p) => {
 											const details = activeChat.getParticipantDetails(p);
 											return (
-												<li key={`participant-${p}`}>
+												<li
+													key={`participant-${p}`}
+													title={details.chat?.chatId}
+												>
 													<Button
 														onClick={() =>
 															setPopupParticipant({ id: p, details })
