@@ -568,6 +568,7 @@ li.MuiListSubheader-root {
 
 div.cs-message__content {
 	white-space: normal;
+	white-space-collapse: preserve-spaces;
 
 	blockquote {
 		border-left: 1px solid black;
