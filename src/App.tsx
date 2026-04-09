@@ -32,7 +32,7 @@ Sentry.init({
 	replaysOnErrorSampleRate: 1.0,
 });
 
-const mediaStore = borogove.persistence.MediaStoreCache("snikket");
+const mediaStore = await borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
 if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
