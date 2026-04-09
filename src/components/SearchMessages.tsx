@@ -31,28 +31,15 @@ export const SearchMessages = () => {
 		borogove.ChatMessage[]
 	>([]);
 	const debouncedSearch = useDebounce(searchQ, 300);
-	const doSearch = useEffectEvent(() => {
-		const search = searchQ;
-		if (search) {
-			let results: borogove.ChatMessage[] = [];
-			// TODO: what about sqlite persistence?
-			(
+	const doSearch = useEffectEvent(async () => {
+		if (!searchQ) return;
+
+		// TODO: what about sqlite persistence?
+		setSearchMessageResults(
+			await (
 				persistence as Awaited<ReturnType<typeof borogove.persistence.IDB>>
-			).searchMessages(
-				client.accountId(),
-				null,
-				search,
-				(q: string, message: borogove.ChatMessage | null) => {
-					if (q !== search || !message) return false;
-					results = [message, ...results].sort(
-						(x, y) =>
-							new Date(x.timestamp).getTime() - new Date(y.timestamp).getTime(),
-					);
-					setSearchMessageResults(results);
-					return true; // Continue searching
-				},
-			);
-		}
+			).searchMessages(client.accountId(), null, searchQ),
+		);
 	});
 	useEffect(() => {
 		doSearch();
@@ -80,7 +67,7 @@ export const SearchMessages = () => {
 								key={m.serverId || m.localId}
 								chat={chat}
 								position={"single"}
-								accountId={client.accountId()}
+								client={client}
 								sender={user}
 								parentSender={
 									m.replyToMessage &&

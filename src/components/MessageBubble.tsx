@@ -3,7 +3,7 @@ import DOMPurify from "dompurify";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useNavigate } from "react-router";
-import { ReactNode } from "react";
+import { ReactNode, useRef, useEffect } from "react";
 import {
 	faCheck,
 	faCheckDouble,
@@ -92,9 +92,49 @@ const linkMeta = (meta: borogove.LinkMetadata) => {
 	);
 };
 
+const formatMention = (dom: Node, name: string) => {
+	const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const regex = new RegExp(`(\\b${escapeRegExp(name)}\\b)`, "g");
+
+	const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT, {
+		acceptNode: (node) => {
+			if (regex.test(node?.nodeValue ?? "")) {
+				return NodeFilter.FILTER_ACCEPT;
+			}
+			return NodeFilter.FILTER_REJECT;
+		},
+	});
+
+	while (walker.nextNode()) {
+		const textNode = walker.currentNode;
+		if (!textNode?.nodeValue) continue;
+
+		const parts = textNode.nodeValue.split(regex);
+
+		const fragment = document.createDocumentFragment();
+		for (const [index, part] of parts.entries()) {
+			if (!part) continue;
+
+			// Odd indices are the matched names (due to capture group)
+			if (index % 2 === 1) {
+				const span = document.createElement("span");
+				span.className = "self";
+				span.textContent = part;
+				fragment.appendChild(span);
+			} else {
+				fragment.appendChild(document.createTextNode(part));
+			}
+		}
+
+		textNode.parentNode?.replaceChild(fragment, textNode);
+	}
+
+	return dom;
+};
+
 export const MessageBubble = ({
 	chat,
-	accountId,
+	client,
 	sender,
 	parentSender,
 	m,
@@ -104,7 +144,7 @@ export const MessageBubble = ({
 	children,
 }: {
 	chat: borogove.Chat;
-	accountId: string;
+	client: borogove.Client;
 	sender: borogove.Participant;
 	parentSender: borogove.Participant | null;
 	m: borogove.ChatMessage;
@@ -129,7 +169,12 @@ export const MessageBubble = ({
 		}
 	};
 
-	const body = DOMPurify.sanitize(m.html(sender));
+	const contentRef = useRef<HTMLDivElement | null>(null);
+	const parentContentRef = useRef<HTMLDivElement | null>(null);
+	const bodyLength = m
+		.html()
+		.reduce((txt, isTag) => (isTag ? 0 : txt.length))
+		.reduce((x, y) => x + y, 0);
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
 	const shortDateTimeHuman = shortDateTimeOnlyToday(new Date(m.timestamp));
@@ -140,6 +185,26 @@ export const MessageBubble = ({
 			timeStyle: "long",
 		})
 		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
+
+	useEffect(() => {
+		if (!contentRef.current) return;
+
+		const html = m.html(sender).asDOM();
+		DOMPurify.sanitize(formatMention(html, client.displayName()));
+
+		contentRef.current.innerHTML = "";
+		contentRef.current.appendChild(html);
+
+		if (!parentContentRef.current) return;
+
+		const parentHtml = parentMessage?.html()?.asDOM();
+		if (parentHtml) {
+			DOMPurify.sanitize(parentHtml);
+
+			parentContentRef.current.innerHTML = "";
+			parentContentRef.current.appendChild(parentHtml);
+		}
+	}, [m, parentMessage, client, sender]);
 
 	return (
 		<Message
@@ -154,7 +219,7 @@ export const MessageBubble = ({
 			data-server-id={m.serverId}
 			data-local-id={m.localId}
 			className={
-				(body.length < 25 && !m.replyToMessage ? "small" : "") +
+				(bodyLength < 25 && !m.replyToMessage ? "small " : "") +
 				(m.type === borogove.MessageType.MessageChannelPrivate
 					? "invite"
 					: "") +
@@ -175,8 +240,9 @@ export const MessageBubble = ({
 								{parentSender?.displayName}
 							</Button>
 							<blockquote className="u-in-reply-to">
-								<Message.HtmlContent
-									html={DOMPurify.sanitize(m.replyToMessage.html())}
+								<div
+									className="cs-message__html-content"
+									ref={parentContentRef}
 								/>
 								{m.replyToMessage.attachments.map((attachment) =>
 									attachmentContent(attachment),
@@ -184,7 +250,7 @@ export const MessageBubble = ({
 							</blockquote>
 						</>
 					)}
-					<Message.HtmlContent html={body} />
+					<div className="cs-message__html-content" ref={contentRef} />
 					{m.linkMetadata.map((meta) => linkMeta(meta))}
 					{m.attachments.map((attachment) => attachmentContent(attachment))}
 					<div className="meta">
@@ -256,13 +322,16 @@ export const MessageBubble = ({
 							onClick={() =>
 								toggleReaction(
 									m,
-									reactions.find((r) => r.senderId === accountId) ||
-										reactions[0],
+									reactions.find(
+										(r) => chat.getParticipantDetails(r.senderId).isSelf,
+									) || reactions[0],
 								)
 							}
 							key={key}
 							className={
-								reactions.find((r) => r.senderId === accountId)
+								reactions.find(
+									(r) => chat.getParticipantDetails(r.senderId).isSelf,
+								)
 									? "reaction mine"
 									: "reaction"
 							}

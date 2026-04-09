@@ -50,7 +50,11 @@ import { SettingsContext } from "./Settings";
 import { useEffectEvent, Attachment, ChatExtras } from "../util";
 
 borogove.Config.relativeHashUri = true;
-DOMPurify.setConfig({ FORBID_TAGS: ["style", "form", "input", "select"] });
+DOMPurify.setConfig({
+	ADD_TAGS: ["#document-fragment"],
+	FORBID_TAGS: ["style", "form", "input", "select"],
+	IN_PLACE: true,
+});
 
 type Group = {
 	senderId: string;
@@ -230,15 +234,16 @@ export const ChatInner = () => {
 		if (hashIndex) {
 			messageList.current.scrollToIndex({ index: hashIndex });
 		} else if (messageId) {
+			const chat = activeChat;
 			const message = await persistence.getMessage(
 				client.accountId(),
-				activeChat.chatId,
+				chat.chatId,
 				messageId,
 				null,
 			);
 			if (!message) throw "Did not find message: " + messageId;
 
-			const got = await activeChat.getMessagesAround(message);
+			const got = await chat.getMessagesAround(message);
 			if (got.length > 0) {
 				// Loading to blank is not super helpful
 				setMessages(got);
@@ -527,7 +532,7 @@ export const ChatInner = () => {
 			if (isPlainText) {
 				message.text = body;
 			} else {
-				message.setHtml(body);
+				message.setHtml(borogove.Html.fromString(body));
 			}
 		}
 
@@ -581,7 +586,15 @@ export const ChatInner = () => {
 	const editMessage = (m: borogove.ChatMessage) => {
 		if (!inputRef.current) return;
 
-		const content = DOMPurify.sanitize(m.html());
+		// Sanitize using DOM in-place to prevent re-parsing
+		const contentFragment = m.html().asDOM();
+		DOMPurify.sanitize(contentFragment);
+		// But Quill still wants HTML string for the dangerouslyPaste...
+		const content = Array.from(contentFragment.childNodes)
+			.map((node) =>
+				node instanceof Element ? node.outerHTML : node.nodeValue,
+			)
+			.join("");
 		setAttachments(
 			m.attachments.map((attachment) => ({
 				attachment,
@@ -908,7 +921,7 @@ export const ChatInner = () => {
 																	: "normal"
 													}
 													className={replyTo === m ? "highlight" : ""}
-													accountId={client.accountId()}
+													client={client}
 													sender={user}
 													parentSender={
 														m.replyToMessage &&
@@ -1134,20 +1147,21 @@ export const Chat = () => {
 		const messageId = location.hash.startsWith("#message:")
 			? location.hash.slice(9)
 			: null;
+		const chat = activeChat;
 		const message =
 			messageId &&
 			(await persistence.getMessage(
 				client.accountId(),
-				activeChat.chatId,
+				chat.chatId,
 				messageId,
 				null,
 			));
 		if (message) {
-			const messages = await activeChat.getMessagesAround(message);
+			const messages = await chat.getMessagesAround(message);
 			if (messages.length > 0) return messages;
 		}
 
-		return activeChat.getMessagesBefore(null);
+		return chat.getMessagesBefore(null);
 	};
 
 	return (
