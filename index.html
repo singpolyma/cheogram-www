@@ -14,6 +14,12 @@
 	</head>
 	<body>
 		<noscript>You need to enable JavaScript to run this app.</noscript>
-		<div id="root"></div>
+		<div id="root">
+			<span class="MuiCircularProgress-root MuiCircularProgress-indeterminate MuiCircularProgress-colorPrimary fullscreen" style="width: 40px; height: 40px; animation: rotate 1.4s linear infinite;" role="progressbar"><svg class="MuiCircularProgress-svg" viewBox="22 22 44 44"><circle class="MuiCircularProgress-circle MuiCircularProgress-circleIndeterminate" cx="44" cy="44" r="20.2" fill="none" stroke-width="3.6" style="stroke: var(--color-primary-dark); stroke-dasharray: 80px,200px; stroke-dashoffset: 0; animation: loaderDashes 1.4s ease-in-out infinite;"></circle></svg></span>
+			<div style="margin: auto; position: relative; top: calc(40px + 1.5em); text-align: center;">
+				<p>Loading data, running migrations</p>
+				<small>This may take a minute</small>
+			</div>
+		</div>
 	</body>
 </html>
