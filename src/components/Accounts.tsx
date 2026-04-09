@@ -10,7 +10,7 @@ import {
 import { Fragment, useContext, useEffect, useState } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
-import { useMediaQuery } from "@mui/material";
+import { CircularProgress, useMediaQuery } from "@mui/material";
 import AppsIcon from "@mui/icons-material/AppsRounded";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -232,16 +232,21 @@ export const Accounts = () => {
 					<FontAwesomeIcon icon={faCircleInfo} />
 				</NavLink>
 			</nav>
-			<Outlet
-				context={{
-					persistence,
-					setSettings,
-					client: account?.client,
-					status: account?.status,
-					setStatus,
-					logout,
-				}}
-			/>
+			{(!params.accountId || accountsUnread[params.accountId] === undefined) &&
+			account?.status !== "auth" ? (
+				<CircularProgress />
+			) : (
+				<Outlet
+					context={{
+						persistence,
+						setSettings,
+						client: account?.client,
+						status: account?.status,
+						setStatus,
+						logout,
+					}}
+				/>
+			)}
 		</>
 	);
 };
