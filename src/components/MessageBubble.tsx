@@ -173,7 +173,9 @@ export const MessageBubble = ({
 	const parentContentRef = useRef<HTMLDivElement | null>(null);
 	const bodyLength = m
 		.html()
-		.reduce((txt, isTag) => (isTag ? 0 : txt.length))
+		.reduce((txt, isTag, _, kids: number[] | null) =>
+			isTag ? (kids ?? []).reduce((x, y) => x + y, 0) : txt.length,
+		)
 		.reduce((x, y) => x + y, 0);
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
