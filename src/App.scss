@@ -448,6 +448,15 @@ li.MuiListSubheader-root {
 			padding-bottom: 0.5em;
 		}
 
+		&.back-in-time .meta time {
+			font-weight: bold;
+			color: var(--color-secondary-dark);
+		}
+
+		&.back-in-time .cs-message--outgoing .meta time {
+			color: var(--color-primary-dark);
+		}
+
 		.cs-message-group__content {
 			flex: 1;
 		}

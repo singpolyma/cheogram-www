@@ -56,6 +56,7 @@ type Group = {
 	senderId: string;
 	threadId: string | null;
 	incoming: boolean;
+	backInTime: boolean;
 	type: borogove.MessageType;
 	messages: borogove.ChatMessage[];
 };
@@ -114,6 +115,13 @@ export const ChatInner = () => {
 	const groups: (Group | "readUpToMarker")[] = messages.reduce(
 		(groups, message, idx, messages) => {
 			const lastGroup = groups.at(-1);
+			const penultimateGroup = groups.at(-2);
+			const lastRealGroup: Group | undefined =
+				lastGroup === "readUpToMarker"
+					? penultimateGroup === "readUpToMarker"
+						? undefined
+						: penultimateGroup
+					: lastGroup;
 			const markerGroup: Array<"readUpToMarker"> =
 				readUpTo && message.canReplace(readUpTo) && idx + 1 < messages.length
 					? ["readUpToMarker"]
@@ -126,9 +134,10 @@ export const ChatInner = () => {
 				lastGroup.senderId === message.senderId &&
 				lastGroup.threadId === message.threadId &&
 				lastGroup.type === message.type &&
-				new Date(lastGroup.messages[0].timestamp).getTime() -
-					new Date(message.timestamp).getTime() <
-					120000
+				Math.abs(
+					new Date(lastGroup.messages[0].timestamp).getTime() -
+						new Date(message.timestamp).getTime(),
+				) < 120000
 			) {
 				return [
 					...groups.slice(0, -1),
@@ -142,6 +151,10 @@ export const ChatInner = () => {
 						senderId: message.senderId,
 						threadId: message.threadId,
 						incoming: message.isIncoming(),
+						backInTime:
+							!!lastRealGroup &&
+							new Date(lastRealGroup.messages[0].timestamp).getTime() >
+								new Date(message.timestamp).getTime(),
 						type: message.type,
 						messages: [message],
 					},
@@ -859,7 +872,10 @@ export const ChatInner = () => {
 						} else {
 							const user = activeChat.getParticipantDetails(g.senderId);
 							return (
-								<MessageGroup direction={g.incoming ? "incoming" : "outgoing"}>
+								<MessageGroup
+									className={g.backInTime ? "back-in-time" : ""}
+									direction={g.incoming ? "incoming" : "outgoing"}
+								>
 									{(isGroupChat ||
 										(g.senderId !== activeChat.chatId && g.incoming)) && (
 										<AvatarWithPlaceholder
