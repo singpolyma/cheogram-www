@@ -450,10 +450,6 @@ li.MuiListSubheader-root {
 
 		&.back-in-time .meta time {
 			font-weight: bold;
-			color: var(--color-secondary-dark);
-		}
-
-		&.back-in-time .cs-message--outgoing .meta time {
 			color: var(--color-primary-dark);
 		}
 
@@ -587,44 +583,51 @@ div.cs-message__content {
 		max-width: 60vw;
 	}
 
-	.cs-message__html-content img {
-		height: 1em;
-		min-width: 1em;
-	}
-
-	.cs-message__html-content > div {
-		min-height: 0.5em;
-	}
-
-	.cs-message__html-content ~ .h-item {
-		display: block;
-		text-decoration: none;
-		color: var(--color-text);
-		background: var(--color-bg-focus);
-		border-radius: 3em;
-		margin: 1em;
-		padding: 1.5em;
-
-		.u-photo {
-			display: block;
-			margin: auto;
-			margin-bottom: 0.5em;
-			max-height: 10em;
-			max-width: 80vw;
-			border-radius: 1em;
+	.cs-message__html-content {
+		img {
+			height: 1em;
+			min-width: 1em;
 		}
 
-		.p-name {
+		> div {
+			min-height: 0.5em;
+		}
+
+		.self {
 			font-weight: bold;
+			color: var(--color-primary-dark);
 		}
 
-		.u-url {
-			text-decoration: underline;
-			font-size: 0.9em;
-		}
+		~ .h-item {
+			display: block;
+			text-decoration: none;
+			color: var(--color-text);
+			background: var(--color-bg-focus);
+			border-radius: 3em;
+			margin: 1em;
+			padding: 1.5em;
 
-		.p-summary {
-			font-size: 0.9em;
+			.u-photo {
+				display: block;
+				margin: auto;
+				margin-bottom: 0.5em;
+				max-height: 10em;
+				max-width: 80vw;
+				border-radius: 1em;
+			}
+
+			.p-name {
+				font-weight: bold;
+			}
+
+			.u-url {
+				text-decoration: underline;
+				font-size: 0.9em;
+			}
+
+			.p-summary {
+				font-size: 0.9em;
+			}
 		}
 	}
 }
