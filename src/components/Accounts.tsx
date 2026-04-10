@@ -232,7 +232,8 @@ export const Accounts = () => {
 					<FontAwesomeIcon icon={faCircleInfo} />
 				</NavLink>
 			</nav>
-			{(!params.accountId || accountsUnread[params.accountId] === undefined) &&
+			{params.accountId &&
+			accountsUnread[params.accountId] === undefined &&
 			account?.status !== "auth" ? (
 				<CircularProgress />
 			) : (
