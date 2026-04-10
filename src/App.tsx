@@ -68,8 +68,13 @@ const AppInner = () => {
 	const navigate = useNavigate();
 
 	const notificationEvent = useEffectEvent(
-		(client: borogove.Client, message: borogove.ChatMessage) => {
+		(
+			client: borogove.Client,
+			message: borogove.ChatMessage,
+			event: borogove.ChatMessageEvent,
+		) => {
 			(async () => {
+				if (event !== borogove.ChatMessageEvent.DeliveryEvent) return;
 				if (!message.isIncoming()) return;
 				if (message.type === borogove.MessageType.MessageCall) return;
 				const chat = client.getChat(message.chatId());
@@ -116,8 +121,8 @@ const AppInner = () => {
 						client.addStatusOfflineListener(() => setStatus("connecting")),
 						client.addConnectionFailedListener(() => setStatus("error")),
 						client.addPasswordNeededListener(() => setStatus("auth")),
-						client.addChatMessageListener((message) =>
-							notificationEvent(client, message),
+						client.addChatMessageListener((message, event) =>
+							notificationEvent(client, message, event),
 						),
 					],
 				];
