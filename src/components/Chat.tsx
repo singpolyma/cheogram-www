@@ -207,6 +207,14 @@ export const ChatInner = () => {
 		if (newValue !== inputEmpty) setInputEmpty(newValue);
 	};
 
+	const focusInput = useCallback(() => {
+		const input = inputRef.current;
+		if (input) {
+			input.focus();
+			setTimeout(() => input.setSelection(input.getLength()), 0);
+		}
+	}, [inputRef]);
+
 	const onYReachStart = async () => {
 		if (messages[0]) {
 			const newMessages = await activeChat.getMessagesBefore(messages[0]);
@@ -322,11 +330,8 @@ export const ChatInner = () => {
 	}, [activeChat.chatId, wallpaper, persistence]);
 
 	useEffect(() => {
-		if (inputRef.current) {
-			inputRef.current.focus();
-			inputRef.current.setSelection(inputRef.current.getLength());
-		}
-	}, [inputRef, activeChat.chatId]);
+		focusInput();
+	}, [focusInput, activeChat.chatId]);
 
 	const onlineEvent = useEffectEvent(() => {
 		onYReachEnd();
@@ -511,6 +516,8 @@ export const ChatInner = () => {
 	const handleSend = () => {
 		if (!activeChat) return;
 		if (!inputRef.current) return;
+
+		focusInput();
 
 		const isPlainText = inputRef.current
 			.getContents()
