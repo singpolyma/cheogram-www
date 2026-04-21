@@ -507,25 +507,13 @@ export const ChatInner = () => {
 		}
 	};
 
-	const getHTML = () => {
-		if (!inputRef.current) return null;
-
-		return inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
-	};
-
 	const handleSend = () => {
 		if (!activeChat) return;
 		if (!inputRef.current) return;
 
 		focusInput();
 
-		const isPlainText = inputRef.current
-			.getContents()
-			.ops.every((op) => !op.attributes && typeof op.insert !== "object");
-
-		const body = isPlainText
-			? inputRef.current.getText().replace(/\n$/, "")
-			: getHTML();
+		const body = inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
 		if (!body && attachments.length < 1) return;
 
 		const message = replyTo
@@ -536,11 +524,7 @@ export const ChatInner = () => {
 			message.addAttachment(attachment);
 		}
 		if (body !== null && body !== undefined) {
-			if (isPlainText) {
-				message.text = body;
-			} else {
-				message.setHtml(borogove.Html.fromString(body));
-			}
+			message.setBody(borogove.Html.fromString(body));
 		}
 
 		if (editing) {
@@ -594,7 +578,7 @@ export const ChatInner = () => {
 		if (!inputRef.current) return;
 
 		// Sanitize using DOM in-place to prevent re-parsing
-		const contentFragment = m.html().asDOM();
+		const contentFragment = m.body().asDOM();
 		DOMPurify.sanitize(contentFragment);
 		// But Quill still wants HTML string for the dangerouslyPaste...
 		const content = Array.from(contentFragment.childNodes)

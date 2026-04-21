@@ -115,7 +115,7 @@ export const showNotification = async (
 		}
 	}
 	const options = {
-		body: message.text ?? undefined,
+		body: message.body().toPlainText(),
 		icon,
 		tag,
 		renotify: true,
@@ -176,9 +176,9 @@ export const badScript = (s: string) => {
 export const isInvite = (messageRequests: string, c: borogove.Chat) => {
 	if (c.uiState === borogove.UiState.Invited) return true;
 	if (messageRequests === "strangers") return !c.isTrusted();
-	if (messageRequests === "spam" && c.lastMessage?.text) {
+	if (messageRequests === "spam" && c.lastMessage) {
 		if (c.isTrusted() || c.isBookmarked) return false;
-		return badScript(c.lastMessage.text);
+		return badScript(c.lastMessage.body().toPlainText());
 	}
 	return false;
 };

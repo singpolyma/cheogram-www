@@ -13,9 +13,11 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 const shareData = (m: borogove.ChatMessage) => {
-	const data: ShareData = { text: m.text ?? undefined };
+	const data: ShareData = { text: m.body().toPlainText() };
 	if (m.attachments.length === 1) {
 		data.url = m.attachments[0].uris[0];
+	} else if (m.attachments.length < 1 && m.linkMetadata.length === 1) {
+		data.url = m.linkMetadata[0].url;
 	} else if (m.attachments.length > 1) {
 		for (const attach of m.attachments) {
 			data.text += "\n" + attach.uris[0];
@@ -24,12 +26,18 @@ const shareData = (m: borogove.ChatMessage) => {
 	return data;
 };
 
-const canShare = (m: borogove.ChatMessage) => {
-	return navigator.canShare && navigator.canShare(shareData(m));
-};
-
 const share = (m: borogove.ChatMessage) => {
-	navigator.share(shareData(m));
+	const data = shareData(m);
+	if (navigator.canShare && navigator.canShare(data)) {
+		navigator.share(data);
+	} else {
+		window.open(
+			"https://shareopenly.org/share/?text=" +
+				encodeURIComponent(data.text ?? "") +
+				"&url=" +
+				encodeURIComponent(data.url ?? ""),
+		);
+	}
 };
 
 export const MessageMenuInChat = ({
@@ -104,19 +112,17 @@ export const MessageMenuInChat = ({
 						Edit
 					</MenuItem>
 				)}
-				{canShare(m) && (
-					<MenuItem
-						onClick={() => {
-							share(m);
-							closeMenu();
-						}}
-					>
-						<ListItemIcon>
-							<FontAwesomeIcon icon={faShareNodes} />
-						</ListItemIcon>
-						Share
-					</MenuItem>
-				)}
+				<MenuItem
+					onClick={() => {
+						share(m);
+						closeMenu();
+					}}
+				>
+					<ListItemIcon>
+						<FontAwesomeIcon icon={faShareNodes} />
+					</ListItemIcon>
+					Share
+				</MenuItem>
 			</Menu>
 			<Popover
 				open={!!reactionPopover}

@@ -91,7 +91,7 @@ const AppInner = () => {
 				if (
 					!chat.notificationsFiltered() ||
 					(chat.notifyMention() &&
-						(message.text ?? "").indexOf(client.displayName()) >= 0) ||
+						message.body().toPlainText().indexOf(client.displayName()) >= 0) ||
 					(chat.notifyReply() &&
 						message.replyToMessage &&
 						chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)

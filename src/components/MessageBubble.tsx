@@ -172,7 +172,7 @@ export const MessageBubble = ({
 	const contentRef = useRef<HTMLDivElement | null>(null);
 	const parentContentRef = useRef<HTMLDivElement | null>(null);
 	const bodyLength = m
-		.html()
+		.body()
 		.reduce((txt, isTag, _, kids: number[] | null) =>
 			isTag ? (kids ?? []).reduce((x, y) => x + y, 0) : txt.length,
 		)
@@ -191,7 +191,7 @@ export const MessageBubble = ({
 	useEffect(() => {
 		if (!contentRef.current) return;
 
-		const html = m.html(sender).asDOM();
+		const html = m.body(sender).asDOM();
 		DOMPurify.sanitize(formatMention(html, client.displayName()));
 
 		contentRef.current.innerHTML = "";
@@ -199,7 +199,7 @@ export const MessageBubble = ({
 
 		if (!parentContentRef.current) return;
 
-		const parentHtml = parentMessage?.html()?.asDOM();
+		const parentHtml = parentMessage?.body()?.asDOM();
 		if (parentHtml) {
 			DOMPurify.sanitize(parentHtml);
 
@@ -246,14 +246,16 @@ export const MessageBubble = ({
 									className="cs-message__html-content"
 									ref={parentContentRef}
 								/>
-								{m.replyToMessage.attachments.map((attachment) =>
+								{parentMessage.attachments.map((attachment) =>
 									attachmentContent(attachment),
 								)}
 							</blockquote>
 						</>
 					)}
 					<div className="cs-message__html-content" ref={contentRef} />
-					{m.moderationReason() && <div className="moderated">{m.moderationReason()}</div>}
+					{m.moderationReason() && (
+						<div className="moderated">{m.moderationReason()}</div>
+					)}
 					{m.linkMetadata.map((meta) => linkMeta(meta))}
 					{m.attachments.map((attachment) => attachmentContent(attachment))}
 					<div className="meta">
