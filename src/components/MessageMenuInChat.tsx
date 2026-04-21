@@ -6,6 +6,7 @@ import { Menu, MenuItem, ListItemIcon, Popover } from "@mui/material";
 import { HTMLAttributes, useEffect, useState } from "react";
 import {
 	faFaceSmile,
+	faGavel,
 	faPenToSquare,
 	faReply,
 	faShareNodes,
@@ -123,6 +124,22 @@ export const MessageMenuInChat = ({
 					</ListItemIcon>
 					Share
 				</MenuItem>
+				{chat.canModerate() && (
+					<MenuItem
+						onClick={() => {
+							closeMenu();
+							setTimeout(() => {
+								const reason = prompt("Moderation Reason", "Spam");
+								if (reason) chat.moderate(m, reason);
+							}, 0);
+						}}
+					>
+						<ListItemIcon>
+							<FontAwesomeIcon icon={faGavel} />
+						</ListItemIcon>
+						Moderate
+					</MenuItem>
+				)}
 			</Menu>
 			<Popover
 				open={!!reactionPopover}
