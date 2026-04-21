@@ -583,6 +583,11 @@ div.cs-message__content {
 		max-width: 60vw;
 	}
 
+	.moderated:has(~ .meta) {
+		opacity: 0.5;
+		font-style: italic;
+	}
+
 	.cs-message__html-content {
 		img {
 			height: 1em;

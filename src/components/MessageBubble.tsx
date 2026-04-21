@@ -253,6 +253,7 @@ export const MessageBubble = ({
 						</>
 					)}
 					<div className="cs-message__html-content" ref={contentRef} />
+					{m.moderationReason() && <div className="moderated">{m.moderationReason()}</div>}
 					{m.linkMetadata.map((meta) => linkMeta(meta))}
 					{m.attachments.map((attachment) => attachmentContent(attachment))}
 					<div className="meta">
@@ -310,6 +311,7 @@ export const MessageBubble = ({
 						{(chat.getParticipants().length > 2 ||
 							m.senderId !== chat.chatId) &&
 							["last", "single"].includes(position) &&
+							!m.moderationReason() &&
 							m.isIncoming() && (
 								<div className="h-card sender">{sender?.displayName}</div>
 							)}
