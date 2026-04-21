@@ -776,11 +776,15 @@ div.cs-message__content {
 	.cs-avatar {
 		width: 15em;
 		height: 15em;
-		margin: 2em auto;
+		margin: 1em auto;
+	}
+
+	.h-card.profile {
+		margin-top: 1em;
 	}
 
 	.MuiCircularProgress-root {
-		margin: auto;
+		margin: 1em auto;
 	}
 
 	.h-card {

@@ -103,6 +103,9 @@ export const Chats = () => {
 		}
 	}
 
+	const innerChatRef = useRef<{
+		addMention: (id: string, details: borogove.Participant) => void;
+	}>({ addMention: () => {} });
 	const [wallpaper, setWallpaper] = useState<string | undefined>();
 
 	const [typingUsers, setTypingUsers] = useState<Record<string, string[]>>({});
@@ -781,6 +784,8 @@ export const Chats = () => {
 						persistence,
 						getChatExtras,
 						setChatExtras,
+						setPopupParticipant,
+						innerChatRef,
 						client,
 						status,
 						setStatus,
@@ -909,10 +914,7 @@ export const Chats = () => {
 										.map((p) => {
 											const details = activeChat.getParticipantDetails(p);
 											return (
-												<li
-													key={`participant-${p}`}
-													title={details.chat?.chatId}
-												>
+												<li key={`participant-${p}`}>
 													<Button
 														onClick={() =>
 															setPopupParticipant({ id: p, details })
@@ -967,12 +969,30 @@ export const Chats = () => {
 						size="fluid"
 					/>
 
+					{popupParticipant.details.chat && (
+						<small>
+							<code>{popupParticipant.details.chat.chatId}</code>
+						</small>
+					)}
+
 					<AwaitOnce
 						resolve={() => popupParticipant.details.profile(client)}
 						fallback={<CircularProgress />}
 					>
 						{(profile) => <Profile profile={profile} />}
 					</AwaitOnce>
+
+					<Button
+						onClick={() => {
+							innerChatRef.current.addMention(
+								popupParticipant.id,
+								popupParticipant.details,
+							);
+							setPopupParticipant(undefined);
+						}}
+					>
+						Mention
+					</Button>
 				</Dialog>
 			)}
 

@@ -13,7 +13,14 @@ import {
 	useOutletContext,
 	useAsyncValue,
 } from "react-router";
-import { useState, useEffect, useRef, useCallback, useContext } from "react";
+import {
+	MutableRefObject,
+	useState,
+	useEffect,
+	useRef,
+	useCallback,
+	useContext,
+} from "react";
 import { uuidv7 } from "uuidv7";
 import {
 	Button,
@@ -75,9 +82,11 @@ export const ChatInner = () => {
 		activeChat,
 		client,
 		getChatExtras,
+		setChatExtras,
+		setPopupParticipant,
+		innerChatRef,
 		isInvite,
 		persistence,
-		setChatExtras,
 		typingUsers,
 		wallpaper,
 	} = useOutletContext<{
@@ -85,9 +94,19 @@ export const ChatInner = () => {
 		activeChat: borogove.Chat;
 		client: borogove.Client;
 		getChatExtras: (id: string) => ChatExtras | undefined;
+		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
+		setPopupParticipant: (s: {
+			id: string;
+			details: borogove.Participant;
+		}) => void;
+		innerChatRef: MutableRefObject<{
+			addMention: (
+				participantId: string,
+				participant: borogove.Participant,
+			) => void;
+		}>;
 		isInvite: boolean;
 		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
-		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
 		typingUsers: Array<string>;
 		wallpaper: string | undefined;
 	}>();
@@ -420,54 +439,67 @@ export const ChatInner = () => {
 	};
 
 	const avatarClick = (group: Group) => {
-		if (!inputRef.current) return;
-
-		const mention = inputRef.current.getModule("mention") as Mention;
-		const senderId = group.senderId;
-		const displayName = activeChat.getParticipantDetails(
-			group.senderId,
-		)?.displayName;
-		setSelectedThread(group.messages[0].threadId);
-
-		const sel = inputRef.current.getSelection();
-		const colonBefore = sel
-			? inputRef.current.getText(sel.index - 2, 2).indexOf(":")
-			: -1;
-		if (inputRef.current.getLength() < 2) {
-			mention.insertItem(
-				{ denotationChar: "@", id: senderId, value: displayName },
-				true,
-				{ spaceAfterInsert: false },
-			);
-			inputRef.current.insertText(inputRef.current.getLength() - 1, ": ");
-		} else if (
-			sel &&
-			inputRef.current.getText(sel.index, 2).indexOf(":") >= 0
-		) {
-			inputRef.current.insertText(sel.index, ", ");
-			inputRef.current.setSelection(sel.index + 2);
-			mention.insertItem(
-				{ denotationChar: "@", id: senderId, value: displayName },
-				true,
-				{ spaceAfterInsert: false },
-			);
-		} else if (sel && colonBefore >= 0) {
-			const start = inputRef.current.getLength() - 1 - (2 - colonBefore);
-			inputRef.current.insertText(start, ", ");
-			inputRef.current.setSelection(start + 2);
-			mention.insertItem(
-				{ denotationChar: "@", id: senderId, value: displayName },
-				true,
-				{ spaceAfterInsert: false },
-			);
-			inputRef.current.setSelection(sel.index + 3);
-		} else {
-			mention.insertItem(
-				{ denotationChar: "@", id: senderId, value: displayName },
-				true,
-			);
+		if (group.type !== borogove.MessageType.MessageChannelPrivate) {
+			setSelectedThread(group.messages[0].threadId);
 		}
+
+		setPopupParticipant({
+			id: group.senderId,
+			details: activeChat.getParticipantDetails(group.senderId),
+		});
 	};
+
+	const addMention = useCallback(
+		(senderId: string, participant: borogove.Participant) => {
+			if (!inputRef.current) return;
+
+			const mention = inputRef.current.getModule("mention") as Mention;
+			const displayName = participant.displayName;
+			const sel = inputRef.current.getSelection();
+			const colonBefore = sel
+				? inputRef.current.getText(sel.index - 2, 2).indexOf(":")
+				: -1;
+			if (inputRef.current.getLength() < 2) {
+				mention.insertItem(
+					{ denotationChar: "@", id: senderId, value: displayName },
+					true,
+					{ spaceAfterInsert: false },
+				);
+				inputRef.current.insertText(inputRef.current.getLength() - 1, ": ");
+			} else if (
+				sel &&
+				inputRef.current.getText(sel.index, 2).indexOf(":") >= 0
+			) {
+				inputRef.current.insertText(sel.index, ", ");
+				inputRef.current.setSelection(sel.index + 2);
+				mention.insertItem(
+					{ denotationChar: "@", id: senderId, value: displayName },
+					true,
+					{ spaceAfterInsert: false },
+				);
+			} else if (sel && colonBefore >= 0) {
+				const start = inputRef.current.getLength() - 1 - (2 - colonBefore);
+				inputRef.current.insertText(start, ", ");
+				inputRef.current.setSelection(start + 2);
+				mention.insertItem(
+					{ denotationChar: "@", id: senderId, value: displayName },
+					true,
+					{ spaceAfterInsert: false },
+				);
+				inputRef.current.setSelection(sel.index + 3);
+			} else {
+				mention.insertItem(
+					{ denotationChar: "@", id: senderId, value: displayName },
+					true,
+				);
+			}
+		},
+		[inputRef],
+	);
+
+	useEffect(() => {
+		innerChatRef.current.addMention = addMention;
+	}, [innerChatRef, addMention]);
 
 	const toggleDetails = useCallback(() => {
 		if (location.pathname.endsWith("/details")) {
@@ -898,10 +930,7 @@ export const ChatInner = () => {
 											placeholderUri={user?.placeholderUri}
 											displayName={user?.displayName}
 											onMouseDown={(e) => e.preventDefault()}
-											onClick={() =>
-												g.type !== borogove.MessageType.MessageChannelPrivate &&
-												avatarClick(g)
-											}
+											onClick={() => avatarClick(g)}
 										/>
 									)}
 									<MessageGroup.Messages>
