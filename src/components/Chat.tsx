@@ -135,9 +135,12 @@ export const ChatInner = () => {
 				lastGroup &&
 				lastGroup !== "readUpToMarker" &&
 				lastGroup.messages.length < 5 &&
-				lastGroup.senderId === message.senderId &&
+				(message.moderationReason() ||
+					lastGroup.senderId === message.senderId) &&
 				lastGroup.threadId === message.threadId &&
 				lastGroup.type === message.type &&
+				lastGroup.messages[0].moderationReason() ===
+					message.moderationReason() &&
 				Math.abs(
 					new Date(lastGroup.messages[0].timestamp).getTime() -
 						new Date(message.timestamp).getTime(),
@@ -145,14 +148,21 @@ export const ChatInner = () => {
 			) {
 				return [
 					...groups.slice(0, -1),
-					{ ...lastGroup, messages: [...lastGroup.messages, message] },
+					{
+						...lastGroup,
+						messages: message.moderationReason()
+							? [message]
+							: [...lastGroup.messages, message],
+					},
 					...markerGroup,
 				];
 			} else {
 				return [
 					...groups,
 					{
-						senderId: message.senderId,
+						senderId: message.moderationReason()
+							? message.chatId()
+							: message.senderId,
 						threadId: message.threadId,
 						incoming: message.isIncoming(),
 						backInTime:

@@ -68,6 +68,8 @@ export const MessageMenuInChat = ({
 		window.dispatchEvent(new CustomEvent("resize", {}));
 	}, [reactionPopover]);
 
+	if (m.moderationReason()) return <div />;
+
 	return (
 		<Message.Header className={menu ? "active" : ""} {...rest}>
 			<Button
