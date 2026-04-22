@@ -44,6 +44,7 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faPencil,
+	faPlus,
 	faXmark,
 	faMagnifyingGlassArrowRight,
 	faThumbtack,
@@ -184,6 +185,9 @@ export const Chats = () => {
 	});
 	const [addContactAnchorEl, setAddContactAnchorEl] =
 		useState<null | HTMLElement>(null);
+	const [addRoleAnchorEl, setAddRoleAnchorEl] = useState<null | HTMLElement>(
+		null,
+	);
 
 	const [showChooseBackground, setShowChooseBackground] = useState(false);
 	const [popupParticipant, setPopupParticipant] = useState<
@@ -959,7 +963,10 @@ export const Chats = () => {
 				<Dialog
 					key={popupParticipant.id}
 					open={!!popupParticipant}
-					onClose={() => setPopupParticipant(undefined)}
+					onClose={() => {
+						setPopupParticipant(undefined);
+						setAddRoleAnchorEl(null);
+					}}
 					id="profile-dialog"
 				>
 					<AvatarWithPlaceholder
@@ -975,6 +982,62 @@ export const Chats = () => {
 						</small>
 					)}
 
+					<div>
+						{popupParticipant.details.roles.map((role) => (
+							<span
+								key={role.id}
+								className="p-category"
+								style={{ background: role.color() }}
+							>
+								{role.title}
+								{activeChat?.canRemoveRole(popupParticipant.id, role) && (
+									<Button
+										icon={<FontAwesomeIcon icon={faXmark} />}
+										title="Remove role"
+										onClick={() => {
+											activeChat?.removeRole(popupParticipant.id, role);
+											setPopupParticipant(undefined);
+											setAddRoleAnchorEl(null);
+										}}
+									/>
+								)}
+							</span>
+						))}
+
+						{(activeChat?.availableRoles(popupParticipant.id)?.length ?? 0) >
+							0 && (
+							<>
+								<Button
+									icon={<FontAwesomeIcon icon={faPlus} />}
+									title="Add role"
+									onClick={(e) => {
+										setAddRoleAnchorEl(e.currentTarget);
+									}}
+								/>
+								<Menu
+									open={!!addRoleAnchorEl}
+									anchorEl={addRoleAnchorEl}
+									onClose={() => setAddRoleAnchorEl(null)}
+								>
+									{activeChat
+										?.availableRoles(popupParticipant.id)
+										.map((role) => (
+											<MenuItem
+												key={role.id}
+												onClick={() => {
+													activeChat?.addRole(popupParticipant.id, role);
+													setPopupParticipant(undefined);
+													setAddRoleAnchorEl(null);
+												}}
+											>
+												{role.title}
+											</MenuItem>
+										))}
+								</Menu>
+							</>
+						)}
+					</div>
+
 					<AwaitOnce
 						resolve={() => popupParticipant.details.profile(client)}
 						fallback={<CircularProgress />}
@@ -989,6 +1052,7 @@ export const Chats = () => {
 								popupParticipant.details,
 							);
 							setPopupParticipant(undefined);
+							setAddRoleAnchorEl(null);
 						}}
 					>
 						Mention

@@ -771,6 +771,7 @@ div.cs-message__content {
 #profile-dialog {
 	.MuiPaper-root {
 		padding: 0.5em;
+		text-align: center;
 	}
 
 	.cs-avatar {
@@ -781,6 +782,21 @@ div.cs-message__content {
 
 	.h-card.profile {
 		margin-top: 1em;
+	}
+
+	.p-category {
+		display: inline-block;
+		padding: 0.2em 0.5em;
+		margin: 0.5em;
+		border-radius: 2em;
+		color: var(--color-on-danger);
+		text-transform: lowercase;
+		font-variant: small-caps;
+
+		button {
+			padding: 0;
+			color: var(--color-primary-light);
+		}
 	}
 
 	.MuiCircularProgress-root {
