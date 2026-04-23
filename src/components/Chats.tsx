@@ -17,6 +17,7 @@ import { Virtuoso } from "react-virtuoso";
 import { useDebounce } from "usehooks-ts";
 import { useQueryState } from "nuqs";
 import { useState, useEffect, useRef, useCallback, useContext } from "react";
+import Linkify from "linkify-react";
 import {
 	Outlet,
 	Navigate,
@@ -817,7 +818,11 @@ export const Chats = () => {
 					<h2>Chat details</h2>
 					<code>{activeChat.chatId}</code>
 					{activeChat instanceof borogove.Channel && (
-						<p className="description">{activeChat.description()}</p>
+						<p className="description">
+							<Linkify options={{ defaultProtocol: "https", truncate: 37 }}>
+								{activeChat.description()}
+							</Linkify>
+						</p>
 					)}
 
 					<section>

@@ -249,6 +249,32 @@ li.MuiListSubheader-root {
 		}
 	}
 
+	> .pinned {
+		position: absolute;
+		width: 100%;
+		z-index: 100;
+		background: var(--default-bg-color);
+		padding: 0.3em 1.8em;
+		border-bottom: 1px solid var(--default-border-color);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+
+		&:hover {
+			white-space: pre-wrap;
+		}
+	}
+
+	#welcome-box {
+		padding-top: 0.5em;
+
+		> div {
+			white-space: pre-wrap;
+			padding: 1em;
+			background: var(--color-secondary);
+		}
+	}
+
 	> .MuiList-root {
 		overflow-x: hidden;
 		overflow-y: auto;

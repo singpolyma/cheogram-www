@@ -6,6 +6,8 @@ import { CircularProgress, Divider, Tabs, Tab } from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
+import * as linkify from "linkifyjs";
+import Linkify from "linkify-react";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import {
 	useNavigate,
@@ -62,6 +64,15 @@ DOMPurify.setConfig({
 	FORBID_TAGS: ["style", "form", "input", "select"],
 	IN_PLACE: true,
 });
+linkify.registerCustomProtocol("xmpp", true);
+linkify.registerCustomProtocol("tel", true);
+linkify.registerCustomProtocol("sms", true);
+linkify.registerCustomProtocol("bitcoin", true);
+linkify.registerCustomProtocol("bitcoincash", true);
+linkify.registerCustomProtocol("monero", true);
+linkify.registerCustomProtocol("ethereum", true);
+
+const subjectBoxId = uuidv7();
 
 type Group = {
 	senderId: string;
@@ -871,6 +882,17 @@ export const ChatInner = () => {
 						: "inherit",
 				}}
 			>
+				{activeChat instanceof borogove.Channel &&
+					activeChat.subject() &&
+					!groups.find(
+						(g) => g !== "readUpToMarker" && g.threadId === subjectBoxId,
+					) && (
+						<div className="pinned">
+							<Linkify options={{ defaultProtocol: "https", truncate: 74 }}>
+								{activeChat.subject()}
+							</Linkify>
+						</div>
+					)}
 				{commandSessions.length > 0 && (
 					<Tabs
 						value={tabIndex}
@@ -914,6 +936,17 @@ export const ChatInner = () => {
 								>
 									New messages
 								</Divider>
+							);
+						} else if (g.threadId === subjectBoxId) {
+							return (
+								<div id="welcome-box">
+									<Linkify
+										as="div"
+										options={{ defaultProtocol: "https", truncate: 74 }}
+									>
+										{g.messages[0].subject()}
+									</Linkify>
+								</div>
 							);
 						} else {
 							const user = activeChat.getParticipantDetails(g.senderId);
@@ -1191,7 +1224,19 @@ export const Chat = () => {
 			if (messages.length > 0) return messages;
 		}
 
-		return chat.getMessagesBefore(null);
+		const messages = await chat.getMessagesBefore(null);
+		if (activeChat instanceof borogove.Channel && activeChat.subject()) {
+			messages.push(
+				new borogove.ChatMessageBuilder({
+					subject: activeChat.subject(),
+					senderId: activeChat.chatId,
+					localId: "subject",
+					direction: borogove.MessageDirection.MessageReceived,
+					threadId: subjectBoxId,
+				}).build(),
+			);
+		}
+		return messages;
 	};
 
 	return (
