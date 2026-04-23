@@ -73,6 +73,8 @@ export const Chats = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [searchQ, setSearchQ] = useQueryState("q");
+	const [participantSearchQ, setParticipantSearchQ] =
+		useQueryState("participantQ");
 	const { persistence, client, status, setStatus, logout } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
@@ -911,6 +913,14 @@ export const Chats = () => {
 						{activeChat.getParticipants().length > 2 && (
 							<>
 								<h3>Members</h3>
+								{activeChat.getParticipants().length > 15 && (
+									<Search
+										placeholder="Search by name, ID"
+										value={participantSearchQ || ""}
+										onChange={(q) => setParticipantSearchQ(q || null)}
+										onClearClick={() => setParticipantSearchQ(null)}
+									/>
+								)}
 								<ul className="participants">
 									{activeChat
 										.getParticipants()
@@ -920,25 +930,30 @@ export const Chats = () => {
 												sensitivity: "base",
 											}).compare,
 										)
-										.map((p) => {
-											const details = activeChat.getParticipantDetails(p);
-											return (
-												<li key={`participant-${p}`}>
-													<Button
-														onClick={() =>
-															setPopupParticipant({ id: p, details })
-														}
-													>
-														<AvatarWithPlaceholder
-															photoUri={details.photoUri}
-															placeholderUri={details.placeholderUri}
-															size="sm"
-														/>
-														{details.displayName}
-													</Button>
-												</li>
-											);
-										})}
+										.map((p) => ({
+											id: p,
+											details: activeChat.getParticipantDetails(p),
+										}))
+										.filter(
+											({ details }) =>
+												!participantSearchQ ||
+												details.displayName.includes(participantSearchQ) ||
+												details.chat?.chatId?.includes(participantSearchQ),
+										)
+										.map(({ id, details }) => (
+											<li key={`participant-${id}`}>
+												<Button
+													onClick={() => setPopupParticipant({ id, details })}
+												>
+													<AvatarWithPlaceholder
+														photoUri={details.photoUri}
+														placeholderUri={details.placeholderUri}
+														size="sm"
+													/>
+													{details.displayName}
+												</Button>
+											</li>
+										))}
 								</ul>
 							</>
 						)}
