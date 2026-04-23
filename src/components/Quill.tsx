@@ -111,6 +111,23 @@ export const Quill = forwardRef(
 					return false;
 				};
 
+			const autolink = (
+				range: { index: number },
+				context: { prefix: string; event: { key: string } },
+			) => {
+				const match = context.prefix.match(/https:\/\/[^\s>]+/)?.join("") || "";
+				const matchLen = match.length;
+				const [, offset] = quill.getLine(range.index);
+				quill.history.cutoff();
+				const delta = new Delta()
+					.retain(range.index - offset) // Everything before this line
+					.retain(offset - matchLen) // this line before the match
+					.retain(matchLen, { link: match });
+				quill.updateContents(delta, QuillInner.sources.USER);
+				quill.history.cutoff();
+				quill.setSelection(range.index + 1, QuillInner.sources.SILENT);
+			};
+
 			const quill = new QuillInner(editorContainer, {
 				modules: {
 					clipboard: true,
@@ -147,8 +164,12 @@ export const Quill = forwardRef(
 								key: "Enter",
 								shiftKey: false,
 								collapsed: true,
-								handler: function () {
+								handler: (
+									range: { index: number },
+									context: { prefix: string; event: { key: string } },
+								) => {
 									if (enterIsSendRef.current) {
+										autolink(range, context);
 										enterIsSendRef.current();
 										return false;
 									}
@@ -265,10 +286,6 @@ export const Quill = forwardRef(
 									range: { index: number },
 									context: { prefix: string; event: { key: string } },
 								) => {
-									const match =
-										context.prefix.match(/https:\/\/[^\s>]+/)?.join("") || "";
-									const matchLen = match.length;
-									const [, offset] = quill.getLine(range.index);
 									// Insert the text and cutoff history so that undo will get back
 									// the raw value the user typed
 									quill.insertText(
@@ -277,16 +294,8 @@ export const Quill = forwardRef(
 										QuillInner.sources.USER,
 									);
 									quill.history.cutoff();
-									const delta = new Delta()
-										.retain(range.index - offset) // Everything before this line
-										.retain(offset - matchLen) // this line before the match
-										.retain(matchLen, { link: match });
-									quill.updateContents(delta, QuillInner.sources.USER);
-									quill.history.cutoff();
-									quill.setSelection(
-										range.index + 1,
-										QuillInner.sources.SILENT,
-									);
+
+									autolink(range, context);
 									return false;
 								},
 							},
