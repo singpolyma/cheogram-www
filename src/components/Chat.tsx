@@ -955,7 +955,7 @@ export const ChatInner = () => {
 									className={g.backInTime ? "back-in-time" : ""}
 									direction={g.incoming ? "incoming" : "outgoing"}
 								>
-									{(isGroupChat ||
+									{((isGroupChat && g.senderId !== activeChat.chatId) ||
 										(g.senderId !== activeChat.chatId && g.incoming)) && (
 										<AvatarWithPlaceholder
 											as={Avatar}
@@ -983,7 +983,7 @@ export const ChatInner = () => {
 																	? "first"
 																	: "normal"
 													}
-													className={replyTo === m ? "highlight" : ""}
+													className={`${isGroupChat && m.senderId === activeChat.chatId ? "system" : ""} ${replyTo === m ? "highlight" : ""}`}
 													client={client}
 													sender={user}
 													parentSender={

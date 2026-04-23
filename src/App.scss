@@ -254,11 +254,12 @@ li.MuiListSubheader-root {
 		width: 100%;
 		z-index: 100;
 		background: var(--default-bg-color);
-		padding: 0.3em 1.8em;
+		padding: 0.3em 1.5em;
 		border-bottom: 1px solid var(--default-border-color);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		font-size: 0.91em;
 
 		&:hover {
 			white-space: pre-wrap;
@@ -506,6 +507,16 @@ li.MuiListSubheader-root {
 			* fixing that requires changing BasicStorage to not group them
 			*/
 			padding: 0.5em 0;
+		}
+
+		.cs-message.system .cs-message__content {
+			background: transparent;
+			padding: 0;
+			font-style: italic;
+
+			.cs-message__custom-content > div {
+				display: flex;
+			}
 		}
 
 		button.cs-button:has(~ .u-in-reply-to) {
