@@ -260,6 +260,7 @@ export const MessageBubble = ({
 					{m.attachments.map((attachment) => attachmentContent(attachment))}
 					<div className="meta">
 						<div>
+							{m.subject() && <><strong>{m.subject()}</strong>{" "}</>}
 							{m.threadId && (
 								<img
 									src={m.threadIcon() ?? undefined}
