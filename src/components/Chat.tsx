@@ -1224,21 +1224,31 @@ export const Chat = () => {
 				null,
 			));
 		if (message) {
+			console.log(
+				"LOADING JUMP TO",
+				message.timestamp,
+				message.serverId,
+				message,
+			);
 			const messages = await chat.getMessagesAround(message);
 			if (messages.length > 0) return messages;
+		} else {
+			console.log("LOADING NO JUMP TO, LOAD END");
 		}
 
 		const messages = await chat.getMessagesBefore(null);
 		if (activeChat instanceof borogove.Channel && activeChat.subject()) {
-			messages.push(
-				new borogove.ChatMessageBuilder({
-					subject: activeChat.subject(),
-					senderId: activeChat.chatId,
-					localId: "subject",
-					direction: borogove.MessageDirection.MessageReceived,
-					threadId: subjectBoxId,
-				}).build(),
-			);
+			if (!(await activeChat.readUpTo())) {
+				messages.push(
+					new borogove.ChatMessageBuilder({
+						subject: activeChat.subject(),
+						senderId: activeChat.chatId,
+						localId: "subject",
+						direction: borogove.MessageDirection.MessageReceived,
+						threadId: subjectBoxId,
+					}).build(),
+				);
+			}
 		}
 		return messages;
 	};
