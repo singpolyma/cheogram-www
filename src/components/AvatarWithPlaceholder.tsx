@@ -19,16 +19,10 @@ export const AvatarWithPlaceholder = ({
 	return (
 		<Avatar {...rest}>
 			<Image
-				src={photoUri}
 				title={displayName}
 				alt={displayName}
-				placeholder={
-					<img
-						src={placeholderUri ?? undefined}
-						title={displayName}
-						alt={displayName}
-					/>
-				}
+				src={photoUri}
+				placeholderSrc={placeholderUri ?? undefined}
 			/>
 			{typeof status === "string" && <Status status={status} size="md" />}
 		</Avatar>
