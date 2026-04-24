@@ -804,12 +804,15 @@ export const ChatInner = () => {
 					onClick={() => toggleDetails()}
 					style={{ cursor: "pointer" }}
 				/>
-				<ConversationHeader.Content
-					userName={activeChat.getDisplayName()}
-					onClick={() => !editChatName && toggleDetails()}
-					style={{ cursor: "pointer" }}
-				>
-					{!editChatName ? undefined : (
+				<ConversationHeader.Content>
+					{!editChatName ? (
+						<div
+							onClick={() => toggleDetails()}
+							className="cs-conversation-header__user-name"
+						>
+							{activeChat.getDisplayName()}
+						</div>
+					) : (
 						<input
 							type="text"
 							defaultValue={activeChat.getDisplayName()}
@@ -823,6 +826,18 @@ export const ChatInner = () => {
 							}}
 						/>
 					)}
+					{!editChatName &&
+						activeChat instanceof borogove.Channel &&
+						activeChat.subject() &&
+						!groups.find(
+							(g) => g !== "readUpToMarker" && g.threadId === subjectBoxId,
+						) && (
+							<div className="pinned">
+								<Linkify options={{ defaultProtocol: "https", truncate: 74 }}>
+									{activeChat.subject()}
+								</Linkify>
+							</div>
+						)}
 				</ConversationHeader.Content>
 				<ConversationHeader.Actions>
 					{!isInvite && (
@@ -882,17 +897,6 @@ export const ChatInner = () => {
 						: "inherit",
 				}}
 			>
-				{activeChat instanceof borogove.Channel &&
-					activeChat.subject() &&
-					!groups.find(
-						(g) => g !== "readUpToMarker" && g.threadId === subjectBoxId,
-					) && (
-						<div className="pinned">
-							<Linkify options={{ defaultProtocol: "https", truncate: 74 }}>
-								{activeChat.subject()}
-							</Linkify>
-						</div>
-					)}
 				{commandSessions.length > 0 && (
 					<Tabs
 						value={tabIndex}

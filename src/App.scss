@@ -249,23 +249,6 @@ li.MuiListSubheader-root {
 		}
 	}
 
-	> .pinned {
-		position: absolute;
-		width: 100%;
-		z-index: 100;
-		background: var(--default-bg-color);
-		padding: 0.3em 1.5em;
-		border-bottom: 1px solid var(--default-border-color);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		font-size: 0.91em;
-
-		&:hover {
-			white-space: pre-wrap;
-		}
-	}
-
 	#welcome-box {
 		padding-top: 0.5em;
 
@@ -695,7 +678,33 @@ div.cs-message__content {
 	}
 
 	.cs-conversation-header__user-name {
+		cursor: pointer;
 		font-weight: 500;
+	}
+
+	> .pinned {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: 0.81rem;
+		user-select: text;
+	}
+}
+
+.cs-conversation-header {
+	.cs-conversation-header__avatar,
+	.cs-conversation-header__actions,
+	.cs-conversation-header__back {
+		margin-top: 0.2em;
+		margin-bottom: auto;
+	}
+
+	.cs-conversation-header__back {
+		margin-top: 0.225em;
+	}
+
+	&:hover .pinned {
+		white-space: pre-wrap;
 	}
 }
 
