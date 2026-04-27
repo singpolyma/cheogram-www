@@ -344,6 +344,7 @@ export const Chats = () => {
 	const apps = filteredChats.filter((c) => c.isApp());
 	const invites = filteredChats.filter((c) => isInvite(messageRequests, c));
 
+	const selfChat = chats.find((c) => c.chatId === client.accountId());
 	const tags = new Set(chats.flatMap((c) => c.getTags()));
 	const anyApps = !!chats.find((c) => c.isApp());
 	const anyInvites = !!chats.find((c) => isInvite(messageRequests, c));
@@ -423,11 +424,17 @@ export const Chats = () => {
 									? "Message Requests"
 									: "Messages"}
 						</h1>
+						{selfChat && (selfChat.status.emoji || selfChat.status.text) && (
+							<small className="status" title="Status">
+								<span className="emoji">{selfChat.status.emoji}</span>
+								<span className="text">{selfChat.status.text}</span>
+							</small>
+						)}
 					</ConversationHeader.Content>
 					<ConversationHeader.Actions>
 						{subnav !== "apps" && subnav !== "requests" && (
 							<Button
-								title="Start new chat"
+								title="Start a chat"
 								icon={<FontAwesomeIcon icon={faPencil} />}
 								onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
 							/>
@@ -437,7 +444,7 @@ export const Chats = () => {
 							anchorEl={addContactAnchorEl}
 							onClose={() => setAddContactAnchorEl(null)}
 						>
-							<ListSubheader>Start new chat</ListSubheader>
+							<ListSubheader>Start a chat</ListSubheader>
 							<MenuItem>
 								<form
 									onSubmit={(e) => {
@@ -448,7 +455,7 @@ export const Chats = () => {
 									}}
 								>
 									<Search
-										placeholder="Add by ID"
+										placeholder="Start by ID or URI"
 										onKeyDown={(e) => e.stopPropagation()}
 									/>
 								</form>
@@ -471,7 +478,7 @@ export const Chats = () => {
 					resolve={() => client.availableChatSources()}
 					fallback={
 						<Search
-							placeholder="Search by name, ID"
+							placeholder="Find or start a chat"
 							value={searchQ || ""}
 							onChange={(q) => setSearchQ(q || null)}
 							onClearClick={() => setSearchQ(null)}
@@ -480,11 +487,19 @@ export const Chats = () => {
 				>
 					{(sources) => (
 						<Search
-							placeholder={"Search by " + sources.join(", ")}
-							title={"Search by " + sources.join(", ")}
+							placeholder="Find or start a chat"
+							title={"Find or start a chat by " + sources.join(", ")}
 							value={searchQ || ""}
 							onChange={(q) => setSearchQ(q || null)}
 							onClearClick={() => setSearchQ(null)}
+							onFocus={(e) =>
+								((e.target as HTMLInputElement).placeholder =
+									sources.join(", "))
+							}
+							onBlur={(e) =>
+								((e.target as HTMLInputElement).placeholder =
+									"Find or start a chat")
+							}
 						/>
 					)}
 				</AwaitOnce>
@@ -890,6 +905,14 @@ export const Chats = () => {
 					/>
 					<h2>Chat details</h2>
 					<code>{activeChat.chatId}</code>
+
+					{(activeChat.status.emoji || activeChat.status.text) && (
+						<p className="status" title="Status">
+							<span className="emoji">{activeChat.status.emoji}</span>
+							<span className="text">{activeChat.status.text}</span>
+						</p>
+					)}
+
 					{activeChat instanceof borogove.Channel && (
 						<p className="description">
 							<Linkify options={{ defaultProtocol: "https", truncate: 37 }}>
@@ -1128,6 +1151,20 @@ export const Chats = () => {
 							</>
 						)}
 					</div>
+
+					<AwaitOnce
+						resolve={() => popupParticipant.details.status(client)}
+						fallback={<div />}
+					>
+						{(status) =>
+							(status.emoji || status.text) && (
+								<p className="status" title="Status">
+									<span className="emoji">{status.emoji}</span>
+									<span className="text">{status.text}</span>
+								</p>
+							)
+						}
+					</AwaitOnce>
 
 					<AwaitOnce
 						resolve={() => popupParticipant.details.profile(client)}

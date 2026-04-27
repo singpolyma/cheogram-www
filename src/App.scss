@@ -547,6 +547,29 @@ li.MuiListSubheader-root {
 			margin: 0 auto;
 		}
 
+		.status {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			border-radius: 10em;
+			padding: 0.6em 0.6em;
+			margin: 0.5em;
+			font-size: 1rem;
+			background: var(--color-primary);
+
+			.cs-button {
+				padding: 0;
+			}
+
+			input {
+				font-size: 1rem;
+				border: none;
+				outline: 0;
+				background: transparent;
+				padding: 0;
+			}
+		}
+
 		.MuiCircularProgress-root {
 			display: block;
 			margin: auto;
@@ -724,6 +747,21 @@ div.cs-message__content {
 	}
 
 	&.cs-sidebar--left {
+		.cs-conversation-header {
+			padding-top: 0.5em;
+			padding-bottom: 0.7em;
+
+			.cs-conversation-header__content {
+				font-size: 1rem;
+				> h1:has(~ .status) {
+					font-size: 1rem;
+				}
+				.status > .text {
+					font-style: italic;
+				}
+			}
+		}
+
 		> nav {
 			flex: 1;
 		}
@@ -738,6 +776,10 @@ div.cs-message__content {
 		> h2 {
 			margin-top: 2em;
 			font-size: 1.5em;
+		}
+
+		> .status > .text {
+			font-style: italic;
 		}
 
 		> section {
@@ -840,6 +882,10 @@ div.cs-message__content {
 		width: 15em;
 		height: 15em;
 		margin: 1em auto;
+	}
+
+	> .status > .text {
+		font-style: italic;
 	}
 
 	.h-card.profile {
