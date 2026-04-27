@@ -75,6 +75,7 @@ export const Chats = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [searchQ, setSearchQ] = useQueryState("q");
+	const [searchTag, setSearchTag] = useQueryState("tag");
 	const [participantSearchQ, setParticipantSearchQ] =
 		useQueryState("participantQ");
 	const { persistence, client, status, setStatus, logout } = useOutletContext<{
@@ -275,18 +276,6 @@ export const Chats = () => {
 		};
 	};
 
-	const chatSearch = new Fuse<borogove.Chat>(chats, {
-		useExtendedSearch: true,
-		keys: [
-			{
-				name: "fn",
-				weight: 2,
-				getFn: (c: borogove.Chat) => c.getDisplayName(),
-			},
-			"chatId",
-		],
-	});
-
 	const searchChats = useEffectEvent(async () => {
 		const search = searchQ;
 		if (search) {
@@ -305,9 +294,40 @@ export const Chats = () => {
 		searchChats();
 	}, [debouncedSearch]);
 
-	const filteredChats = searchQ
-		? chatSearch.search(searchQ).map((r) => r.item)
-		: chats;
+	const chatFuse = new Fuse<borogove.Chat>(chats, {
+		useExtendedSearch: true,
+		keys: [
+			{
+				name: "fn",
+				weight: 2,
+				getFn: (c: borogove.Chat) => c.getDisplayName(),
+			},
+			"chatId",
+		],
+	});
+
+	const chatFilter = () => {
+		const contains: Record<string, boolean> = {};
+		const results = searchQ
+			? chatFuse.search(searchQ).map((r) => r.item)
+			: chats;
+		for (const r of results) {
+			contains[r.chatId] = true;
+		}
+		if (availableChats.q === searchQ) {
+			for (const ac of availableChats.chats) {
+				if (!contains[ac.chatId]) {
+					const found = chats.find((c) => c.chatId === ac.chatId);
+					if (found) results.push(found);
+				}
+			}
+		}
+		return searchTag
+			? results.filter((c) => c.getTags().includes(searchTag))
+			: results;
+	};
+
+	const filteredChats = chatFilter();
 
 	const activeChatIsInvite = activeChat
 		? isInvite(messageRequests, activeChat)
@@ -324,6 +344,7 @@ export const Chats = () => {
 	const apps = filteredChats.filter((c) => c.isApp());
 	const invites = filteredChats.filter((c) => isInvite(messageRequests, c));
 
+	const tags = new Set(chats.flatMap((c) => c.getTags()));
 	const anyApps = !!chats.find((c) => c.isApp());
 	const anyInvites = !!chats.find((c) => isInvite(messageRequests, c));
 	const activeInTab = useRef<{ chats?: string; apps?: string }>({});
@@ -467,6 +488,21 @@ export const Chats = () => {
 						/>
 					)}
 				</AwaitOnce>
+				{tags.size > 0 && (
+					<select
+						id="tag-nav"
+						onChange={(e) =>
+							setSearchTag(e.target.value ? e.target.value : null)
+						}
+					>
+						<option value="">All Chats</option>
+						{tags.keys().map((t) => (
+							<option value={t} key={t} selected={searchTag === t}>
+								{t}
+							</option>
+						))}
+					</select>
+				)}
 				{subnav !== "apps" && subnav != "requests" && (
 					<nav aria-label="Chat List">
 						{searchQ && searchQ.length > 0 && (

@@ -821,6 +821,15 @@ div.cs-message__content {
 	}
 }
 
+#tag-nav {
+	width: fit-content;
+	margin: 0 0.5rem;
+	padding: 0.3rem 0.9rem;
+	border: none;
+	border-radius: 2em;
+	background: var(--color-secondary);
+}
+
 #profile-dialog {
 	.MuiPaper-root {
 		padding: 0.5em;
