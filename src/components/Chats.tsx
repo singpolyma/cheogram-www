@@ -29,16 +29,18 @@ import {
 	useMatch,
 } from "react-router";
 import {
-	Button,
 	AddUserButton,
 	ArrowButton,
-	MainContainer,
-	Sidebar,
-	Conversation,
 	Avatar,
+	Button,
+	Conversation,
 	ConversationHeader,
-	TypingIndicator,
+	MainContainer,
 	Search,
+	Sidebar,
+	TypingIndicator,
+	VideoCallButton,
+	VoiceCallButton,
 } from "@chatscope/chat-ui-kit-react";
 import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import ArrowForward from "@mui/icons-material/ArrowForward";
@@ -425,7 +427,7 @@ export const Chats = () => {
 									}}
 								>
 									<Search
-										placeholder="Search by name, ID"
+										placeholder="Add by ID"
 										onKeyDown={(e) => e.stopPropagation()}
 									/>
 								</form>
@@ -444,12 +446,27 @@ export const Chats = () => {
 						</Menu>
 					</ConversationHeader.Actions>
 				</ConversationHeader>
-				<Search
-					placeholder="Search by name, ID"
-					value={searchQ || ""}
-					onChange={(q) => setSearchQ(q || null)}
-					onClearClick={() => setSearchQ(null)}
-				/>
+				<AwaitOnce
+					resolve={() => client.availableChatSources()}
+					fallback={
+						<Search
+							placeholder="Search by name, ID"
+							value={searchQ || ""}
+							onChange={(q) => setSearchQ(q || null)}
+							onClearClick={() => setSearchQ(null)}
+						/>
+					}
+				>
+					{(sources) => (
+						<Search
+							placeholder={"Search by " + sources.join(", ")}
+							title={"Search by " + sources.join(", ")}
+							value={searchQ || ""}
+							onChange={(q) => setSearchQ(q || null)}
+							onClearClick={() => setSearchQ(null)}
+						/>
+					)}
+				</AwaitOnce>
 				{subnav !== "apps" && subnav != "requests" && (
 					<nav aria-label="Chat List">
 						{searchQ && searchQ.length > 0 && (
@@ -540,8 +557,25 @@ export const Chats = () => {
 											}
 										>
 											<Conversation.Operations visible>
+												{result.canAudioCall() && (
+													<VoiceCallButton
+														title="Start audio call"
+														onClick={() =>
+															startChat(result, true).startCall(true, false)
+														}
+													/>
+												)}
+												{result.canVideoCall() && (
+													<VideoCallButton
+														title="Start video call"
+														onClick={() =>
+															startChat(result, true).startCall(true, true)
+														}
+													/>
+												)}
 												{!result.isChannel() && (
 													<AddUserButton
+														title="Add contact"
 														onClick={() =>
 															navigate(
 																href(
@@ -557,6 +591,7 @@ export const Chats = () => {
 												)}
 												{result.isChannel() && (
 													<ArrowButton
+														title="Join Channel"
 														direction="right"
 														onClick={() =>
 															navigate(
