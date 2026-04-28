@@ -296,6 +296,8 @@ export const Chats = () => {
 
 	const chatFuse = new Fuse<borogove.Chat>(chats, {
 		useExtendedSearch: true,
+		threshold: 0.4,
+		ignoreDiacritics: true,
 		keys: [
 			{
 				name: "fn",
@@ -303,6 +305,10 @@ export const Chats = () => {
 				getFn: (c: borogove.Chat) => c.getDisplayName(),
 			},
 			"chatId",
+			{
+				name: "tags",
+				getFn: (c: borogove.Chat) => c.getTags(),
+			},
 		],
 	});
 

@@ -24,7 +24,7 @@
 		"borogove": "https://gitpkg-singpolyma.vercel.app/snikket-im/snikket-sdk/npm?compiled",
 		"buffer": "^6.0.3",
 		"dompurify": "^3.0.6",
-		"fuse.js": "^6.6.2",
+		"fuse.js": "^7.3.0",
 		"linkify-react": "^4.3.2",
 		"material-react-table": "^3.2.1",
 		"nuqs": "^2.7.2",
