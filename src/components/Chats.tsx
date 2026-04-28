@@ -329,6 +329,14 @@ export const Chats = () => {
 
 	const filteredChats = chatFilter();
 
+	const [selectContact, setSelectContact] = useState<
+		null | ((chat: borogove.Chat) => void)
+	>(null);
+	const [selectContactQ, setSelectContactQ] = useState("");
+	const filteredSelectableContacts = (
+		selectContactQ ? chatFuse.search(selectContactQ).map((r) => r.item) : chats
+	).filter((c) => c instanceof borogove.DirectChat);
+
 	const activeChatIsInvite = activeChat
 		? isInvite(messageRequests, activeChat)
 		: false;
@@ -941,10 +949,21 @@ export const Chats = () => {
 						</Button>
 						<Button onClick={() => activeChat.close()}>
 							{activeChat.getParticipants().length > 2
-								? "Leave chat"
-								: "Archive chat"}
+								? "Leave Chat"
+								: "Archive Chat"}
 						</Button>
-
+						{activeChat.canInvite() && (
+							<Button
+								onClick={() =>
+									setSelectContact(
+										() => (contactChat: borogove.Chat) =>
+											activeChat.invite(contactChat),
+									)
+								}
+							>
+								Invite new Member
+							</Button>
+						)}
 						<label>
 							<span>Notifications</span>
 							<select
@@ -1071,6 +1090,68 @@ export const Chats = () => {
 						)}
 					</section>
 				</Sidebar>
+			)}
+
+			{selectContact && (
+				<Dialog
+					open={!!selectContact}
+					onClose={() => {
+						setSelectContact(null);
+					}}
+					fullScreen={isMobile}
+					id="select-contact-dialog"
+				>
+					<Search
+						placeholder="Find Contact"
+						value={selectContactQ}
+						onChange={(q) => setSelectContactQ(q)}
+						onClearClick={() => setSelectContactQ("")}
+					/>
+					<Virtuoso
+						aria-label="Select Contact"
+						totalCount={filteredSelectableContacts.length}
+						itemContent={(index) => {
+							const c: borogove.Chat = filteredSelectableContacts[index];
+
+							// Helper for getting the data of the first participant
+							const info = conversationInfo(c);
+
+							return (
+								<Conversation
+									key={c.chatId}
+									name={info.fn}
+									aria-label={info.fn}
+									tabIndex={0}
+									onKeyDown={(e) =>
+										(e.key === "Enter" || e.key === " ") &&
+										e.currentTarget.click()
+									}
+									onClick={() => {
+										selectContact(c);
+										setSelectContact(null);
+									}}
+								>
+									<AvatarWithPlaceholder
+										as={Avatar}
+										photoUri={info.photo}
+										placeholderUri={info.placeholder}
+										displayName={info.fn}
+									/>
+									<Conversation.Operations visible>
+										<ArrowButton
+											title="Select Contact"
+											direction="right"
+											onClick={() => {
+												selectContact(c);
+												setSelectContact(null);
+											}}
+										/>
+									</Conversation.Operations>
+								</Conversation>
+							);
+						}}
+					/>
+				</Dialog>
 			)}
 
 			{popupParticipant && (

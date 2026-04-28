@@ -553,7 +553,8 @@ li.MuiListSubheader-root {
 			align-items: center;
 			border-radius: 10em;
 			padding: 0.6em 0.6em;
-			margin: 0.5em;
+			margin: 0.5em auto;
+			width: fit-content;
 			font-size: 1rem;
 			background: var(--color-primary);
 
@@ -870,6 +871,26 @@ div.cs-message__content {
 	border: none;
 	border-radius: 2em;
 	background: var(--color-secondary);
+}
+
+#select-contact-dialog {
+	.MuiPaper-root {
+		padding: 0.5em;
+		min-height: 50vh;
+		display: flex;
+
+		[data-virtuoso-scroller] {
+			flex: 1;
+			margin-top: 0.5em;
+
+			.cs-conversation__name {
+				margin: auto 0;
+			}
+			.cs-conversation__info {
+				display: none;
+			}
+		}
+	}
 }
 
 #profile-dialog {
