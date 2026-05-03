@@ -697,7 +697,7 @@ div.cs-message__content {
 	text-overflow: ellipsis;
 
 	> h1 {
-		font-size: 2rem;
+		font-size: 1.5rem;
 		margin: 0;
 	}
 
@@ -754,6 +754,9 @@ div.cs-message__content {
 
 			.cs-conversation-header__content {
 				font-size: 1rem;
+				> h1 {
+					font-size: 2rem;
+				}
 				> h1:has(~ .status) {
 					font-size: 1rem;
 				}
@@ -1553,6 +1556,15 @@ button.MuiFab-root {
 	position: fixed;
 	top: calc(50vh - 20px);
 	left: calc(50vw - 20px);
+}
+
+.sr-only {
+	position: absolute;
+	left: -10000px;
+	top: auto;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
 }
 
 em-emoji-picker {

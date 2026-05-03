@@ -32,7 +32,7 @@ export const Quill = forwardRef(
 			mentionHandler,
 			attachFiles,
 			...rest
-		}: HTMLAttributes<HTMLDivElement> & {
+		}: HTMLAttributes<HTMLFormElement> & {
 			readOnly?: boolean;
 			defaultValue?: Delta;
 			onTextChange?: (delta: Delta, oldContents: Delta, source: string) => void;
@@ -60,7 +60,7 @@ export const Quill = forwardRef(
 		},
 		fwdRef,
 	) => {
-		const containerRef = useRef<HTMLDivElement>(null);
+		const containerRef = useRef<HTMLFormElement>(null);
 		const defaultValueRef = useRef(defaultValue);
 		const onTextChangeRef = useRef(onTextChange);
 		const onSelectionChangeRef = useRef(onSelectionChange);
@@ -371,7 +371,7 @@ export const Quill = forwardRef(
 			};
 		}, [fwdRef, placeholder]);
 
-		return <div {...rest} ref={containerRef}></div>;
+		return <form {...rest} ref={containerRef}></form>;
 	},
 );
 

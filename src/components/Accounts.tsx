@@ -163,7 +163,7 @@ export const Accounts = () => {
 
 	return (
 		<>
-			<nav id="account-nav">
+			<nav id="account-nav" aria-label="Account navigation" tabIndex={-1}>
 				{Object.keys(accounts).map((accountId, idx) => {
 					const client = accounts[accountId].client;
 					const user = client
@@ -190,7 +190,9 @@ export const Accounts = () => {
 								) : (
 									<div
 										className="cs-conversation__unread"
-										title={"" + accountsUnread[accountId]}
+										aria-label={
+											"" + accountsUnread[accountId] + " unread messages"
+										}
 									>
 										{accountsUnread[accountId]}
 									</div>

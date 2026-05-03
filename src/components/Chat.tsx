@@ -22,6 +22,7 @@ import {
 	useRef,
 	useCallback,
 	useContext,
+	useId,
 } from "react";
 import { uuidv7 } from "uuidv7";
 import {
@@ -792,8 +793,14 @@ export const ChatInner = () => {
 		}
 	}, [lastMessage, atBottom, waitForImagesLoaded]);
 
+	const headerId = useId();
+
 	return (
-		<ChatContainer className={active ? "active" : undefined}>
+		<ChatContainer
+			className={active ? "active" : undefined}
+			aria-labelledby={headerId}
+			role="main"
+		>
 			<ConversationHeader>
 				<ConversationHeader.Back onClick={() => navigate("../")} />
 				<AvatarWithPlaceholder
@@ -803,17 +810,21 @@ export const ChatInner = () => {
 					displayName={activeChat.getDisplayName()}
 					onClick={() => toggleDetails()}
 					style={{ cursor: "pointer" }}
+					aria-hidden="true"
 				/>
 				<ConversationHeader.Content>
 					{!editChatName ? (
-						<div
+						<h1
 							onClick={() => toggleDetails()}
+							tabIndex={-1}
 							className="cs-conversation-header__user-name"
+							id={headerId}
 						>
 							{activeChat.getDisplayName()}
-						</div>
+						</h1>
 					) : (
 						<input
+							id={headerId}
 							type="text"
 							defaultValue={activeChat.getDisplayName()}
 							autoFocus={true}
@@ -968,6 +979,13 @@ export const ChatInner = () => {
 											displayName={user?.displayName}
 											onMouseDown={(e) => e.preventDefault()}
 											onClick={() => avatarClick(g)}
+											onKeyPress={(e) => {
+												if (e.key === "Enter" || e.key === " ") {
+													avatarClick(g);
+												}
+											}}
+											tabIndex={0}
+											aria-label={"Open profile for " + user?.displayName}
 										/>
 									)}
 									<MessageGroup.Messages>
@@ -1025,6 +1043,7 @@ export const ChatInner = () => {
 						<Button
 							title="Jump to bottom"
 							className={"jump-to-bottom " + (atBottom ? "" : "visible")}
+							{...{ inert: atBottom ? "" : undefined }}
 							icon={
 								<FontAwesomeIcon
 									icon={faAnglesDown}
@@ -1154,6 +1173,7 @@ export const ChatInner = () => {
 						{activeChat.canSend() && (
 							<>
 								<Quill
+									aria-label="Compose message"
 									className="cs-message-input__content-editor-wrapper"
 									ref={inputRef}
 									toolbar={richTextToolbar}

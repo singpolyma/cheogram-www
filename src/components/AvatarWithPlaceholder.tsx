@@ -7,6 +7,7 @@ export const AvatarWithPlaceholder = ({
 	photoUri,
 	placeholderUri,
 	status,
+	"aria-label": ariaLabel,
 	...rest
 }: HTMLAttributes<HTMLDivElement> & {
 	displayName?: string;
@@ -17,12 +18,13 @@ export const AvatarWithPlaceholder = ({
 	size?: "xs" | "sm" | "md" | "lg" | "fluid";
 }) => {
 	return (
-		<Avatar {...rest}>
+		<Avatar {...rest} aria-label={ariaLabel}>
 			<Image
 				title={displayName}
 				alt={displayName}
 				src={photoUri}
 				placeholderSrc={placeholderUri ?? undefined}
+				aria-hidden={ariaLabel ? "true" : undefined}
 			/>
 			{typeof status === "string" && <Status status={status} size="md" />}
 		</Avatar>

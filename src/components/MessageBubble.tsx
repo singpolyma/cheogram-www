@@ -13,16 +13,6 @@ import {
 	faReply,
 } from "@fortawesome/free-solid-svg-icons";
 
-function longDateTimeOnlyToday(date: Date) {
-	const today =
-		new Date().toLocaleString([], { dateStyle: "short" }) ===
-		date.toLocaleString([], { dateStyle: "short" });
-	return date.toLocaleString([], {
-		dateStyle: today ? undefined : "long",
-		timeStyle: "short",
-	});
-}
-
 function shortDateTimeOnlyToday(date: Date) {
 	const today =
 		new Date().toLocaleString([], { dateStyle: "short" }) ===
@@ -180,7 +170,6 @@ export const MessageBubble = ({
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
 	const shortDateTimeHuman = shortDateTimeOnlyToday(new Date(m.timestamp));
-	const longDateTimeHuman = longDateTimeOnlyToday(new Date(m.timestamp));
 	const fullDateTimeHuman = new Date(m.timestamp)
 		.toLocaleString([], {
 			dateStyle: "full",
@@ -188,10 +177,12 @@ export const MessageBubble = ({
 		})
 		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
 
+	const senderRef = useRef(sender);
+
 	useEffect(() => {
 		if (!contentRef.current) return;
 
-		const html = m.body(sender).asDOM();
+		const html = m.body(senderRef.current).asDOM();
 		DOMPurify.sanitize(formatMention(html, client.displayName()));
 
 		contentRef.current.innerHTML = "";
@@ -206,15 +197,13 @@ export const MessageBubble = ({
 			parentContentRef.current.innerHTML = "";
 			parentContentRef.current.appendChild(parentHtml);
 		}
-	}, [m, parentMessage, client, sender]);
+	}, [m, client, parentMessage]);
 
 	return (
 		<Message
 			model={{
 				direction: m.isIncoming() ? "incoming" : "outgoing",
 				position,
-				sender: sender.displayName,
-				sentTime: longDateTimeHuman,
 			}}
 			onClick={() => setSelectedThread(m.threadId)}
 			id={`message:${m.serverId || m.localId}`}
@@ -246,31 +235,48 @@ export const MessageBubble = ({
 									className="cs-message__html-content"
 									ref={parentContentRef}
 								/>
-								{parentMessage.attachments.map((attachment) =>
-									attachmentContent(attachment),
+								{parentMessage.attachments.length > 0 && (
+									<p>
+										{parentMessage.attachments.map((attachment) =>
+											attachmentContent(attachment),
+										)}
+									</p>
 								)}
 							</blockquote>
 						</>
 					)}
-					<div className="cs-message__html-content" ref={contentRef} />
+					{!m.moderationReason() && (
+						<div className="cs-message__html-content" ref={contentRef} />
+					)}
 					{m.moderationReason() && (
 						<div className="moderated">{m.moderationReason()}</div>
 					)}
+					{m.attachments.length > 0 && (
+						<p>
+							{m.attachments.map((attachment) => attachmentContent(attachment))}
+						</p>
+					)}
 					{m.linkMetadata.map((meta) => linkMeta(meta))}
-					{m.attachments.map((attachment) => attachmentContent(attachment))}
 					<div className="meta">
+						<div
+							className={
+								((chat.getParticipants().length > 2 ||
+									m.senderId !== chat.chatId) &&
+								["last", "single"].includes(position) &&
+								!m.moderationReason() &&
+								m.isIncoming()
+									? ""
+									: "sr-only") + " h-card sender"
+							}
+						>
+							{sender?.displayName}
+						</div>
+
 						<div>
 							{m.subject() && (
 								<>
 									<strong>{m.subject()}</strong>{" "}
 								</>
-							)}
-							{m.threadId && (
-								<img
-									src={m.threadIcon() ?? undefined}
-									alt={"thread " + m.threadId.substring(0, 5)}
-									className="thread"
-								/>
 							)}
 							{m.timestamp && ["last", "single"].includes(position) && (
 								<time dateTime={m.timestamp} title={fullDateTimeHuman}>
@@ -281,6 +287,13 @@ export const MessageBubble = ({
 								<FontAwesomeIcon
 									icon={faPencil}
 									title={"Edited " + (m.versions.length - 1) + " times"}
+								/>
+							)}
+							{m.threadId && (
+								<img
+									src={m.threadIcon() ?? undefined}
+									alt={"thread " + m.threadId.substring(0, 5)}
+									className="thread"
 								/>
 							)}
 							{!m.isIncoming() &&
@@ -314,14 +327,6 @@ export const MessageBubble = ({
 									/>
 								)}
 						</div>
-
-						{(chat.getParticipants().length > 2 ||
-							m.senderId !== chat.chatId) &&
-							["last", "single"].includes(position) &&
-							!m.moderationReason() &&
-							m.isIncoming() && (
-								<div className="h-card sender">{sender?.displayName}</div>
-							)}
 					</div>
 				</div>
 			</Message.CustomContent>

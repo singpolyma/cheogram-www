@@ -40,6 +40,12 @@ root.render(
 	<StrictMode>
 		<MuiThemeProvider theme={muiTheme}>
 			<ConfirmDialog />
+			<div
+				id="chat-messages-aria-live"
+				className="sr-only"
+				aria-live="polite"
+				aria-atomic="true"
+			/>
 			<NuqsAdapter defaultOptions={{ shallow: false }}>
 				<BrowserRouter>
 					<Routes>

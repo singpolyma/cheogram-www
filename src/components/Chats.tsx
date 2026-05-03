@@ -572,7 +572,7 @@ export const Chats = () => {
 							</Conversation>
 						)}
 						<Virtuoso
-							aria-label="Chat List"
+							tabIndex={undefined}
 							onKeyDown={(e) => {
 								const active = document.activeElement as HTMLDivElement;
 								const scroller = (e.target as HTMLDivElement)?.parentElement
@@ -722,6 +722,7 @@ export const Chats = () => {
 											photoUri={info.photo}
 											placeholderUri={info.placeholder}
 											displayName={info.fn}
+											aria-hidden="true"
 										/>
 										<Conversation.Operations
 											visible={c.uiState === borogove.UiState.Pinned}
@@ -769,6 +770,7 @@ export const Chats = () => {
 				{subnav === "apps" && (
 					<Virtuoso
 						aria-label="App List"
+						tabIndex={-1}
 						totalCount={apps.length}
 						itemContent={(index) => {
 							const c: borogove.Chat = apps[index];
@@ -812,6 +814,7 @@ export const Chats = () => {
 					<>
 						<Virtuoso
 							aria-label="Message Request List"
+							tabIndex={-1}
 							totalCount={invites.length}
 							itemContent={(index) => {
 								const c: borogove.Chat = invites[index];
