@@ -124,18 +124,22 @@ export const Login = () => {
 			<form
 				onSubmit={(e) => {
 					e.preventDefault();
-					if (!account) {
+					if (!account || connectError) {
 						if (!e.currentTarget.jid.value) return;
 
 						setAuthAttempts(0);
-						const accountId = e.currentTarget.jid.value;
-						setAccountId(accountId);
-						if (!accounts[accountId]) {
-							setAccounts({
+						const newAccountId = e.currentTarget.jid.value;
+						setAccountId(newAccountId);
+						setAccounts((existing) => {
+							const accounts = { ...existing };
+							if (accountId && connectError) delete accounts[accountId];
+							if (accounts[newAccountId]) return accounts;
+
+							return {
 								...accounts,
-								[accountId]: newAccount(accountId, idbp, persistence),
-							});
-						}
+								[newAccountId]: newAccount(newAccountId, idbp, persistence),
+							};
+						});
 					} else {
 						setAuthAttempts(authAttempts + 1);
 						account.client.usePassword(e.currentTarget.password.value);
@@ -149,7 +153,7 @@ export const Login = () => {
 					name="jid"
 					type="text"
 					placeholder="Jabber ID"
-					value={account?.client?.accountId()}
+					defaultValue={account?.client?.accountId()}
 					disabled={!!account && !connectError}
 				/>
 				{connectError && (
@@ -165,8 +169,8 @@ export const Login = () => {
 				{needAuth && authAttempts > 0 && (
 					<Alert severity="error">Login failed. Please try again.</Alert>
 				)}
-				{!account || needAuth ? (
-					<button>{account ? "Login" : "Next"}</button>
+				{!account || connectError || needAuth ? (
+					<button>{account && !connectError ? "Login" : "Next"}</button>
 				) : (
 					<CircularProgress color="secondary" />
 				)}
