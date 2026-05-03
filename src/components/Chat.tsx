@@ -146,7 +146,7 @@ export const ChatInner = () => {
 	const [messages, setMessages] = useState(
 		useAsyncValue() as borogove.ChatMessage[],
 	);
-	const lastMessage = messages.at(-1);
+	const lastMessage = useRef(messages.at(-1));
 	const groups: (Group | "readUpToMarker")[] = messages.reduce(
 		(groups, message, idx, messages) => {
 			const lastGroup = groups.at(-1);
@@ -259,23 +259,48 @@ export const ChatInner = () => {
 	const onYReachStart = async () => {
 		if (messages[0]) {
 			const newMessages = await activeChat.getMessagesBefore(messages[0]);
-			setMessages([...newMessages, ...messages]);
+			setMessages((prev) => [...newMessages, ...prev]);
 		}
 	};
 
 	const onYReachEnd = async () => {
 		if (
 			!activeChat.lastMessage ||
-			!lastMessage?.canReplace(activeChat.lastMessage)
+			!lastMessage.current?.canReplace(activeChat.lastMessage)
 		) {
 			const newMessages = await activeChat.getMessagesAfter(
-				lastMessage ?? null,
+				lastMessage.current ?? null,
+			);
+			console.log(
+				"XYZZY onYReachEnd",
+				activeChat.lastMessage,
+				lastMessage.current,
+				newMessages,
 			);
 			if (newMessages.length < 1) return;
 
-			setMessages([...messages, ...newMessages]);
+			lastMessage.current = newMessages.at(-1);
+			setMessages((prev) => [...prev, ...newMessages]);
 		}
 	};
+
+	const lastMessageFromList = messages.at(-1);
+	const updateLastMessage = useEffectEvent(() => {
+		// We use this fake aria-live because the virtual scrolling
+		// messes up the normal way
+		const senderId = lastMessage.current?.senderId;
+		if (!senderId) return;
+
+		const sender = activeChat.getParticipantDetails(senderId);
+		document.getElementById("chat-messages-aria-live")!.textContent =
+			"New message from " +
+				sender?.displayName +
+				". " +
+				lastMessage.current?.body()?.toPlainText() || "";
+	});
+	useEffect(() => {
+		updateLastMessage();
+	}, [lastMessageFromList]);
 
 	const hashChanged = useEffectEvent(async (messageId: string) => {
 		if (!messageList.current) return;
@@ -296,6 +321,7 @@ export const ChatInner = () => {
 			if (got.length > 0) {
 				// Loading to blank is not super helpful
 				setMessages(got);
+				lastMessage.current = got.at(-1);
 				setAtBottom(false);
 				setVirtuosoGeneration((g) => g + 1);
 			}
@@ -395,6 +421,7 @@ export const ChatInner = () => {
 					if (eventType !== borogove.ChatMessageEvent.DeliveryEvent)
 						return messages;
 
+					lastMessage.current = message;
 					return [...messages, message];
 				});
 			},
@@ -764,10 +791,12 @@ export const ChatInner = () => {
 	const jumpToBottom = async () => {
 		if (
 			!activeChat.lastMessage ||
-			!lastMessage?.canReplace(activeChat.lastMessage)
+			!lastMessage.current?.canReplace(activeChat.lastMessage)
 		) {
 			// We haven't loaded all messages so we need to load not just scroll
-			setMessages(await activeChat.getMessagesBefore(null));
+			const loaded = await activeChat.getMessagesBefore(null);
+			lastMessage.current = loaded.at(-1);
+			setMessages(loaded);
 			setAtBottom(true);
 		} else {
 			messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
