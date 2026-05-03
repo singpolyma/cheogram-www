@@ -26,6 +26,7 @@ export const Quill = forwardRef(
 			defaultValue,
 			onTextChange,
 			onSelectionChange,
+			triggerRecentEdit,
 			enterIsSend,
 			toolbar,
 			placeholder,
@@ -41,6 +42,7 @@ export const Quill = forwardRef(
 				oldSelection: { index: number; length: number },
 				source: string,
 			) => void;
+			triggerRecentEdit?: () => void;
 			enterIsSend?: false | (() => void);
 			toolbar?: boolean;
 			placeholder?: string;
@@ -66,6 +68,7 @@ export const Quill = forwardRef(
 		const onSelectionChangeRef = useRef(onSelectionChange);
 		const attachFilesRef = useRef(attachFiles);
 		const mentionHandlerRef = useRef(mentionHandler);
+		const triggerRecentEditRef = useRef(triggerRecentEdit);
 		const enterIsSendRef = useRef(enterIsSend);
 		const toolbarRef = useRef(toolbar);
 		const ref = useRef<QuillInner | null>(null);
@@ -75,6 +78,7 @@ export const Quill = forwardRef(
 			onSelectionChangeRef.current = onSelectionChange;
 			attachFilesRef.current = attachFiles;
 			toolbarRef.current = toolbar;
+			triggerRecentEditRef.current = triggerRecentEdit;
 			enterIsSendRef.current = enterIsSend;
 			mentionHandlerRef.current = mentionHandler;
 		});
@@ -174,6 +178,15 @@ export const Quill = forwardRef(
 										return false;
 									}
 									return true;
+								},
+							},
+							upToEdit: {
+								key: "ArrowUp",
+								empty: true,
+								handler: (range: { index: number }) => {
+									if (range.index > 0) return true;
+									if (triggerRecentEditRef.current)
+										triggerRecentEditRef.current();
 								},
 							},
 							exitQuote: {

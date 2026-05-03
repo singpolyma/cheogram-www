@@ -588,6 +588,13 @@ export const ChatInner = () => {
 		}
 	};
 
+	const triggerRecentEdit = () => {
+		const sentMessage = messages.findLast((m) => !m.isIncoming());
+		if (!sentMessage) return;
+
+		editMessage(sentMessage);
+	};
+
 	const handleSend = () => {
 		if (!activeChat) return;
 		if (!inputRef.current) return;
@@ -1207,6 +1214,7 @@ export const ChatInner = () => {
 									ref={inputRef}
 									toolbar={richTextToolbar}
 									onTextChange={handleChange}
+									triggerRecentEdit={triggerRecentEdit}
 									enterIsSend={enterIsSend && handleSend}
 									mentionHandler={mentionHandler}
 									attachFiles={attachFiles}
