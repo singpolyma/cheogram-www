@@ -11,20 +11,16 @@ import {
 	ListSubheader,
 	useMediaQuery,
 } from "@mui/material";
-import UnsplashPicker, { InsertIntoApplicationUploader } from "unsplash-react";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
 import { Virtuoso } from "react-virtuoso";
-import { useDebounce } from "usehooks-ts";
 import { useQueryState } from "nuqs";
 import { useState, useEffect, useRef, useCallback, useContext } from "react";
-import Linkify from "linkify-react";
 import {
 	Outlet,
 	Navigate,
 	useNavigate,
 	useParams,
 	useSearchParams,
-	useLocation,
 	useOutletContext,
 	useMatch,
 } from "react-router";
@@ -51,7 +47,6 @@ import {
 	faXmark,
 	faMagnifyingGlassArrowRight,
 	faThumbtack,
-	faThumbtackSlash,
 } from "@fortawesome/free-solid-svg-icons";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
@@ -70,14 +65,11 @@ import {
 borogove.Config.relativeHashUri = true;
 
 export const Chats = () => {
-	const location = useLocation();
 	const params = useParams();
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [searchQ, setSearchQ] = useQueryState("q");
 	const [searchTag, setSearchTag] = useQueryState("tag");
-	const [participantSearchQ, setParticipantSearchQ] =
-		useQueryState("participantQ");
 	const { persistence, client, status, setStatus, logout } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
@@ -97,23 +89,10 @@ export const Chats = () => {
 	const activeChat = params.chatId
 		? chats.find((c) => c.chatId === params.chatId)
 		: null;
-	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
-	if (activeChat) {
-		if (activeChat.notificationsFiltered()) {
-			if (activeChat.notifyReply()) {
-				activeChatNotifications = "reply";
-			} else if (activeChat.notifyMention()) {
-				activeChatNotifications = "mention";
-			} else {
-				activeChatNotifications = "mute";
-			}
-		}
-	}
 
 	const innerChatRef = useRef<{
 		addMention: (id: string, details: borogove.Participant) => void;
 	}>({ addMention: () => {} });
-	const [wallpaper, setWallpaper] = useState<string | undefined>();
 
 	const [typingUsers, setTypingUsers] = useState<Record<string, string[]>>({});
 	useEffect(() => {
@@ -195,7 +174,6 @@ export const Chats = () => {
 		null,
 	);
 
-	const [showChooseBackground, setShowChooseBackground] = useState(false);
 	const [popupParticipant, setPopupParticipant] = useState<
 		{ id: string; details: borogove.Participant } | undefined
 	>();
@@ -894,211 +872,17 @@ export const Chats = () => {
 						persistence,
 						getChatExtras,
 						setChatExtras,
+						selectContact: (f: (contactChat: borogove.Chat) => void) =>
+							setSelectContact(() => f),
 						setPopupParticipant,
 						innerChatRef,
 						client,
 						status,
 						setStatus,
-						wallpaper,
 						logout,
 						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
 					}}
 				/>
-			)}
-
-			{activeChat && (
-				<Sidebar
-					position="right"
-					scrollable={false}
-					className={showRightSidebar ? "active" : ""}
-				>
-					<Button
-						icon={<FontAwesomeIcon icon={faXmark} />}
-						onClick={() =>
-							navigate(location.pathname.replace(/\/details$/, ""))
-						}
-						style={{ float: "right" }}
-						title="Close sidebar"
-					/>
-					<h2>Chat details</h2>
-					<code>{activeChat.chatId}</code>
-
-					{(activeChat.status.emoji || activeChat.status.text) && (
-						<p className="status" title="Status">
-							<span className="emoji">{activeChat.status.emoji}</span>
-							<span className="text">{activeChat.status.text}</span>
-						</p>
-					)}
-
-					{activeChat instanceof borogove.Channel && (
-						<p className="description">
-							<Linkify options={{ defaultProtocol: "https", truncate: 37 }}>
-								{activeChat.description()}
-							</Linkify>
-						</p>
-					)}
-
-					<section>
-						<h3>Settings</h3>
-						<Button
-							icon={
-								<FontAwesomeIcon
-									icon={
-										activeChat.uiState === borogove.UiState.Pinned
-											? faThumbtackSlash
-											: faThumbtack
-									}
-								/>
-							}
-							onClick={() => activeChat.togglePinned()}
-						>
-							{activeChat.uiState === borogove.UiState.Pinned
-								? "Unpin Chat"
-								: "Pin Chat"}
-						</Button>
-						<Button onClick={() => activeChat.close()}>
-							{activeChat.getParticipants().length > 2
-								? "Leave Chat"
-								: "Archive Chat"}
-						</Button>
-						{activeChat.canInvite() && (
-							<Button
-								onClick={() =>
-									setSelectContact(
-										() => (contactChat: borogove.Chat) =>
-											activeChat.invite(contactChat),
-									)
-								}
-							>
-								Invite new Member
-							</Button>
-						)}
-						<label>
-							<span>Notifications</span>
-							<select
-								onChange={(e) => {
-									if (e.target.value === "all") {
-										activeChat.setNotifications(false, true, true);
-									} else if (e.target.value === "mute") {
-										activeChat.setNotifications(true, false, false);
-									} else if (e.target.value === "mention") {
-										activeChat.setNotifications(true, true, false);
-									} else if (e.target.value === "reply") {
-										activeChat.setNotifications(true, true, true);
-									}
-								}}
-							>
-								<option
-									value="all"
-									selected={activeChatNotifications === "all"}
-								>
-									All Messages
-								</option>
-								<option
-									value="mention"
-									selected={activeChatNotifications === "mention"}
-								>
-									Mentions Only
-								</option>
-								<option
-									value="reply"
-									selected={activeChatNotifications === "reply"}
-								>
-									Mentions and Replies Only
-								</option>
-								<option
-									value="mute"
-									selected={activeChatNotifications === "mute"}
-								>
-									Mute
-								</option>
-							</select>
-						</label>
-
-						{activeChat.isBlocked && (
-							<Button onClick={() => activeChat.unblock(true)}>Unblock</Button>
-						)}
-						{!activeChat.isBlocked && (
-							<Button onClick={() => activeChat.block()}>Block</Button>
-						)}
-						{!activeChat.isBlocked && (
-							<Button
-								onClick={() => activeChat.block(true, activeChat.lastMessage)}
-							>
-								Report Spam
-							</Button>
-						)}
-						<Button onClick={() => setShowChooseBackground(true)}>
-							Set Background
-						</Button>
-
-						{activeChat.getParticipants().length > 2 && (
-							<>
-								<h3>Members</h3>
-								{activeChat.getParticipants().length > 15 && (
-									<Search
-										placeholder="Search by name, ID"
-										value={participantSearchQ || ""}
-										onChange={(q) => setParticipantSearchQ(q || null)}
-										onClearClick={() => setParticipantSearchQ(null)}
-									/>
-								)}
-								<ul className="participants">
-									{activeChat
-										.getParticipants()
-										.sort(
-											new Intl.Collator(undefined, {
-												numeric: true,
-												sensitivity: "base",
-											}).compare,
-										)
-										.map((p) => ({
-											id: p,
-											details: activeChat.getParticipantDetails(p),
-										}))
-										.filter(
-											({ details }) =>
-												!participantSearchQ ||
-												details.displayName.includes(participantSearchQ) ||
-												details.chat?.chatId?.includes(participantSearchQ),
-										)
-										.map(({ id, details }) => (
-											<li key={`participant-${id}`}>
-												<Button
-													onClick={() => setPopupParticipant({ id, details })}
-												>
-													<AvatarWithPlaceholder
-														photoUri={details.photoUri}
-														placeholderUri={details.placeholderUri}
-														size="sm"
-													/>
-													{details.displayName}
-												</Button>
-											</li>
-										))}
-								</ul>
-							</>
-						)}
-						{showRightSidebar && activeChat.getParticipants().length === 2 && (
-							<>
-								<h3>Profile</h3>
-								{activeChat
-									.getParticipants()
-									.map((p) => activeChat.getParticipantDetails(p))
-									.filter((p) => !p.isSelf)
-									.map((p) => (
-										<AwaitOnce
-											key={activeChat.chatId}
-											resolve={() => p.profile(client)}
-											fallback={<CircularProgress />}
-										>
-											{(profile) => <Profile profile={profile} />}
-										</AwaitOnce>
-									))}
-							</>
-						)}
-					</section>
-				</Sidebar>
 			)}
 
 			{selectContact && (
@@ -1277,39 +1061,6 @@ export const Chats = () => {
 					</Button>
 				</Dialog>
 			)}
-
-			<Dialog
-				open={showChooseBackground}
-				onClose={() => setShowChooseBackground(false)}
-				fullWidth={true}
-			>
-				<div
-					style={{
-						height:
-							window.innerWidth < 600
-								? (window.innerWidth * 4) / 3 + "px"
-								: "700px",
-						maxHeight: "80vh",
-						overflowY: "auto",
-					}}
-				>
-					<UnsplashPicker
-						applicationName={import.meta.env.VITE_APP_TITLE}
-						accessKey={import.meta.env.VITE_UNSPLASH_ACCESS_KEY}
-						preferredSize={{ width: screen.width, height: screen.height }}
-						Uploader={InsertIntoApplicationUploader}
-						defaultSearch="illustration abstract texture"
-						onFinishedUploading={(inurl) => {
-							const url =
-								inurl.replace(/(?:fm|crop|cs|q)=[^&]+&?/g, "") +
-								"&auto=format&fit=crop&crop=entropy&q=70";
-							persistence.set(`ui#wallpaper/${activeChat?.chatId}`, url);
-							setWallpaper(url);
-							setShowChooseBackground(false);
-						}}
-					/>
-				</div>
-			</Dialog>
 
 			<Dialog
 				open={scanQRCode}

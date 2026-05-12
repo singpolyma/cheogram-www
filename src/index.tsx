@@ -7,6 +7,7 @@ import { App } from "./App";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AppChat } from "./components/AppChat";
 import { Chat } from "./components/Chat";
+import { ChatDetails } from "./components/ChatDetails";
 import { Chats } from "./components/Chats";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Home } from "./components/Home";
@@ -59,7 +60,9 @@ root.render(
 									<Route path="search" element={<SearchMessages />} />
 									<Route path="chats">
 										<Route index element={<div />} />
-										<Route path=":chatId/details?" element={<Chat />} />
+										<Route path=":chatId" element={<Chat />}>
+											<Route path="details" element={<ChatDetails />} />
+										</Route>
 									</Route>
 									<Route path="apps">
 										<Route index element={<div />} />
@@ -67,7 +70,9 @@ root.render(
 									</Route>
 									<Route path="requests">
 										<Route index element={<div />} />
-										<Route path=":chatId/details?" element={<Chat />} />
+										<Route path=":chatId" element={<Chat />}>
+											<Route path="details" element={<ChatDetails />} />
+										</Route>
 									</Route>
 								</Route>
 							</Route>

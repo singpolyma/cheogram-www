@@ -14,6 +14,7 @@ import {
 	useLocation,
 	useOutletContext,
 	useAsyncValue,
+	Outlet,
 } from "react-router";
 import {
 	MutableRefObject,
@@ -89,19 +90,7 @@ export const ChatInner = () => {
 		useContext(SettingsContext);
 	const navigate = useNavigate();
 	const location = useLocation();
-	const {
-		active,
-		activeChat,
-		client,
-		getChatExtras,
-		setChatExtras,
-		setPopupParticipant,
-		innerChatRef,
-		isInvite,
-		persistence,
-		typingUsers,
-		wallpaper,
-	} = useOutletContext<{
+	const outletContext = useOutletContext<{
 		active: boolean;
 		activeChat: borogove.Chat;
 		client: borogove.Client;
@@ -120,8 +109,19 @@ export const ChatInner = () => {
 		isInvite: boolean;
 		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
 		typingUsers: Array<string>;
-		wallpaper: string | undefined;
 	}>();
+	const {
+		active,
+		activeChat,
+		client,
+		getChatExtras,
+		setChatExtras,
+		setPopupParticipant,
+		innerChatRef,
+		isInvite,
+		persistence,
+		typingUsers,
+	} = outletContext;
 
 	const [commandSessions, setCommandSessions] = useState<
 		Promise<borogove.CommandSession>[]
@@ -137,7 +137,7 @@ export const ChatInner = () => {
 	const [editChatName, setEditChatName] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
 	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
-	const [theWallpaper, setTheWallpaper] = useState<string | undefined>();
+	const [wallpaper, setWallpaper] = useState<string | undefined>();
 	const scrollTop = useRef<string | null>(null);
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef<HTMLDivElement | null>(null);
@@ -393,8 +393,8 @@ export const ChatInner = () => {
 	useEffect(() => {
 		persistence
 			.get(`ui#wallpaper/${activeChat?.chatId}`)
-			.then((url) => setTheWallpaper(url ?? undefined));
-	}, [activeChat.chatId, wallpaper, persistence]);
+			.then((url) => setWallpaper(url ?? undefined));
+	}, [activeChat.chatId, persistence]);
 
 	useEffect(() => {
 		focusInput();
@@ -802,461 +802,475 @@ export const ChatInner = () => {
 		) {
 			// We haven't loaded all messages so we need to load not just scroll
 			const loaded = await activeChat.getMessagesBefore(null);
+			firstMessage.current = loaded[0];
 			lastMessage.current = loaded.at(-1);
 			setMessages(loaded);
+			setInitialTop(loaded[0]);
 			setAtBottom(true);
 		} else {
 			messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
 		}
 	};
 
-	const onMessagesRangeChanged = (range: { endIndex: number }) => {
-		setAtBottom(Number.MAX_SAFE_INTEGER - range.endIndex < 2);
+	const onAtBottomStateChange = (nowAtBottom: boolean) => {
+		if (
+			!nowAtBottom ||
+			(activeChat.lastMessage &&
+				lastMessage.current?.canReplace(activeChat.lastMessage))
+		)
+			setAtBottom(nowAtBottom);
 	};
 
 	useEffect(() => {
 		if (atBottom) {
 			(async () => {
 				await waitForImagesLoaded();
-				setTimeout(
-					() =>
-						messageList.current?.scrollToIndex({
-							index: Number.MAX_SAFE_INTEGER,
-						}),
-					250,
-				);
+				setTimeout(() => {
+					console.log("XYZZY force to bottom", atBottom);
+					messageList.current?.scrollToIndex({
+						index: Number.MAX_SAFE_INTEGER,
+					});
+				}, 400);
 			})();
 		}
-	}, [lastMessage, atBottom, waitForImagesLoaded]);
+	}, [messages.length, atBottom, waitForImagesLoaded]);
 
 	const headerId = useId();
 
 	return (
-		<ChatContainer
-			className={active ? "active" : undefined}
-			aria-labelledby={headerId}
-			role="main"
-		>
-			<ConversationHeader>
-				<ConversationHeader.Back onClick={() => navigate("../")} />
-				<AvatarWithPlaceholder
-					as={Avatar}
-					photoUri={activeChat.getPhoto()}
-					placeholderUri={activeChat.getPlaceholder()}
-					displayName={activeChat.getDisplayName()}
-					onClick={() => toggleDetails()}
-					style={{ cursor: "pointer" }}
-					aria-hidden="true"
-				/>
-				<ConversationHeader.Content>
-					{!editChatName ? (
-						<h1
-							onClick={() => toggleDetails()}
-							tabIndex={-1}
-							className="cs-conversation-header__user-name"
-							id={headerId}
-						>
-							{activeChat.getDisplayName()}
-						</h1>
-					) : (
-						<input
-							id={headerId}
-							type="text"
-							defaultValue={activeChat.getDisplayName()}
-							autoFocus={true}
-							onBlur={() => setEditChatName(false)}
-							onKeyPress={(e) => {
-								if (e.key === "Enter") {
-									activeChat.setDisplayName(e.currentTarget.value);
-									setEditChatName(false);
-								}
-							}}
-						/>
-					)}
-					{!editChatName &&
-						activeChat instanceof borogove.Channel &&
-						activeChat.subject() &&
-						!groups.find(
-							(g) => g !== "readUpToMarker" && g.threadId === subjectBoxId,
-						) && (
-							<div className="pinned">
-								<Linkify options={{ defaultProtocol: "https", truncate: 74 }}>
-									{activeChat.subject()}
-								</Linkify>
-							</div>
-						)}
-				</ConversationHeader.Content>
-				<ConversationHeader.Actions>
-					{!isInvite && (
-						<Button
-							title="Edit chat name"
-							icon={<FontAwesomeIcon icon={faPencil} />}
-							onClick={() => setEditChatName(true)}
-						/>
-					)}
-					{!activeChat.isTrusted() && (
-						<AddUserButton
-							title="Trust this chat"
-							onClick={() => {
-								activeChat.setTrusted(true);
-								activeChat.bookmark();
-							}}
-						/>
-					)}
-					{activeChat.callStatus() === borogove.calls.CallStatus.NoCall &&
-						activeChat.canVideoCall() && (
-							<Button
-								title="Start video call"
-								icon={
-									<FontAwesomeIcon
-										icon={faVideo}
-										onClick={() => activeChat.startCall(true, true)}
-									/>
-								}
-							/>
-						)}
-					{activeChat.callStatus() === borogove.calls.CallStatus.NoCall &&
-						activeChat.canAudioCall() && (
-							<Button
-								title="Start audio call"
-								icon={
-									<FontAwesomeIcon
-										icon={faPhone}
-										onClick={() => activeChat.startCall(true, false)}
-									/>
-								}
-							/>
-						)}
-					<Button
-						title="Show chat details"
-						icon={<FontAwesomeIcon icon={faCircleInfo} />}
-						onClick={() => toggleDetails()}
-					/>
-				</ConversationHeader.Actions>
-			</ConversationHeader>
-			<div
-				as={MessageList}
-				className="cs-message-list"
-				ref={messageListContainer}
-				style={{
-					background: theWallpaper
-						? `url(${theWallpaper}) center / cover no-repeat`
-						: "inherit",
-				}}
+		<>
+			<ChatContainer
+				className={active ? "active" : undefined}
+				aria-labelledby={headerId}
+				role="main"
 			>
-				{commandSessions.length > 0 && (
-					<Tabs
-						value={tabIndex}
-						variant="fullWidth"
-						onChange={(e, idx) => setTabIndex(idx)}
-					>
-						<Tab label="Chat" />
-						{commandSessions.map((session, idx) => (
-							<Tab key={idx} label={tabNames[idx]} />
-						))}
-					</Tabs>
-				)}
-				{tabIndex > 0 && (
-					<CommandSession
-						session={commandSessions[tabIndex - 1]}
-						updateSession={updateCommandSession}
-						idx={tabIndex - 1}
+				<ConversationHeader>
+					<ConversationHeader.Back onClick={() => navigate("../")} />
+					<AvatarWithPlaceholder
+						as={Avatar}
+						photoUri={activeChat.getPhoto()}
+						placeholderUri={activeChat.getPlaceholder()}
+						displayName={activeChat.getDisplayName()}
+						onClick={() => toggleDetails()}
+						style={{ cursor: "pointer" }}
+						aria-hidden="true"
 					/>
-				)}
-				<Virtuoso
-					style={{ display: tabIndex === 0 ? "block" : "none" }}
-					aria-label="Chat Messages"
-					key={virtuosoGeneration}
-					ref={messageList}
-					followOutput={true}
-					alignToBottom={true}
-					startReached={onYReachStart}
-					endReached={onYReachEnd}
-					rangeChanged={onMessagesRangeChanged}
-					itemsRendered={onItemsRendered}
-					firstItemIndex={Number.MAX_SAFE_INTEGER - groups.length}
-					initialTopMostItemIndex={{ index: hashIndex || "LAST" }}
-					data={groups}
-					itemContent={(index, g: Group | "readUpToMarker") => {
-						if (g === "readUpToMarker") {
-							return (
-								<Divider
-									key="readUpToMarker"
-									variant="middle"
-									textAlign="center"
-								>
-									New messages
-								</Divider>
-							);
-						} else if (g.threadId === subjectBoxId) {
-							return (
-								<div id="welcome-box">
-									<Linkify
-										as="div"
-										options={{ defaultProtocol: "https", truncate: 74 }}
-									>
-										{g.messages[0].subject()}
+					<ConversationHeader.Content>
+						{!editChatName ? (
+							<h1
+								onClick={() => toggleDetails()}
+								tabIndex={-1}
+								className="cs-conversation-header__user-name"
+								id={headerId}
+							>
+								{activeChat.getDisplayName()}
+							</h1>
+						) : (
+							<input
+								id={headerId}
+								type="text"
+								defaultValue={activeChat.getDisplayName()}
+								autoFocus={true}
+								onBlur={() => setEditChatName(false)}
+								onKeyPress={(e) => {
+									if (e.key === "Enter") {
+										activeChat.setDisplayName(e.currentTarget.value);
+										setEditChatName(false);
+									}
+								}}
+							/>
+						)}
+						{!editChatName &&
+							activeChat instanceof borogove.Channel &&
+							activeChat.subject() &&
+							!groups.find(
+								(g) => g !== "readUpToMarker" && g.threadId === subjectBoxId,
+							) && (
+								<div className="pinned">
+									<Linkify options={{ defaultProtocol: "https", truncate: 74 }}>
+										{activeChat.subject()}
 									</Linkify>
 								</div>
-							);
-						} else {
-							const user = activeChat.getParticipantDetails(g.senderId);
-							return (
-								<MessageGroup
-									className={g.backInTime ? "back-in-time" : ""}
-									direction={g.incoming ? "incoming" : "outgoing"}
-								>
-									{((isGroupChat && g.senderId !== activeChat.chatId) ||
-										(g.senderId !== activeChat.chatId && g.incoming)) && (
-										<AvatarWithPlaceholder
-											as={Avatar}
-											photoUri={user?.photoUri}
-											placeholderUri={user?.placeholderUri}
-											displayName={user?.displayName}
-											onMouseDown={(e) => e.preventDefault()}
-											onClick={() => avatarClick(g)}
-											onKeyPress={(e) => {
-												if (e.key === "Enter" || e.key === " ") {
-													avatarClick(g);
-												}
-											}}
-											tabIndex={0}
-											aria-label={"Open profile for " + user?.displayName}
-										/>
-									)}
-									<MessageGroup.Messages>
-										{g.messages.map((m: borogove.ChatMessage, mIdx) =>
-											m.type === borogove.MessageType.MessageCall ? (
-												<CallMessage key={m.serverId || m.localId} m={m} />
-											) : (
-												<MessageBubble
-													key={m.serverId || m.localId}
-													chat={activeChat}
-													position={
-														g.messages.length === 1
-															? "single"
-															: mIdx >= g.messages.length - 1
-																? "last"
-																: mIdx < 1
-																	? "first"
-																	: "normal"
-													}
-													className={`${isGroupChat && m.senderId === activeChat.chatId ? "system" : ""} ${replyTo === m ? "highlight" : ""}`}
-													client={client}
-													sender={user}
-													parentSender={
-														m.replyToMessage &&
-														activeChat.getParticipantDetails(
-															m.replyToMessage.senderId,
-														)
-													}
-													setSelectedThread={setSelectedThread}
-													m={m}
-												>
-													{m.type !==
-														borogove.MessageType.MessageChannelPrivate && (
-														<MessageMenuInChat
-															as={Message.Header}
-															setReplyTo={setupReply}
-															editMessage={editMessage}
-															setSelectedThread={setSelectedThread}
-															m={m}
-															chat={activeChat}
-														/>
-													)}
-												</MessageBubble>
-											),
-										)}
-									</MessageGroup.Messages>
-								</MessageGroup>
-							);
-						}
-					}}
-				/>
-				{tabIndex === 0 && (
-					<>
-						{getTypingIndicator()}
-						<Button
-							title="Jump to bottom"
-							className={"jump-to-bottom " + (atBottom ? "" : "visible")}
-							{...{ inert: atBottom ? "" : undefined }}
-							icon={
-								<FontAwesomeIcon
-									icon={faAnglesDown}
-									onClick={() => jumpToBottom()}
-								/>
-							}
-						/>
-					</>
-				)}
-				{isInvite && (
-					<div className="invite-approve">
-						{invitedBy && <p>Invited by {invitedBy.displayName}</p>}
-						{(isGroupChat || messageRequests === "strangers") && (
+							)}
+					</ConversationHeader.Content>
+					<ConversationHeader.Actions>
+						{!isInvite && (
 							<Button
-								border
+								title="Edit chat name"
+								icon={<FontAwesomeIcon icon={faPencil} />}
+								onClick={() => setEditChatName(true)}
+							/>
+						)}
+						{!activeChat.isTrusted() && (
+							<AddUserButton
+								title="Trust this chat"
 								onClick={() => {
 									activeChat.setTrusted(true);
 									activeChat.bookmark();
 								}}
-							>
-								{isGroupChat ? "Join" : "Approve"}
-							</Button>
-						)}
-						{messageRequests !== "strangers" && !isGroupChat && (
-							<Button border onClick={() => activeChat.bookmark()}>
-								Accept
-							</Button>
-						)}
-						{isGroupChat && activeChat.uiState === borogove.UiState.Invited && (
-							<Button border onClick={() => activeChat.close()}>
-								Decline
-							</Button>
-						)}
-						<Button border onClick={() => activeChat.block()}>
-							Block{" "}
-							{isGroupChat &&
-								activeChat.uiState === borogove.UiState.Invited &&
-								"Inviter"}
-						</Button>
-						<Button
-							border
-							className="spam"
-							onClick={() => activeChat.block(true, activeChat.lastMessage)}
-						>
-							Report SPAM
-						</Button>
-						<p>
-							{isGroupChat
-								? "Join"
-								: messageRequests === "strangers"
-									? "Approve"
-									: "Accept"}{" "}
-							to continue chatting. If blocked, the contact will not be able to
-							reach you.
-						</p>
-					</div>
-				)}
-			</div>
-
-			{tabIndex === 0 && !isInvite && (
-				<div as={MessageInput} id="message-input-root">
-					{replyTo && (
-						<div className="reply">
-							<span>
-								Replying to{" "}
-								<span className="h-card">
-									{
-										activeChat.getParticipantDetails(replyTo.senderId)
-											?.displayName
-									}
-								</span>
-							</span>
-							<Button
-								onClick={() => {
-									setReplyTo(null);
-									setSelectedThread(null);
-								}}
-								title="Cancel reply"
-								icon={<FontAwesomeIcon icon={faCircleXmark} />}
 							/>
-						</div>
-					)}
-					{(attachmentProgress || attachments.length > 0) && (
-						<div className="attachments">
-							{attachments.map((attachment) => (
-								<img
-									crossOrigin="anonymous"
-									key={attachment.uri}
-									src={attachment.uri}
-									alt={attachment.attachment.name ?? undefined}
-									title="Click to remove"
-									onClick={() => removeAttachment(attachment)}
-								/>
-							))}
-							{attachmentProgress && <CircularProgress />}
-						</div>
-					)}
-					<div className="cs-message-input">
-						<div className="cs-message-input__tools">
-							{activeChat.hasCommands() && (
-								<CommandMenu chat={activeChat} addSession={addCommandSession} />
-							)}
-							{activeChat.canSend() && (
-								<>
-									<Button
-										onClick={() => setSelectedThread(uuidv7())}
-										title="Thread to send this message to, tap to start new"
-										icon={
-											currentThread ? (
-												<img
-													src={borogove.Identicon.svg(currentThread ?? "")}
-													alt="Thread icon"
-													className="svg-inline--fa"
-												/>
-											) : (
-												<SpoolIcon />
-											)
-										}
-									/>
-									<AttachmentButton
-										title="Attach media to message"
-										onClick={handleAttach}
-									/>
-								</>
-							)}
-						</div>
-						{activeChat.canSend() && (
-							<>
-								<Quill
-									aria-label="Compose message"
-									className="cs-message-input__content-editor-wrapper"
-									ref={inputRef}
-									toolbar={richTextToolbar}
-									onTextChange={handleChange}
-									triggerRecentEdit={triggerRecentEdit}
-									enterIsSend={enterIsSend && handleSend}
-									mentionHandler={mentionHandler}
-									attachFiles={attachFiles}
-									placeholder="Send message"
-								/>
-								{!editing && (
-									<div className="cs-message-input__tools">
-										<SendButton
-											title="Send message"
-											onClick={handleSend}
-											disabled={inputEmpty && attachments.length < 1}
-										/>
-									</div>
-								)}
-							</>
 						)}
-					</div>
-					{editing && (
-						<div className="edit-tools">
-							<small>editing</small>
+						{activeChat.callStatus() === borogove.calls.CallStatus.NoCall &&
+							activeChat.canVideoCall() && (
+								<Button
+									title="Start video call"
+									icon={
+										<FontAwesomeIcon
+											icon={faVideo}
+											onClick={() => activeChat.startCall(true, true)}
+										/>
+									}
+								/>
+							)}
+						{activeChat.callStatus() === borogove.calls.CallStatus.NoCall &&
+							activeChat.canAudioCall() && (
+								<Button
+									title="Start audio call"
+									icon={
+										<FontAwesomeIcon
+											icon={faPhone}
+											onClick={() => activeChat.startCall(true, false)}
+										/>
+									}
+								/>
+							)}
+						<Button
+							title="Show chat details"
+							icon={<FontAwesomeIcon icon={faCircleInfo} />}
+							onClick={() => toggleDetails()}
+						/>
+					</ConversationHeader.Actions>
+				</ConversationHeader>
+				<div
+					as={MessageList}
+					className="cs-message-list"
+					ref={messageListContainer}
+					style={{
+						background: wallpaper
+							? `url(${wallpaper}) center / cover no-repeat`
+							: "inherit",
+					}}
+				>
+					{commandSessions.length > 0 && (
+						<Tabs
+							value={tabIndex}
+							variant="fullWidth"
+							onChange={(e, idx) => setTabIndex(idx)}
+						>
+							<Tab label="Chat" />
+							{commandSessions.map((session, idx) => (
+								<Tab key={idx} label={tabNames[idx]} />
+							))}
+						</Tabs>
+					)}
+					{tabIndex > 0 && (
+						<CommandSession
+							session={commandSessions[tabIndex - 1]}
+							updateSession={updateCommandSession}
+							idx={tabIndex - 1}
+						/>
+					)}
+					<Virtuoso
+						style={{ display: tabIndex === 0 ? "block" : "none" }}
+						aria-label="Chat Messages"
+						key={virtuosoGeneration}
+						ref={messageList}
+						followOutput={() => atBottom}
+						alignToBottom={true}
+						startReached={onYReachStart}
+						endReached={onYReachEnd}
+						atBottomThreshold={60}
+						atBottomStateChange={onAtBottomStateChange}
+						itemsRendered={onItemsRendered}
+						firstItemIndex={Math.floor(Number.MAX_SAFE_INTEGER / 2) - groups.length}
+						initialTopMostItemIndex={{ index: hashIndex ?? "LAST" }}
+						data={throttledGroups}
+						itemContent={(index, g: Group | "readUpToMarker") => {
+							if (g === "readUpToMarker") {
+								return (
+									<Divider
+										key="readUpToMarker"
+										variant="middle"
+										textAlign="center"
+									>
+										New messages
+									</Divider>
+								);
+							} else if (g.threadId === subjectBoxId) {
+								return (
+									<div id="welcome-box">
+										<Linkify
+											as="div"
+											options={{ defaultProtocol: "https", truncate: 74 }}
+										>
+											{g.messages[0].subject()}
+										</Linkify>
+									</div>
+								);
+							} else {
+								const user = activeChat.getParticipantDetails(g.senderId);
+								return (
+									<MessageGroup
+										className={g.backInTime ? "back-in-time" : ""}
+										direction={g.incoming ? "incoming" : "outgoing"}
+									>
+										{((isGroupChat && g.senderId !== activeChat.chatId) ||
+											(g.senderId !== activeChat.chatId && g.incoming)) && (
+											<AvatarWithPlaceholder
+												as={Avatar}
+												photoUri={user?.photoUri}
+												placeholderUri={user?.placeholderUri}
+												displayName={user?.displayName}
+												onMouseDown={(e) => e.preventDefault()}
+												onClick={() => avatarClick(g)}
+												onKeyPress={(e) => {
+													if (e.key === "Enter" || e.key === " ") {
+														avatarClick(g);
+													}
+												}}
+												tabIndex={0}
+												aria-label={"Open profile for " + user?.displayName}
+											/>
+										)}
+										<MessageGroup.Messages>
+											{g.messages.map((m: borogove.ChatMessage, mIdx) =>
+												m.type === borogove.MessageType.MessageCall ? (
+													<CallMessage key={m.serverId || m.localId} m={m} />
+												) : (
+													<MessageBubble
+														key={m.serverId || m.localId}
+														chat={activeChat}
+														position={
+															g.messages.length === 1
+																? "single"
+																: mIdx >= g.messages.length - 1
+																	? "last"
+																	: mIdx < 1
+																		? "first"
+																		: "normal"
+														}
+														className={`${isGroupChat && m.senderId === activeChat.chatId ? "system" : ""} ${replyTo === m ? "highlight" : ""}`}
+														client={client}
+														sender={user}
+														parentSender={
+															m.replyToMessage &&
+															activeChat.getParticipantDetails(
+																m.replyToMessage.senderId,
+															)
+														}
+														setSelectedThread={setSelectedThread}
+														m={m}
+													>
+														{m.type !==
+															borogove.MessageType.MessageChannelPrivate && (
+															<MessageMenuInChat
+																as={Message.Header}
+																setReplyTo={setupReply}
+																editMessage={editMessage}
+																setSelectedThread={setSelectedThread}
+																m={m}
+																chat={activeChat}
+															/>
+														)}
+													</MessageBubble>
+												),
+											)}
+										</MessageGroup.Messages>
+									</MessageGroup>
+								);
+							}
+						}}
+					/>
+					{tabIndex === 0 && (
+						<>
+							{getTypingIndicator()}
 							<Button
-								border
-								onClick={() => {
-									setEditing(null);
-									inputRef.current?.setText("");
-									clearAttachments();
-								}}
-							>
-								Cancel
+								title="Jump to bottom"
+								className={"jump-to-bottom " + (atBottom ? "" : "visible")}
+								{...{ inert: atBottom ? "" : undefined }}
+								icon={
+									<FontAwesomeIcon
+										icon={faAnglesDown}
+										onClick={() => jumpToBottom()}
+									/>
+								}
+							/>
+						</>
+					)}
+					{isInvite && (
+						<div className="invite-approve">
+							{invitedBy && <p>Invited by {invitedBy.displayName}</p>}
+							{(isGroupChat || messageRequests === "strangers") && (
+								<Button
+									border
+									onClick={() => {
+										activeChat.setTrusted(true);
+										activeChat.bookmark();
+									}}
+								>
+									{isGroupChat ? "Join" : "Approve"}
+								</Button>
+							)}
+							{messageRequests !== "strangers" && !isGroupChat && (
+								<Button border onClick={() => activeChat.bookmark()}>
+									Accept
+								</Button>
+							)}
+							{isGroupChat &&
+								activeChat.uiState === borogove.UiState.Invited && (
+									<Button border onClick={() => activeChat.close()}>
+										Decline
+									</Button>
+								)}
+							<Button border onClick={() => activeChat.block()}>
+								Block{" "}
+								{isGroupChat &&
+									activeChat.uiState === borogove.UiState.Invited &&
+									"Inviter"}
 							</Button>
 							<Button
 								border
-								onClick={handleSend}
-								disabled={inputEmpty && attachments.length < 1}
+								className="spam"
+								onClick={() => activeChat.block(true, activeChat.lastMessage)}
 							>
-								Save
+								Report SPAM
 							</Button>
+							<p>
+								{isGroupChat
+									? "Join"
+									: messageRequests === "strangers"
+										? "Approve"
+										: "Accept"}{" "}
+								to continue chatting. If blocked, the contact will not be able
+								to reach you.
+							</p>
 						</div>
 					)}
 				</div>
-			)}
-		</ChatContainer>
+
+				{tabIndex === 0 && !isInvite && (
+					<div as={MessageInput} id="message-input-root">
+						{replyTo && (
+							<div className="reply">
+								<span>
+									Replying to{" "}
+									<span className="h-card">
+										{
+											activeChat.getParticipantDetails(replyTo.senderId)
+												?.displayName
+										}
+									</span>
+								</span>
+								<Button
+									onClick={() => {
+										setReplyTo(null);
+										setSelectedThread(null);
+									}}
+									title="Cancel reply"
+									icon={<FontAwesomeIcon icon={faCircleXmark} />}
+								/>
+							</div>
+						)}
+						{(attachmentProgress || attachments.length > 0) && (
+							<div className="attachments">
+								{attachments.map((attachment) => (
+									<img
+										crossOrigin="anonymous"
+										key={attachment.uri}
+										src={attachment.uri}
+										alt={attachment.attachment.name ?? undefined}
+										title="Click to remove"
+										onClick={() => removeAttachment(attachment)}
+									/>
+								))}
+								{attachmentProgress && <CircularProgress />}
+							</div>
+						)}
+						<div className="cs-message-input">
+							<div className="cs-message-input__tools">
+								{activeChat.hasCommands() && (
+									<CommandMenu
+										chat={activeChat}
+										addSession={addCommandSession}
+									/>
+								)}
+								{activeChat.canSend() && (
+									<>
+										<Button
+											onClick={() => setSelectedThread(uuidv7())}
+											title="Thread to send this message to, tap to start new"
+											icon={
+												currentThread ? (
+													<img
+														src={borogove.Identicon.svg(currentThread ?? "")}
+														alt="Thread icon"
+														className="svg-inline--fa"
+													/>
+												) : (
+													<SpoolIcon />
+												)
+											}
+										/>
+										<AttachmentButton
+											title="Attach media to message"
+											onClick={handleAttach}
+										/>
+									</>
+								)}
+							</div>
+							{activeChat.canSend() && (
+								<>
+									<Quill
+										aria-label="Compose message"
+										className="cs-message-input__content-editor-wrapper"
+										ref={inputRef}
+										toolbar={richTextToolbar}
+										onTextChange={handleChange}
+										triggerRecentEdit={triggerRecentEdit}
+										enterIsSend={enterIsSend && handleSend}
+										mentionHandler={mentionHandler}
+										attachFiles={attachFiles}
+										placeholder="Send message"
+									/>
+									{!editing && (
+										<div className="cs-message-input__tools">
+											<SendButton
+												title="Send message"
+												onClick={handleSend}
+												disabled={inputEmpty && attachments.length < 1}
+											/>
+										</div>
+									)}
+								</>
+							)}
+						</div>
+						{editing && (
+							<div className="edit-tools">
+								<small>editing</small>
+								<Button
+									border
+									onClick={() => {
+										setEditing(null);
+										inputRef.current?.setText("");
+										clearAttachments();
+									}}
+								>
+									Cancel
+								</Button>
+								<Button
+									border
+									onClick={handleSend}
+									disabled={inputEmpty && attachments.length < 1}
+								>
+									Save
+								</Button>
+							</div>
+						)}
+					</div>
+				)}
+			</ChatContainer>
+			<Outlet context={{ setWallpaper, ...outletContext }} />;
+		</>
 	);
 };
 
