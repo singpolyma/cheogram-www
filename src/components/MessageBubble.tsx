@@ -185,8 +185,7 @@ export const MessageBubble = ({
 		const html = m.body(senderRef.current).asDOM();
 		DOMPurify.sanitize(formatMention(html, client.displayName()));
 
-		contentRef.current.innerHTML = "";
-		contentRef.current.appendChild(html);
+		contentRef.current.replaceChildren(html);
 
 		if (!parentContentRef.current) return;
 
