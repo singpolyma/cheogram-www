@@ -211,7 +211,6 @@ li.MuiListSubheader-root {
 	flex-direction: column;
 
 	[data-virtuoso-scroller] {
-		margin-bottom: 2em;
 		flex: 1;
 	}
 
@@ -411,7 +410,7 @@ li.MuiListSubheader-root {
 	}
 
 	.cs-typing-indicator {
-		width: 100%;
+		position: static;
 	}
 
 	.jump-to-bottom {
@@ -447,7 +446,7 @@ li.MuiListSubheader-root {
 		margin: 0;
 		padding-left: 0.5em;
 		padding-right: 0.5em;
-		padding-top: 0.5em;
+		padding-bottom: 0.5em;
 
 		* {
 			margin-top: 0;

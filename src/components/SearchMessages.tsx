@@ -1,4 +1,3 @@
-import { useDebounce } from "usehooks-ts";
 import { useNavigate, useOutletContext } from "react-router";
 import { useQueryState } from "nuqs";
 import { useState, useEffect } from "react";
@@ -9,6 +8,7 @@ import {
 	Message,
 	MessageList,
 } from "@chatscope/chat-ui-kit-react";
+import { useDebounce } from "../hooks/use-debounce";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { MessageBubble } from "./MessageBubble";

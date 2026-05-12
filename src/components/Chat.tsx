@@ -20,6 +20,7 @@ import {
 	MutableRefObject,
 	useState,
 	useEffect,
+	useMemo,
 	useRef,
 	useCallback,
 	useContext,
@@ -48,6 +49,7 @@ import {
 	faAnglesDown,
 	faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
+import { useThrottle } from "../hooks/use-throttle";
 
 import SpoolIcon from "../spool.svg?react";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
@@ -133,7 +135,6 @@ export const ChatInner = () => {
 	const [currentThread, setCurrentThread] = useState<string | undefined>();
 	const [editing, setEditing] = useState<borogove.ChatMessage | null>(null);
 	const [replyTo, setReplyTo] = useState<borogove.ChatMessage | null>(null);
-	const [readUpTo, setReadUpTo] = useState<borogove.ChatMessage | null>(null);
 	const [editChatName, setEditChatName] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
 	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
@@ -142,76 +143,88 @@ export const ChatInner = () => {
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef<HTMLDivElement | null>(null);
 	const messageList = useRef<VirtuosoHandle | null>(null);
+	const { messages: initialMessages, readUpTo } = useAsyncValue() as {
+		messages: borogove.ChatMessage[];
+		readUpTo: borogove.ChatMessage;
+	};
 
-	const [messages, setMessages] = useState(
-		useAsyncValue() as borogove.ChatMessage[],
-	);
+	const [messages, setMessages] = useState(initialMessages);
+	const [initialTop, setInitialTop] = useState(initialMessages[0]);
+	const loading = useRef(false);
+	const firstMessage = useRef(messages[0]);
 	const lastMessage = useRef(messages.at(-1));
-	const groups: (Group | "readUpToMarker")[] = messages.reduce(
-		(groups, message, idx, messages) => {
-			const lastGroup = groups.at(-1);
-			const penultimateGroup = groups.at(-2);
-			const lastRealGroup: Group | undefined =
-				lastGroup === "readUpToMarker"
-					? penultimateGroup === "readUpToMarker"
-						? undefined
-						: penultimateGroup
-					: lastGroup;
-			const markerGroup: Array<"readUpToMarker"> =
-				readUpTo && message.canReplace(readUpTo) && idx + 1 < messages.length
-					? ["readUpToMarker"]
-					: [];
-			// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
-			if (
-				lastGroup &&
-				lastGroup !== "readUpToMarker" &&
-				lastGroup.messages.length < 5 &&
-				(message.moderationReason() ||
-					lastGroup.senderId === message.senderId) &&
-				lastGroup.threadId === message.threadId &&
-				lastGroup.type === message.type &&
-				lastGroup.messages[0].moderationReason() ===
-					message.moderationReason() &&
-				Math.abs(
-					new Date(lastGroup.messages[0].timestamp).getTime() -
-						new Date(message.timestamp).getTime(),
-				) < 120000
-			) {
-				return [
-					...groups.slice(0, -1),
-					{
-						...lastGroup,
-						messages: message.moderationReason()
-							? [message]
-							: [...lastGroup.messages, message],
-					},
-					...markerGroup,
-				];
-			} else {
-				return [
-					...groups,
-					{
-						senderId: message.moderationReason()
-							? message.chatId()
-							: message.senderId,
-						threadId: message.threadId,
-						incoming: message.isIncoming(),
-						backInTime:
-							!!lastRealGroup &&
-							new Date(lastRealGroup.messages[0].timestamp).getTime() >
+	const groups: (Group | "readUpToMarker")[] = useMemo(
+		() =>
+			messages.reduce(
+				(groups, message, idx, messages) => {
+					const lastGroup = groups.at(-1);
+					const penultimateGroup = groups.at(-2);
+					const lastRealGroup: Group | undefined =
+						lastGroup === "readUpToMarker"
+							? penultimateGroup === "readUpToMarker"
+								? undefined
+								: penultimateGroup
+							: lastGroup;
+					const markerGroup: Array<"readUpToMarker"> =
+						readUpTo &&
+						message.canReplace(readUpTo) &&
+						idx + 1 < messages.length
+							? ["readUpToMarker"]
+							: [];
+					// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
+					if (
+						lastGroup &&
+						lastGroup !== "readUpToMarker" &&
+						lastGroup.messages.length < 5 &&
+						(message.moderationReason() ||
+							lastGroup.senderId === message.senderId) &&
+						lastGroup.threadId === message.threadId &&
+						lastGroup.type === message.type &&
+						lastGroup.messages[0].moderationReason() ===
+							message.moderationReason() &&
+						Math.abs(
+							new Date(lastGroup.messages[0].timestamp).getTime() -
 								new Date(message.timestamp).getTime(),
-						type: message.type,
-						messages: [message],
-					},
-					...markerGroup,
-				];
-			}
-		},
-		[] as (Group | "readUpToMarker")[],
+						) < 120000
+					) {
+						return [
+							...groups.slice(0, -1),
+							{
+								...lastGroup,
+								messages: message.moderationReason()
+									? [message]
+									: [...lastGroup.messages, message],
+							},
+							...markerGroup,
+						];
+					} else {
+						return [
+							...groups,
+							{
+								senderId: message.moderationReason()
+									? message.chatId()
+									: message.senderId,
+								threadId: message.threadId,
+								incoming: message.isIncoming(),
+								backInTime:
+									!!lastRealGroup &&
+									new Date(lastRealGroup.messages[0].timestamp).getTime() >
+										new Date(message.timestamp).getTime(),
+								type: message.type,
+								messages: [message],
+							},
+							...markerGroup,
+						];
+					}
+				},
+				[] as (Group | "readUpToMarker")[],
+			),
+		[messages, readUpTo],
 	);
+	const throttledGroups = useThrottle(groups, 300);
 
 	const messageGroupIndex = (messageId: string) => {
-		for (const [idx, group] of groups.entries()) {
+		for (const [idx, group] of throttledGroups.entries()) {
 			if (
 				group !== "readUpToMarker" &&
 				group.messages.some((m) => [m.serverId, m.localId].includes(messageId))
@@ -225,9 +238,11 @@ export const ChatInner = () => {
 	const hashIndex = location.hash.startsWith("#message:")
 		? messageGroupIndex(location.hash.slice(9))
 		: null;
+	const initialTopId = initialTop?.serverId ?? initialTop?.localId;
+	const prepended = initialTopId ? (messageGroupIndex(initialTopId) ?? 0) : 0;
 
 	const [atBottom, setAtBottom] = useState(
-		!hashIndex || groups.length - hashIndex < 2,
+		hashIndex === null || groups.length - hashIndex < 2,
 	);
 
 	const isGroupChat =
@@ -257,30 +272,51 @@ export const ChatInner = () => {
 	}, [inputRef]);
 
 	const onYReachStart = async () => {
-		if (messages[0]) {
-			const newMessages = await activeChat.getMessagesBefore(messages[0]);
-			setMessages((prev) => [...newMessages, ...prev]);
+		if (firstMessage.current && !loading.current) {
+			loading.current = true;
+			console.log("XYZZY onYReachStart", firstMessage.current);
+			const newMessages = await activeChat.getMessagesBefore(
+				firstMessage.current,
+			);
+			setMessages((prev) => {
+				const result = [...newMessages, ...prev];
+				firstMessage.current = result[0];
+				lastMessage.current = result.at(-1);
+				return result;
+			});
+			loading.current = false;
 		}
 	};
 
 	const onYReachEnd = async () => {
 		if (
-			!activeChat.lastMessage ||
-			!lastMessage.current?.canReplace(activeChat.lastMessage)
+			!loading.current &&
+			(!activeChat.lastMessage ||
+				!lastMessage.current?.canReplace(activeChat.lastMessage))
 		) {
-			const newMessages = await activeChat.getMessagesAfter(
-				lastMessage.current ?? null,
-			);
+			loading.current = true;
 			console.log(
 				"XYZZY onYReachEnd",
 				activeChat.lastMessage,
 				lastMessage.current,
-				newMessages,
 			);
-			if (newMessages.length < 1) return;
+			const newMessages = await activeChat.getMessagesAfter(
+				lastMessage.current ?? null,
+			);
+			console.log("XYZZY onYReachEnd 2", newMessages);
+			if (newMessages.length < 1) {
+				loading.current = false;
+				return;
+			}
 
-			lastMessage.current = newMessages.at(-1);
-			setMessages((prev) => [...prev, ...newMessages]);
+			setAtBottom(false);
+			setMessages((prev) => {
+				const result = [...prev, ...newMessages];
+				firstMessage.current = result[0];
+				lastMessage.current = result.at(-1);
+				return result;
+			});
+			loading.current = false;
 		}
 	};
 
@@ -321,6 +357,8 @@ export const ChatInner = () => {
 			if (got.length > 0) {
 				// Loading to blank is not super helpful
 				setMessages(got);
+				setInitialTop(got[0]);
+				firstMessage.current = got[0];
 				lastMessage.current = got.at(-1);
 				setAtBottom(false);
 				setVirtuosoGeneration((g) => g + 1);
@@ -334,7 +372,6 @@ export const ChatInner = () => {
 	}, [location]);
 
 	const newActiveConversation = useEffectEvent(async () => {
-		setReadUpTo(await activeChat.readUpTo());
 		setEditing(null);
 		setReplyTo(null);
 
@@ -411,16 +448,20 @@ export const ChatInner = () => {
 				setMessages((messages) => {
 					const updateIdx = messages.findIndex((m) => message.canReplace(m));
 					if (updateIdx > -1) {
-						return [
+						const result = [
 							...messages.slice(0, updateIdx),
 							message,
 							...messages.slice(updateIdx + 1),
 						];
+						firstMessage.current = result[0];
+						lastMessage.current = result.at(-1);
+						return result;
 					}
 
 					if (eventType !== borogove.ChatMessageEvent.DeliveryEvent)
 						return messages;
 
+					firstMessage.current = messages[0] ?? message;
 					lastMessage.current = message;
 					return [...messages, message];
 				});
@@ -601,8 +642,10 @@ export const ChatInner = () => {
 
 		focusInput();
 
+		const inputEmpty = (inputRef.current?.getLength() || 0) < 2;
+		if (inputEmpty && attachments.length < 1) return;
+
 		const body = inputRef.current.getSemanticHTML().replace(/&nbsp;/g, " "); // Quill replaces *every* space with nbsp...
-		if (!body && attachments.length < 1) return;
 
 		const message = replyTo
 			? replyTo.reply()
@@ -982,7 +1025,7 @@ export const ChatInner = () => {
 						atBottomThreshold={60}
 						atBottomStateChange={onAtBottomStateChange}
 						itemsRendered={onItemsRendered}
-						firstItemIndex={Math.floor(Number.MAX_SAFE_INTEGER / 2) - groups.length}
+						firstItemIndex={Math.floor(Number.MAX_SAFE_INTEGER / 2) - prepended}
 						initialTopMostItemIndex={{ index: hashIndex ?? "LAST" }}
 						data={throttledGroups}
 						itemContent={(index, g: Group | "readUpToMarker") => {
@@ -1286,6 +1329,7 @@ export const Chat = () => {
 			? location.hash.slice(9)
 			: null;
 		const chat = activeChat;
+		const readUpTo = await chat.readUpTo();
 		const message =
 			messageId &&
 			(await persistence.getMessage(
@@ -1302,7 +1346,7 @@ export const Chat = () => {
 				message,
 			);
 			const messages = await chat.getMessagesAround(message);
-			if (messages.length > 0) return messages;
+			if (messages.length > 0) return { messages, readUpTo };
 		} else {
 			console.log("LOADING NO JUMP TO, LOAD END");
 		}
@@ -1321,7 +1365,7 @@ export const Chat = () => {
 				);
 			}
 		}
-		return messages;
+		return { messages, readUpTo };
 	};
 
 	return (
