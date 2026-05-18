@@ -59,8 +59,8 @@ import {
 	href,
 	useEffectEvent,
 	useChatExtras,
-	isInvite,
 	useChats,
+	Chat,
 } from "../util";
 
 borogove.Config.relativeHashUri = true;
@@ -86,7 +86,7 @@ export const Chats = () => {
 		"/accounts/:accountId/:subnav/:chatId/details",
 	);
 
-	const chats = useChats(client);
+	const chats = useChats(messageRequests, client);
 	const activeChat = params.chatId
 		? chats.find((c) => c.chatId === params.chatId)
 		: null;
@@ -273,7 +273,7 @@ export const Chats = () => {
 		searchChats();
 	}, [debouncedSearch]);
 
-	const chatFuse = new Fuse<borogove.Chat>(chats, {
+	const chatFuse = new Fuse<Chat>(chats, {
 		useExtendedSearch: true,
 		threshold: 0.4,
 		ignoreDiacritics: true,
@@ -281,12 +281,12 @@ export const Chats = () => {
 			{
 				name: "fn",
 				weight: 2,
-				getFn: (c: borogove.Chat) => c.getDisplayName(),
+				getFn: (c: Chat) => c.getDisplayName(),
 			},
 			"chatId",
 			{
 				name: "tags",
-				getFn: (c: borogove.Chat) => c.getTags(),
+				getFn: (c: Chat) => c.getTags(),
 			},
 		],
 	});
@@ -315,7 +315,7 @@ export const Chats = () => {
 	const filteredChats = chatFilter();
 
 	const [selectContact, setSelectContact] = useState<
-		null | ((chat: borogove.Chat) => void)
+		null | ((chat: Chat) => void)
 	>(null);
 	const [selectContactQ, setSelectContactQ] = useState("");
 	const filteredSelectableContacts = (
@@ -323,24 +323,24 @@ export const Chats = () => {
 	).filter((c) => c instanceof borogove.DirectChat);
 
 	const activeChatIsInvite = activeChat
-		? isInvite(messageRequests, activeChat)
+		? activeChat.__isInvite
 		: false;
 
-	const renderConversations: Array<borogove.Chat | borogove.AvailableChat> = (
+	const renderConversations: Array<Chat | borogove.AvailableChat> = (
 		searchQ && searchQ === availableChats.q
 			? availableChats.chats.filter(
 					(result) => !chats.find((c) => c.chatId === result.chatId),
 				)
-			: ([] as Array<borogove.Chat | borogove.AvailableChat>)
-	).concat(filteredChats.filter((c) => !isInvite(messageRequests, c)));
+			: ([] as Array<Chat | borogove.AvailableChat>)
+	).concat(filteredChats.filter((c) => !c.__isInvite));
 
 	const apps = filteredChats.filter((c) => c.isApp());
-	const invites = filteredChats.filter((c) => isInvite(messageRequests, c));
+	const invites = filteredChats.filter((c) => c.__isInvite);
 
 	const selfChat = chats.find((c) => c.chatId === client.accountId());
 	const tags = new Set(chats.flatMap((c) => c.getTags()));
 	const anyApps = !!chats.find((c) => c.isApp());
-	const anyInvites = !!chats.find((c) => isInvite(messageRequests, c));
+	const anyInvites = !!chats.find((c) => c.__isInvite);
 	const activeInTab = useRef<{ chats?: string; apps?: string }>({});
 	const isMobile = useMediaQuery("(max-width: 576px)");
 	useEffect(() => {

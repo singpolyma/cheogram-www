@@ -173,7 +173,7 @@ export const badScript = (s: string) => {
 	return true;
 };
 
-export const isInvite = (messageRequests: string, c: borogove.Chat) => {
+const isInvite = (messageRequests: string, c: borogove.Chat) => {
 	if (c.uiState === borogove.UiState.Invited) return true;
 	if (messageRequests === "strangers") return !c.isTrusted();
 	if (messageRequests === "spam" && c.lastMessage) {
@@ -183,11 +183,14 @@ export const isInvite = (messageRequests: string, c: borogove.Chat) => {
 	return false;
 };
 
+export type Chat = borogove.Chat & { __isInvite?: boolean };
+
 export const useChats = (
+	messageRequests: string,
 	client: borogove.Client | undefined,
-): borogove.Chat[] => {
+): Chat[] => {
 	const chatProxies = useRef(new WeakMap()).current;
-	const chatsRef = useRef<borogove.Chat[] | null>(client?.getChats() || []);
+	const chatsRef = useRef<Chat[] | null>(client?.getChats() || []);
 
 	useEffect(() => {
 		chatsRef.current = client ? null : [];
@@ -213,7 +216,9 @@ export const useChats = (
 
 			return (chatsRef.current = (client?.getChats() || []).map((chat) => {
 				if (!chatProxies.has(chat)) {
-					chatProxies.set(chat, new Proxy(chat, {}));
+					const c: Chat = new Proxy(chat, {});
+					c.__isInvite = isInvite(messageRequests, c);
+					chatProxies.set(chat, c);
 				}
 				return chatProxies.get(chat);
 			}));

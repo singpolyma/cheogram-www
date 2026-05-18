@@ -22,7 +22,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import { SettingsContext } from "./Settings";
-import { isInvite, useChats } from "../util";
+import { useChats } from "../util";
 
 const keys = ["z", "x", "c", "v", "b", "n"];
 
@@ -34,9 +34,9 @@ export const Accounts = () => {
 	const navigate = useNavigate();
 	const { messageRequests } = useContext(SettingsContext);
 
-	const chats = useChats(account?.client);
+	const chats = useChats(messageRequests, account?.client);
 	const anyApps = !!chats.find((c) => c.isApp());
-	const anyInvites = !!chats.find((c) => isInvite(messageRequests, c));
+	const anyInvites = !!chats.find((c) => c.__isInvite);
 	const isMobile = useMediaQuery("(max-width: 576px)");
 
 	useEffect(() => {
