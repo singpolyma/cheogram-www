@@ -43,7 +43,6 @@ export const Account = () => {
 		logout: (completely: boolean) => void;
 	}>();
 	const selfChat = client.getChat(client.accountId());
-	const self = selfChat?.getParticipantDetails(client.accountId());
 
 	const confirmThenLogout = () => {
 		confirmDialog({
@@ -70,8 +69,8 @@ export const Account = () => {
 
 					<AvatarWithPlaceholder
 						displayName={client.displayName()}
-						placeholderUri={self?.placeholderUri}
-						photoUri={self?.photoUri}
+						placeholderUri={selfChat?.getPlaceholder()}
+						photoUri={selfChat?.getPhoto()}
 					/>
 
 					<div className="status">
@@ -185,22 +184,26 @@ export const Account = () => {
 						</Menu>
 					</div>
 
-					{self && (
-						<AwaitOnce
-							key={client.accountId()}
-							resolve={() => self.profile(client)}
-							fallback={<CircularProgress />}
-						>
-							{(profile) => (
+					<AwaitOnce
+						key={client.accountId()}
+						resolve={async () =>
+							await selfChat
+								?.getMemberDetails([client.accountId()])
+								.then((members) => members[0]?.profile(client))
+						}
+						fallback={<CircularProgress />}
+					>
+						{(profile) =>
+							profile && (
 								<EditableProfile
 									initial={profile}
 									saveProfile={(profile, pub) =>
 										client.setProfile(profile, pub)
 									}
 								/>
-							)}
-						</AwaitOnce>
-					)}
+							)
+						}
+					</AwaitOnce>
 
 					<Button
 						icon={<FontAwesomeIcon icon={faRightFromBracket} />}

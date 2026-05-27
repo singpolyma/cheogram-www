@@ -4,7 +4,7 @@ import { CircularProgress, Dialog } from "@mui/material";
 import { useNavigate, useOutletContext } from "react-router";
 import Linkify from "linkify-react";
 import { useQueryState } from "nuqs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import UnsplashPicker, { InsertIntoApplicationUploader } from "unsplash-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -19,23 +19,18 @@ import { Profile } from "./Profile";
 
 export const ChatDetails = () => {
 	const navigate = useNavigate();
-	const [participantSearchQ, setParticipantSearchQ] =
-		useQueryState("participantQ");
 	const [showChooseBackground, setShowChooseBackground] = useState(false);
 	const {
 		activeChat,
 		client,
-		setPopupParticipant,
+		setPopupMember,
 		selectContact,
 		setWallpaper,
 		persistence,
 	} = useOutletContext<{
 		activeChat: borogove.Chat;
 		client: borogove.Client;
-		setPopupParticipant: (s: {
-			id: string;
-			details: borogove.Participant;
-		}) => void;
+		setPopupMember: (member: borogove.Member) => void;
 		selectContact: (f: (contactChat: borogove.Chat) => void) => void;
 		setWallpaper: (url: string) => void;
 		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
@@ -101,7 +96,7 @@ export const ChatDetails = () => {
 						: "Pin Chat"}
 				</Button>
 				<Button onClick={() => activeChat.close()}>
-					{activeChat.getParticipants().length > 2
+					{activeChat instanceof borogove.Channel
 						? "Leave Chat"
 						: "Archive Chat"}
 				</Button>
@@ -149,7 +144,6 @@ export const ChatDetails = () => {
 						</option>
 					</select>
 				</label>
-
 				{activeChat.isBlocked && (
 					<Button onClick={() => activeChat.unblock(true)}>Unblock</Button>
 				)}
@@ -167,71 +161,20 @@ export const ChatDetails = () => {
 					Set Background
 				</Button>
 
-				{activeChat.getParticipants().length > 2 && (
-					<>
-						<h3>Members</h3>
-						{activeChat.getParticipants().length > 15 && (
-							<Search
-								placeholder="Search by name, ID"
-								value={participantSearchQ || ""}
-								onChange={(q) => setParticipantSearchQ(q || null)}
-								onClearClick={() => setParticipantSearchQ(null)}
-							/>
-						)}
-						<ul className="participants">
-							{activeChat
-								.getParticipants()
-								.sort(
-									new Intl.Collator(undefined, {
-										numeric: true,
-										sensitivity: "base",
-									}).compare,
-								)
-								.map((p) => ({
-									id: p,
-									details: activeChat.getParticipantDetails(p),
-								}))
-								.filter(
-									({ details }) =>
-										!participantSearchQ ||
-										details.displayName.includes(participantSearchQ) ||
-										details.chat?.chatId?.includes(participantSearchQ),
-								)
-								.map(({ id, details }) => (
-									<li key={`participant-${id}`}>
-										<Button
-											onClick={() => setPopupParticipant({ id, details })}
-										>
-											<AvatarWithPlaceholder
-												photoUri={details.photoUri}
-												placeholderUri={details.placeholderUri}
-												size="sm"
-											/>
-											{details.displayName}
-										</Button>
-									</li>
-								))}
-						</ul>
-					</>
-				)}
-				{activeChat.getParticipants().length === 2 && (
-					<>
-						<h3>Profile</h3>
-						{activeChat
-							.getParticipants()
-							.map((p) => activeChat.getParticipantDetails(p))
-							.filter((p) => !p.isSelf)
-							.map((p) => (
-								<AwaitOnce
-									key={activeChat.chatId}
-									resolve={() => p.profile(client)}
-									fallback={<CircularProgress />}
-								>
-									{(profile) => <Profile profile={profile} />}
-								</AwaitOnce>
-							))}
-					</>
-				)}
+				<AwaitOnce
+					key={activeChat.chatId}
+					resolve={() => activeChat.members()}
+					fallback={<CircularProgress />}
+				>
+					{(members) => (
+						<MemberList
+							client={client}
+							setPopupMember={setPopupMember}
+							chat={activeChat}
+							members={members}
+						/>
+					)}
+				</AwaitOnce>
 			</section>
 			<Dialog
 				open={showChooseBackground}
@@ -266,5 +209,87 @@ export const ChatDetails = () => {
 				</div>
 			</Dialog>
 		</Sidebar>
+	);
+};
+
+export const MemberList = ({
+	client,
+	chat,
+	setPopupMember,
+	members: initialMembers,
+}: {
+	client: borogove.Client;
+	chat: borogove.Chat;
+	setPopupMember: (member: borogove.Member) => void;
+	members: borogove.Member[];
+}) => {
+	const [memberSearchQ, setMemberSearchQ] = useQueryState("memberQ");
+	const [members, setMembers] = useState(initialMembers);
+	useEffect(() => {
+		const token = chat.addMembersUpdatedListener((updated) => {
+			setMembers((existing) => {
+				const updates = new Map(updated.map((m) => [m.id, m]));
+
+				const replaced = existing.map((m) => updates.get(m.id) ?? m);
+
+				// Append new items for now instead of re-sorting
+				const haveIds = new Set(existing.map((m) => m.id));
+				const appended = updated.filter((m) => !haveIds.has(m.id));
+
+				return [...replaced, ...appended];
+			});
+		});
+
+		return () => chat.removeEventListener(token);
+	}, [chat]);
+
+	return members.length > 2 ? (
+		<>
+			<h3>Members</h3>
+			{members.length > 15 && (
+				<Search
+					placeholder="Search by name, ID"
+					value={memberSearchQ || ""}
+					onChange={(q) => setMemberSearchQ(q || null)}
+					onClearClick={() => setMemberSearchQ(null)}
+				/>
+			)}
+			<ul className="members">
+				{members
+					.filter(
+						(member) =>
+							!memberSearchQ ||
+							member.displayName.includes(memberSearchQ) ||
+							member.chat?.chatId?.includes(memberSearchQ),
+					)
+					.map((member) => (
+						<li key={`member-${member.id}`}>
+							<Button onClick={() => setPopupMember(member)}>
+								<AvatarWithPlaceholder
+									photoUri={member.photoUri}
+									placeholderUri={member.placeholderUri}
+									size="sm"
+								/>
+								{member.displayName}
+							</Button>
+						</li>
+					))}
+			</ul>
+		</>
+	) : (
+		<>
+			<h3>Profile</h3>
+			{members
+				.filter((p) => !p.isSelf)
+				.map((p) => (
+					<AwaitOnce
+						key={chat.chatId}
+						resolve={() => p.profile(client)}
+						fallback={<CircularProgress />}
+					>
+						{(profile) => <Profile profile={profile} />}
+					</AwaitOnce>
+				))}
+		</>
 	);
 };

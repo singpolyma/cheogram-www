@@ -60,7 +60,12 @@ import { CallMessage } from "./CallMessage";
 import { CommandMenu } from "./CommandMenu";
 import { CommandSession } from "./CommandSession";
 import { SettingsContext } from "./Settings";
-import { useEffectEvent, Attachment, ChatExtras } from "../util";
+import {
+	useEffectEvent,
+	membersForMessages,
+	Attachment,
+	ChatExtras,
+} from "../util";
 
 borogove.Config.relativeHashUri = true;
 DOMPurify.setConfig({
@@ -98,19 +103,13 @@ export const ChatInner = () => {
 		client: borogove.Client;
 		getChatExtras: (id: string) => ChatExtras | undefined;
 		setChatExtras: (id: string, d: Partial<ChatExtras>) => void;
-		setPopupParticipant: (s: {
-			id: string;
-			details: borogove.Participant;
-		}) => void;
+		setPopupMember: (member: borogove.Member) => void;
 		innerChatRef: MutableRefObject<{
-			addMention: (
-				participantId: string,
-				participant: borogove.Participant,
-			) => void;
+			addMention: (member: borogove.Member) => void;
 		}>;
 		isInvite: boolean;
 		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
-		typingUsers: Array<string>;
+		typingMembers: Array<borogove.Member>;
 	}>();
 	const {
 		active,
@@ -118,11 +117,11 @@ export const ChatInner = () => {
 		client,
 		getChatExtras,
 		setChatExtras,
-		setPopupParticipant,
+		setPopupMember,
 		innerChatRef,
 		isInvite,
 		persistence,
-		typingUsers,
+		typingMembers,
 	} = outletContext;
 
 	const [commandSessions, setCommandSessions] = useState<
@@ -143,12 +142,20 @@ export const ChatInner = () => {
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef<HTMLDivElement | null>(null);
 	const messageList = useRef<VirtuosoHandle | null>(null);
-	const { messages: initialMessages, readUpTo } = useAsyncValue() as {
+	const {
+		messages: initialMessages,
+		members: initialMembers,
+		readUpTo,
+		invitedBy,
+	} = useAsyncValue() as {
 		messages: borogove.ChatMessage[];
+		members: Map<string, borogove.Member>;
 		readUpTo: borogove.ChatMessage;
+		invitedBy: borogove.Member | null;
 	};
 
 	const [messages, setMessages] = useState(initialMessages);
+	const [members, setMembers] = useState(initialMembers);
 	const [initialTop, setInitialTop] = useState(initialMessages[0]);
 	const loading = useRef(false);
 	const firstMessage = useRef(messages[0]);
@@ -245,11 +252,6 @@ export const ChatInner = () => {
 		hashIndex === null || groups.length - hashIndex < 2,
 	);
 
-	const isGroupChat =
-		activeChat.getParticipants().length > 2 ||
-		activeChat instanceof borogove.Channel;
-	const invitedBy = activeChat.invitedBy();
-
 	const clearAttachments = () => {
 		for (const attachment of attachments) {
 			URL.revokeObjectURL(attachment.uri);
@@ -278,6 +280,12 @@ export const ChatInner = () => {
 			const newMessages = await activeChat.getMessagesBefore(
 				firstMessage.current,
 			);
+			const newMembers = await membersForMessages(
+				newMessages,
+				(ids) => activeChat.getMemberDetails(ids),
+				(id) => !members.has(id),
+			);
+			setMembers((prev) => new Map([...prev, ...newMembers]));
 			setMessages((prev) => {
 				const result = [...newMessages, ...prev];
 				firstMessage.current = result[0];
@@ -309,6 +317,13 @@ export const ChatInner = () => {
 				return;
 			}
 
+			const newMembers = await membersForMessages(
+				newMessages,
+				(ids) => activeChat.getMemberDetails(ids),
+				(id) => !members.has(id),
+			);
+			setMembers((prev) => new Map([...prev, ...newMembers]));
+
 			setAtBottom(false);
 			setMessages((prev) => {
 				const result = [...prev, ...newMessages];
@@ -327,7 +342,7 @@ export const ChatInner = () => {
 		const senderId = lastMessage.current?.senderId;
 		if (!senderId) return;
 
-		const sender = activeChat.getParticipantDetails(senderId);
+		const sender = members.get(senderId);
 		document.getElementById("chat-messages-aria-live")!.textContent =
 			"New message from " +
 				sender?.displayName +
@@ -355,6 +370,13 @@ export const ChatInner = () => {
 
 			const got = await chat.getMessagesAround(message);
 			if (got.length > 0) {
+				const newMembers = await membersForMessages(
+					got,
+					(ids) => activeChat.getMemberDetails(ids),
+					(id) => !members.has(id),
+				);
+				setMembers((prev) => new Map([...prev, ...newMembers]));
+
 				// Loading to blank is not super helpful
 				setMessages(got);
 				setInitialTop(got[0]);
@@ -370,6 +392,19 @@ export const ChatInner = () => {
 			hashChanged(location.hash.slice(9));
 		}
 	}, [location]);
+
+	useEffect(() => {
+		if (!activeChat) return;
+
+		const token = activeChat.addMembersUpdatedListener((updatedMembers) => {
+			const newMembers: Array<[string, borogove.Member]> = updatedMembers.map(
+				(member) => [member.id, member],
+			);
+			setMembers((existing) => new Map([...existing, ...newMembers]));
+		});
+
+		return () => activeChat.removeEventListener(token);
+	}, [activeChat]);
 
 	const newActiveConversation = useEffectEvent(async () => {
 		setEditing(null);
@@ -440,13 +475,24 @@ export const ChatInner = () => {
 	const onlineEvent = useEffectEvent(() => {
 		onYReachEnd();
 	});
-	useEffect(() => {
-		const messageToken = client.addChatMessageListener(
-			(message: borogove.ChatMessage, eventType: borogove.ChatMessageEvent) => {
-				if (message.chatId() !== activeChat.chatId) return;
+
+	const newMessage = useEffectEvent(
+		(message: borogove.ChatMessage, eventType: borogove.ChatMessageEvent) => {
+			if (message.chatId() !== activeChat.chatId) return;
+
+			(async () => {
+				const newMembers = await membersForMessages(
+					[message],
+					(ids) => activeChat.getMemberDetails(ids),
+					(id) => !members.has(id),
+				);
+				setMembers((prev) => new Map([...prev, ...newMembers]));
 
 				setMessages((messages) => {
 					const updateIdx = messages.findIndex((m) => message.canReplace(m));
+					console.log("XYZZY live message", message, eventType, updateIdx, [
+						...messages,
+					]);
 					if (updateIdx > -1) {
 						const result = [
 							...messages.slice(0, updateIdx),
@@ -465,16 +511,19 @@ export const ChatInner = () => {
 					lastMessage.current = message;
 					return [...messages, message];
 				});
-			},
-		);
+			})();
+		},
+	);
 
+	useEffect(() => {
+		const messageToken = client.addChatMessageListener(newMessage);
 		const onlineToken = client.addStatusOnlineListener(onlineEvent);
 
 		return () => {
 			client.removeEventListener(messageToken);
 			client.removeEventListener(onlineToken);
 		};
-	}, [client, activeChat]);
+	}, [client]);
 
 	const addCommandSession = (
 		name: string,
@@ -523,25 +572,23 @@ export const ChatInner = () => {
 			setSelectedThread(group.messages[0].threadId);
 		}
 
-		setPopupParticipant({
-			id: group.senderId,
-			details: activeChat.getParticipantDetails(group.senderId),
-		});
+		const member = members.get(group.senderId);
+		if (member) setPopupMember(member);
 	};
 
 	const addMention = useCallback(
-		(senderId: string, participant: borogove.Participant) => {
+		(member: borogove.Member) => {
 			if (!inputRef.current) return;
 
 			const mention = inputRef.current.getModule("mention") as Mention;
-			const displayName = participant.displayName;
+			const displayName = member.displayName;
 			const sel = inputRef.current.getSelection();
 			const colonBefore = sel
 				? inputRef.current.getText(sel.index - 2, 2).indexOf(":")
 				: -1;
 			if (inputRef.current.getLength() < 2) {
 				mention.insertItem(
-					{ denotationChar: "@", id: senderId, value: displayName },
+					{ denotationChar: "@", id: member.id, value: displayName },
 					true,
 					{ spaceAfterInsert: false },
 				);
@@ -553,7 +600,7 @@ export const ChatInner = () => {
 				inputRef.current.insertText(sel.index, ", ");
 				inputRef.current.setSelection(sel.index + 2);
 				mention.insertItem(
-					{ denotationChar: "@", id: senderId, value: displayName },
+					{ denotationChar: "@", id: member.id, value: displayName },
 					true,
 					{ spaceAfterInsert: false },
 				);
@@ -562,14 +609,14 @@ export const ChatInner = () => {
 				inputRef.current.insertText(start, ", ");
 				inputRef.current.setSelection(start + 2);
 				mention.insertItem(
-					{ denotationChar: "@", id: senderId, value: displayName },
+					{ denotationChar: "@", id: member.id, value: displayName },
 					true,
 					{ spaceAfterInsert: false },
 				);
 				inputRef.current.setSelection(sel.index + 3);
 			} else {
 				mention.insertItem(
-					{ denotationChar: "@", id: senderId, value: displayName },
+					{ denotationChar: "@", id: member.id, value: displayName },
 					true,
 				);
 			}
@@ -597,37 +644,79 @@ export const ChatInner = () => {
 		updateInputEmpty();
 	};
 
-	const mentionHandler = (
-		searchTerm: string,
-		renderList: (
-			matches: {
-				id: string;
-				value: string;
-				[key: string]: string | undefined;
-			}[],
-		) => void,
-		mentionChar: string,
-	) => {
-		if (!activeChat) return;
+	const membersPromise = useRef<Promise<Fuse<borogove.Member>> | null>(null);
+	const mentionHandler = useCallback(
+		(
+			searchTerm: string,
+			renderList: (
+				matches: {
+					id: string;
+					value: string;
+					[key: string]: string | undefined;
+				}[],
+			) => void,
+			mentionChar: string,
+		) => {
+			if (!activeChat) return;
 
-		const participants = activeChat.getParticipants();
-		const possibleMentions = participants.map((p) => ({
-			id: p,
-			value: activeChat.getParticipantDetails(p).displayName,
-		}));
-		if (mentionChar === "@" && participants.length > 2) {
-			renderList(
-				new Fuse(possibleMentions, {
-					useExtendedSearch: true,
-					keys: ["value"],
-				})
-					.search(searchTerm)
-					.map((x) => x.item),
-			);
-		} else {
-			renderList([]);
-		}
-	};
+			if (!membersPromise.current) {
+				membersPromise.current = activeChat.members().then((members) => {
+					const filtered = members
+						.filter((m) => !m.roles.find((r) => r.id === "outcast"))
+						.map((m: borogove.Member & { __fuseKey?: string }) => {
+							// Fuse penalizes whitespace otherwise
+							m.__fuseKey = m.displayName.replace(/\s+/g, "");
+							return m;
+						});
+					return new Fuse(filtered, {
+						useExtendedSearch: true,
+						threshold: 0.4,
+						keys: ["__fuseKey"],
+						sortFn: (
+							a: { score: number; idx: number },
+							b: { score: number; idx: number },
+						): number => {
+							// sort by match, but only if presence differs
+							if (
+								filtered[a.idx].showPresence === filtered[b.idx].showPresence
+							) {
+								return a.score === b.score
+									? a.idx < b.idx
+										? -1
+										: 1
+									: a.score < b.score
+										? -1
+										: 1;
+							}
+
+							// Otherwise sort by presence, more available higher
+							return (
+								filtered[a.idx].showPresence - filtered[b.idx].showPresence
+							);
+						},
+					});
+				});
+			}
+
+			membersPromise.current.then((fuse) => {
+				if (mentionChar === "@" && fuse.getIndex().size() > 2) {
+					renderList(
+						fuse
+							.search(searchTerm)
+							.map((x) => ({ id: x.item.id, value: x.item.displayName })),
+					);
+				} else {
+					renderList([]);
+				}
+			});
+		},
+		[activeChat],
+	);
+
+	const mentionClose = useCallback(() => {
+		membersPromise.current = null;
+		return true;
+	}, []);
 
 	const triggerRecentEdit = () => {
 		const sentMessage = messages.findLast((m) => !m.isIncoming());
@@ -746,19 +835,13 @@ export const ChatInner = () => {
 	};
 
 	const getTypingIndicator = () => {
-		return typingUsers.map((typingUserId) => {
-			// Check if typing user participates in the conversation
-			const typingUserG = activeChat.getParticipantDetails(typingUserId);
-			if (typingUserG) {
-				return (
-					<TypingIndicator
-						key={`typing-${typingUserId}`}
-						content={`${typingUserG.displayName} is typing`}
-					/>
-				);
-			}
-
-			return null;
+		return typingMembers.map((typingMember) => {
+			return (
+				<TypingIndicator
+					key={`typing-${typingMember.id}`}
+					content={`${typingMember.displayName} is typing`}
+				/>
+			);
 		});
 	};
 
@@ -847,6 +930,14 @@ export const ChatInner = () => {
 			const loaded = await activeChat.getMessagesBefore(null);
 			firstMessage.current = loaded[0];
 			lastMessage.current = loaded.at(-1);
+
+			const newMembers = await membersForMessages(
+				loaded,
+				(ids) => activeChat.getMemberDetails(ids),
+				(id) => !members.has(id),
+			);
+			setMembers((prev) => new Map([...prev, ...newMembers]));
+
 			setMessages(loaded);
 			setInitialTop(loaded[0]);
 			setAtBottom(true);
@@ -1051,13 +1142,13 @@ export const ChatInner = () => {
 									</div>
 								);
 							} else {
-								const user = activeChat.getParticipantDetails(g.senderId);
+								const user = members.get(g.senderId)!;
 								return (
 									<MessageGroup
 										className={g.backInTime ? "back-in-time" : ""}
 										direction={g.incoming ? "incoming" : "outgoing"}
 									>
-										{((isGroupChat && g.senderId !== activeChat.chatId) ||
+										{(g.senderId !== activeChat.chatId ||
 											(g.senderId !== activeChat.chatId && g.incoming)) && (
 											<AvatarWithPlaceholder
 												as={Avatar}
@@ -1092,15 +1183,9 @@ export const ChatInner = () => {
 																		? "first"
 																		: "normal"
 														}
-														className={`${isGroupChat && m.senderId === activeChat.chatId ? "system" : ""} ${replyTo === m ? "highlight" : ""}`}
+														className={`${activeChat instanceof borogove.Channel && m.senderId === activeChat.chatId ? "system" : ""} ${replyTo === m ? "highlight" : ""}`}
 														client={client}
-														sender={user}
-														parentSender={
-															m.replyToMessage &&
-															activeChat.getParticipantDetails(
-																m.replyToMessage.senderId,
-															)
-														}
+														members={members}
 														setSelectedThread={setSelectedThread}
 														m={m}
 													>
@@ -1143,7 +1228,8 @@ export const ChatInner = () => {
 					{isInvite && (
 						<div className="invite-approve">
 							{invitedBy && <p>Invited by {invitedBy.displayName}</p>}
-							{(isGroupChat || messageRequests === "strangers") && (
+							{activeChat instanceof borogove.Channel ||
+							messageRequests === "strangers" ? (
 								<Button
 									border
 									onClick={() => {
@@ -1151,15 +1237,14 @@ export const ChatInner = () => {
 										activeChat.bookmark();
 									}}
 								>
-									{isGroupChat ? "Join" : "Approve"}
+									{activeChat instanceof borogove.Channel ? "Join" : "Approve"}
 								</Button>
-							)}
-							{messageRequests !== "strangers" && !isGroupChat && (
+							) : (
 								<Button border onClick={() => activeChat.bookmark()}>
 									Accept
 								</Button>
 							)}
-							{isGroupChat &&
+							{activeChat instanceof borogove.Channel &&
 								activeChat.uiState === borogove.UiState.Invited && (
 									<Button border onClick={() => activeChat.close()}>
 										Decline
@@ -1167,7 +1252,7 @@ export const ChatInner = () => {
 								)}
 							<Button border onClick={() => activeChat.block()}>
 								Block{" "}
-								{isGroupChat &&
+								{activeChat instanceof borogove.Channel &&
 									activeChat.uiState === borogove.UiState.Invited &&
 									"Inviter"}
 							</Button>
@@ -1179,7 +1264,7 @@ export const ChatInner = () => {
 								Report SPAM
 							</Button>
 							<p>
-								{isGroupChat
+								{activeChat instanceof borogove.Channel
 									? "Join"
 									: messageRequests === "strangers"
 										? "Approve"
@@ -1198,10 +1283,7 @@ export const ChatInner = () => {
 								<span>
 									Replying to{" "}
 									<span className="h-card">
-										{
-											activeChat.getParticipantDetails(replyTo.senderId)
-												?.displayName
-										}
+										{members.get(replyTo.senderId)?.displayName}
 									</span>
 								</span>
 								<Button
@@ -1272,6 +1354,7 @@ export const ChatInner = () => {
 										triggerRecentEdit={triggerRecentEdit}
 										enterIsSend={enterIsSend && handleSend}
 										mentionHandler={mentionHandler}
+										mentionClose={mentionClose}
 										attachFiles={attachFiles}
 										placeholder="Send message"
 									/>
@@ -1312,7 +1395,7 @@ export const ChatInner = () => {
 					</div>
 				)}
 			</ChatContainer>
-			<Outlet context={{ setWallpaper, ...outletContext }} />;
+			<Outlet context={{ setWallpaper, ...outletContext }} />
 		</>
 	);
 };
@@ -1330,6 +1413,7 @@ export const Chat = () => {
 			: null;
 		const chat = activeChat;
 		const readUpTo = await chat.readUpTo();
+		const invitedBy = await chat.invitedBy();
 		const message =
 			messageId &&
 			(await persistence.getMessage(
@@ -1346,12 +1430,23 @@ export const Chat = () => {
 				message,
 			);
 			const messages = await chat.getMessagesAround(message);
-			if (messages.length > 0) return { messages, readUpTo };
+			const members = await membersForMessages(
+				messages,
+				(ids) => chat.getMemberDetails(ids),
+				() => true,
+			);
+			if (messages.length > 0)
+				return { messages, members, readUpTo, invitedBy };
 		} else {
 			console.log("LOADING NO JUMP TO, LOAD END");
 		}
 
 		const messages = await chat.getMessagesBefore(null);
+		const members = await membersForMessages(
+			messages,
+			(ids) => chat.getMemberDetails(ids),
+			() => true,
+		);
 		if (activeChat instanceof borogove.Channel && activeChat.subject()) {
 			if (!(await activeChat.readUpTo())) {
 				messages.push(
@@ -1365,7 +1460,7 @@ export const Chat = () => {
 				);
 			}
 		}
-		return { messages, readUpTo };
+		return { messages, members, readUpTo, invitedBy };
 	};
 
 	return (

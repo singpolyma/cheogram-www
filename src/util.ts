@@ -83,7 +83,7 @@ export const useChatExtras = (accountId: string) => {
 
 export const showNotification = async (
 	accountId: string,
-	chat: borogove.Chat,
+	sender: borogove.Member,
 	message: borogove.ChatMessage,
 ) => {
 	if (!Notification?.permission) return;
@@ -101,10 +101,8 @@ export const showNotification = async (
 		}
 	}
 
-	const participant = chat.getParticipantDetails(message.senderId);
-	const title =
-		"Message from " + (participant?.displayName ?? message.chatId());
-	let icon = participant.photoUri ?? participant.placeholderUri;
+	const title = "Message from " + (sender?.displayName ?? message.chatId());
+	let icon = sender.photoUri ?? sender.placeholderUri;
 	if (!icon.startsWith("data:")) {
 		const response = await fetch(icon);
 		const mime = response.headers.get("Content-Type");
@@ -224,4 +222,41 @@ export const useChats = (
 			}));
 		},
 	);
+};
+
+// Fetches all related members, sender, replyToSender, reaction senders
+export const membersForMessages = async (
+	messages: borogove.ChatMessage[],
+	fetch: (ids: string[]) => Promise<(borogove.Member | null)[]>,
+	filter: (id: string) => boolean,
+) => {
+	const idToMsg = new Map();
+	const ids = [
+		...(new Set(
+			messages
+				.flatMap((m) => {
+					idToMsg.set(m.senderId, m);
+					if (m.replyToMessage)
+						idToMsg.set(m.replyToMessage.senderId, m.replyToMessage);
+					return [m.senderId, m.replyToMessage?.senderId].concat(
+						[...m.reactions.values()].flatMap((rs) =>
+							rs.map((r) => r.senderId),
+						),
+					);
+				})
+				.filter((id) => id && filter(id)),
+		) as Set<string>),
+	];
+	const fetched = await fetch(ids);
+	const result = new Map();
+
+	for (const [index, id] of ids.entries()) {
+		if (fetched[index]) {
+			result.set(id, fetched[index]);
+		} else if (idToMsg.has(id)) {
+			result.set(id, idToMsg.get(id)!.senderMemberStub());
+		}
+	}
+
+	return result;
 };

@@ -88,16 +88,23 @@ const AppInner = () => {
 					return;
 				if (message.versions.length > 0) return; // No notify for edits
 
+				const members = await chat.getMemberDetails(
+					[message.senderId].concat(
+						message.replyToMessage ? [message.replyToMessage.senderId] : [],
+					),
+				);
 				if (
 					!chat.notificationsFiltered() ||
 					(chat.notifyMention() &&
 						message.body().toPlainText().indexOf(client.displayName()) >= 0) ||
-					(chat.notifyReply() &&
-						message.replyToMessage &&
-						chat.getParticipantDetails(message.replyToMessage.senderId)?.isSelf)
+					(chat.notifyReply() && message.replyToMessage && members[1]?.isSelf)
 				) {
 					if (settings.audibleNotifications) new Audio("/message.opus").play();
-					await showNotification(client.accountId(), chat, message);
+					await showNotification(
+						client.accountId(),
+						members[0] ?? message.senderMemberStub(),
+						message,
+					);
 				}
 			})();
 		},

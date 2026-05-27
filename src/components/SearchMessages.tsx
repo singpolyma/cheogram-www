@@ -1,3 +1,4 @@
+import * as borogove from "borogove";
 import { useNavigate, useOutletContext } from "react-router";
 import { useQueryState } from "nuqs";
 import { useState, useEffect } from "react";
@@ -14,9 +15,7 @@ import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { MessageBubble } from "./MessageBubble";
 import { MessageMenuInSearch } from "./MessageMenuInSearch";
 import { Virtuoso } from "react-virtuoso";
-import { useEffectEvent } from "../util";
-
-import * as borogove from "borogove";
+import { useEffectEvent, membersForMessages } from "../util";
 
 export const SearchMessages = () => {
 	const navigate = useNavigate();
@@ -27,19 +26,29 @@ export const SearchMessages = () => {
 	}>();
 	const [searchQ] = useQueryState("q");
 
-	const [searchMessageResults, setSearchMessageResults] = useState<
-		borogove.ChatMessage[]
-	>([]);
+	const [searchMessageResults, setSearchMessageResults] = useState<{
+		messages: borogove.ChatMessage[];
+		members: Map<string, borogove.Member>;
+	}>({ messages: [], members: new Map() });
 	const debouncedSearch = useDebounce(searchQ, 300);
 	const doSearch = useEffectEvent(async () => {
 		if (!searchQ) return;
 
 		// TODO: what about sqlite persistence?
-		setSearchMessageResults(
-			await (
-				persistence as Awaited<ReturnType<typeof borogove.persistence.IDB>>
-			).searchMessages(client.accountId(), null, searchQ),
+		const messages = await (
+			persistence as Awaited<ReturnType<typeof borogove.persistence.IDB>>
+		).searchMessages(client.accountId(), null, searchQ);
+
+		const members = await membersForMessages(
+			messages,
+			(ids) => persistence.getMemberDetails(client.accountId(), null, ids),
+			(id) => !searchMessageResults.members.has(id),
 		);
+
+		setSearchMessageResults({
+			messages,
+			members: new Map([...searchMessageResults.members, ...members]),
+		});
 	});
 	useEffect(() => {
 		doSearch();
@@ -56,31 +65,27 @@ export const SearchMessages = () => {
 					key={searchQ}
 					followOutput={true}
 					alignToBottom={true}
-					data={searchMessageResults}
+					data={searchMessageResults.messages}
 					itemContent={(index, m) => {
 						const chat = client.getChat(m.chatId());
 						if (!chat) return <div />;
 
-						const user = chat?.getParticipantDetails(m.senderId);
+						const sender = searchMessageResults.members.get(m.senderId)!;
 						return (
 							<MessageBubble
 								key={m.serverId || m.localId}
 								chat={chat}
 								position={"single"}
 								client={client}
-								sender={user}
-								parentSender={
-									m.replyToMessage &&
-									chat.getParticipantDetails(m.replyToMessage.senderId)
-								}
+								members={searchMessageResults.members}
 								setSelectedThread={() => {}}
 								m={m}
 							>
 								<AvatarWithPlaceholder
 									as={Avatar}
-									photoUri={user?.photoUri}
-									placeholderUri={user?.placeholderUri}
-									displayName={user?.displayName}
+									photoUri={sender?.photoUri}
+									placeholderUri={sender?.placeholderUri}
+									displayName={sender?.displayName}
 								/>
 
 								<MessageMenuInSearch as={Message.Header} m={m} />

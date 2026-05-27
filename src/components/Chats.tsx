@@ -55,13 +55,7 @@ import { AwaitOnce } from "./AwaitOnce";
 import { confirmDialog } from "./ConfirmDialog";
 import { Profile } from "./Profile";
 import { SettingsContext } from "./Settings";
-import {
-	href,
-	useEffectEvent,
-	useChatExtras,
-	useChats,
-	Chat,
-} from "../util";
+import { href, useEffectEvent, useChatExtras, useChats, Chat } from "../util";
 
 borogove.Config.relativeHashUri = true;
 
@@ -92,24 +86,36 @@ export const Chats = () => {
 		: null;
 
 	const innerChatRef = useRef<{
-		addMention: (id: string, details: borogove.Participant) => void;
+		addMention: (member: borogove.Member) => void;
 	}>({ addMention: () => {} });
 
-	const [typingUsers, setTypingUsers] = useState<Record<string, string[]>>({});
+	const [typingMembers, setTypingMembers] = useState<
+		Record<string, borogove.Member[]>
+	>({});
 	useEffect(() => {
 		const userStateToken = client.addUserStateListener(
-			(userId, chatId, threadId, state) => {
+			(memberId, chatId, threadId, state) => {
 				void threadId;
 
 				if (state === borogove.UserState.Composing) {
-					setTypingUsers((existing) => ({
-						...existing,
-						[chatId]: [...(existing[chatId] || []), userId],
-					}));
+					(async () => {
+						const member =
+							(await client.getChat(chatId)?.getMemberDetails([memberId])) ??
+							[];
+						setTypingMembers((existing) => ({
+							...existing,
+							[chatId]: [
+								...(existing[chatId] || []),
+								...(member[0] ? [member[0]] : []),
+							],
+						}));
+					})();
 				} else {
-					setTypingUsers((existing) => ({
+					setTypingMembers((existing) => ({
 						...existing,
-						[chatId]: (existing[chatId] || []).filter((id) => id !== userId),
+						[chatId]: (existing[chatId] || []).filter(
+							(member) => member.id !== memberId,
+						),
 					}));
 				}
 			},
@@ -175,9 +181,7 @@ export const Chats = () => {
 		null,
 	);
 
-	const [popupParticipant, setPopupParticipant] = useState<
-		{ id: string; details: borogove.Participant } | undefined
-	>();
+	const [popupMember, setPopupMember] = useState<borogove.Member | undefined>();
 	const [scanQRCode, setScanQRCode] = useState(false);
 	const [qrStatus, setQRStatus] = useState("Loading camera...");
 	const qrDecodeTimeout = useRef<number | null>(null);
@@ -243,7 +247,7 @@ export const Chats = () => {
 		if (c.callStatus() === borogove.calls.CallStatus.Ongoing) {
 			info = "📞 " + info;
 		}
-		if ((typingUsers[c.chatId] || []).length > 0) {
+		if ((typingMembers[c.chatId] || []).length > 0) {
 			info = <TypingIndicator content={info} />;
 		}
 
@@ -322,9 +326,7 @@ export const Chats = () => {
 		selectContactQ ? chatFuse.search(selectContactQ).map((r) => r.item) : chats
 	).filter((c) => c instanceof borogove.DirectChat);
 
-	const activeChatIsInvite = activeChat
-		? activeChat.__isInvite
-		: false;
+	const activeChatIsInvite = activeChat ? activeChat.__isInvite : false;
 
 	const renderConversations: Array<Chat | borogove.AvailableChat> = (
 		searchQ && searchQ === availableChats.q
@@ -875,13 +877,15 @@ export const Chats = () => {
 						setChatExtras,
 						selectContact: (f: (contactChat: borogove.Chat) => void) =>
 							setSelectContact(() => f),
-						setPopupParticipant,
+						setPopupMember,
 						innerChatRef,
 						client,
 						status,
 						setStatus,
 						logout,
-						typingUsers: params.chatId ? typingUsers[params.chatId] || [] : [],
+						typingMembers: params.chatId
+							? typingMembers[params.chatId] || []
+							: [],
 					}}
 				/>
 			)}
@@ -948,44 +952,44 @@ export const Chats = () => {
 				</Dialog>
 			)}
 
-			{popupParticipant && (
+			{popupMember && (
 				<Dialog
-					key={popupParticipant.id}
-					open={!!popupParticipant}
+					key={popupMember.id}
+					open={!!popupMember}
 					onClose={() => {
-						setPopupParticipant(undefined);
+						setPopupMember(undefined);
 						setAddRoleAnchorEl(null);
 					}}
 					id="profile-dialog"
 				>
 					<AvatarWithPlaceholder
-						photoUri={popupParticipant.details.photoUri}
-						placeholderUri={popupParticipant.details.placeholderUri}
-						displayName={popupParticipant.details.displayName}
+						photoUri={popupMember.photoUri}
+						placeholderUri={popupMember.placeholderUri}
+						displayName={popupMember.displayName}
 						size="fluid"
 					/>
 
-					{popupParticipant.details.chat && (
+					{popupMember.chat && (
 						<small>
-							<code>{popupParticipant.details.chat.chatId}</code>
+							<code>{popupMember.chat.chatId}</code>
 						</small>
 					)}
 
 					<div>
-						{popupParticipant.details.roles.map((role) => (
+						{popupMember.roles.map((role) => (
 							<span
 								key={role.id}
 								className="p-category"
 								style={{ background: role.color() }}
 							>
 								{role.title}
-								{activeChat?.canRemoveRole(popupParticipant.id, role) && (
+								{activeChat?.canRemoveRole(popupMember, role) && (
 									<Button
 										icon={<FontAwesomeIcon icon={faXmark} />}
 										title="Remove role"
 										onClick={() => {
-											activeChat?.removeRole(popupParticipant.id, role);
-											setPopupParticipant(undefined);
+											activeChat?.removeRole(popupMember, role);
+											setPopupMember(undefined);
 											setAddRoleAnchorEl(null);
 										}}
 									/>
@@ -993,8 +997,7 @@ export const Chats = () => {
 							</span>
 						))}
 
-						{(activeChat?.availableRoles(popupParticipant.id)?.length ?? 0) >
-							0 && (
+						{(activeChat?.availableRoles(popupMember)?.length ?? 0) > 0 && (
 							<>
 								<Button
 									icon={<FontAwesomeIcon icon={faPlus} />}
@@ -1008,27 +1011,26 @@ export const Chats = () => {
 									anchorEl={addRoleAnchorEl}
 									onClose={() => setAddRoleAnchorEl(null)}
 								>
-									{activeChat
-										?.availableRoles(popupParticipant.id)
-										.map((role) => (
-											<MenuItem
-												key={role.id}
-												onClick={() => {
-													activeChat?.addRole(popupParticipant.id, role);
-													setPopupParticipant(undefined);
-													setAddRoleAnchorEl(null);
-												}}
-											>
-												{role.title}
-											</MenuItem>
-										))}
+									{activeChat?.availableRoles(popupMember).map((role) => (
+										<MenuItem
+											key={role.id}
+											onClick={() => {
+												console.log("ADDROLE", activeChat, popupMember, role);
+												activeChat?.addRole(popupMember, role);
+												setPopupMember(undefined);
+												setAddRoleAnchorEl(null);
+											}}
+										>
+											{role.title}
+										</MenuItem>
+									))}
 								</Menu>
 							</>
 						)}
 					</div>
 
 					<AwaitOnce
-						resolve={() => popupParticipant.details.status(client)}
+						resolve={() => popupMember.status(client)}
 						fallback={<div />}
 					>
 						{(status) =>
@@ -1042,7 +1044,7 @@ export const Chats = () => {
 					</AwaitOnce>
 
 					<AwaitOnce
-						resolve={() => popupParticipant.details.profile(client)}
+						resolve={() => popupMember.profile(client)}
 						fallback={<CircularProgress />}
 					>
 						{(profile) => <Profile profile={profile} />}
@@ -1050,11 +1052,8 @@ export const Chats = () => {
 
 					<Button
 						onClick={() => {
-							innerChatRef.current.addMention(
-								popupParticipant.id,
-								popupParticipant.details,
-							);
-							setPopupParticipant(undefined);
+							innerChatRef.current.addMention(popupMember);
+							setPopupMember(undefined);
 							setAddRoleAnchorEl(null);
 						}}
 					>

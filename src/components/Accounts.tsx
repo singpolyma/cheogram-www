@@ -166,9 +166,7 @@ export const Accounts = () => {
 			<nav id="account-nav" aria-label="Account navigation" tabIndex={-1}>
 				{Object.keys(accounts).map((accountId, idx) => {
 					const client = accounts[accountId].client;
-					const user = client
-						.getChat(accountId)
-						?.getParticipantDetails(accountId);
+					const selfChat = client.getChat(accountId);
 					return (
 						<Fragment key={`account-${accountId}`}>
 							<NavLink
@@ -177,8 +175,8 @@ export const Accounts = () => {
 							>
 								<AvatarWithPlaceholder
 									displayName={`Account: ${accountId}`}
-									placeholderUri={user?.placeholderUri}
-									photoUri={user?.photoUri}
+									placeholderUri={selfChat?.getPlaceholder()}
+									photoUri={selfChat?.getPhoto()}
 									status={
 										accounts[accountId].status === "online"
 											? "available"

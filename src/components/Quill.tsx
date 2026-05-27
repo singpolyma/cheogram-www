@@ -31,6 +31,7 @@ export const Quill = forwardRef(
 			toolbar,
 			placeholder,
 			mentionHandler,
+			mentionClose,
 			attachFiles,
 			...rest
 		}: HTMLAttributes<HTMLFormElement> & {
@@ -58,6 +59,7 @@ export const Quill = forwardRef(
 				) => void,
 				mentionChar: string,
 			) => void;
+			mentionClose: () => boolean;
 			attachFiles: (files: File[]) => Promise<void>;
 		},
 		fwdRef,
@@ -68,6 +70,7 @@ export const Quill = forwardRef(
 		const onSelectionChangeRef = useRef(onSelectionChange);
 		const attachFilesRef = useRef(attachFiles);
 		const mentionHandlerRef = useRef(mentionHandler);
+		const mentionCloseRef = useRef(mentionClose);
 		const triggerRecentEditRef = useRef(triggerRecentEdit);
 		const enterIsSendRef = useRef(enterIsSend);
 		const toolbarRef = useRef(toolbar);
@@ -81,6 +84,7 @@ export const Quill = forwardRef(
 			triggerRecentEditRef.current = triggerRecentEdit;
 			enterIsSendRef.current = enterIsSend;
 			mentionHandlerRef.current = mentionHandler;
+			mentionCloseRef.current = mentionClose;
 		});
 
 		useEffect(() => {
@@ -321,6 +325,12 @@ export const Quill = forwardRef(
 							if (mentionChar === ":") return /^[a-zA-Z0-9_)(/$*-]*$/;
 							return null;
 						},
+						renderLoading: () => {
+							const i = document.createElement("i");
+							i.textContent = "Searching...";
+							return i;
+						},
+						onClose: () => mentionCloseRef.current(),
 						source: async function (
 							searchTerm: string,
 							renderList: (lst: unknown[]) => void,

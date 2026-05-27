@@ -125,8 +125,7 @@ const formatMention = (dom: Node, name: string) => {
 export const MessageBubble = ({
 	chat,
 	client,
-	sender,
-	parentSender,
+	members,
 	m,
 	position,
 	setSelectedThread,
@@ -135,8 +134,7 @@ export const MessageBubble = ({
 }: {
 	chat: borogove.Chat;
 	client: borogove.Client;
-	sender: borogove.Participant;
-	parentSender: borogove.Participant | null;
+	members: Map<string, borogove.Member>;
 	m: borogove.ChatMessage;
 	position: "first" | "last" | "single" | "normal";
 	setSelectedThread: (id: string | null) => void;
@@ -150,7 +148,7 @@ export const MessageBubble = ({
 		reaction: borogove.Reaction,
 	) => {
 		const myReaction = (m.reactions.get(reaction.key) || []).find(
-			(r: borogove.Reaction) => chat.getParticipantDetails(r.senderId).isSelf,
+			(r: borogove.Reaction) => members.get(r.senderId)?.isSelf,
 		);
 		if (myReaction) {
 			chat.removeReaction(m, myReaction);
@@ -177,6 +175,7 @@ export const MessageBubble = ({
 		})
 		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
 
+	const sender = members.get(m.senderId);
 	const senderRef = useRef(sender);
 
 	useEffect(() => {
@@ -227,7 +226,7 @@ export const MessageBubble = ({
 								icon={<FontAwesomeIcon icon={faReply} />}
 								onClick={() => navigate(`#message:${parentMessage.serverId}`)}
 							>
-								{parentSender?.displayName}
+								{members.get(parentMessage.senderId)?.displayName}
 							</Button>
 							<blockquote className="u-in-reply-to">
 								<div
@@ -259,8 +258,7 @@ export const MessageBubble = ({
 					<div className="meta">
 						<div
 							className={
-								((chat.getParticipants().length > 2 ||
-									m.senderId !== chat.chatId) &&
+								(m.senderId !== chat.chatId &&
 								["last", "single"].includes(position) &&
 								!m.moderationReason() &&
 								m.isIncoming()
@@ -337,23 +335,20 @@ export const MessageBubble = ({
 							onClick={() =>
 								toggleReaction(
 									m,
-									reactions.find(
-										(r) => chat.getParticipantDetails(r.senderId).isSelf,
-									) || reactions[0],
+									reactions.find((r) => members.get(r.senderId)?.isSelf) ||
+										reactions[0],
 								)
 							}
 							key={key}
 							className={
-								reactions.find(
-									(r) => chat.getParticipantDetails(r.senderId).isSelf,
-								)
+								reactions.find((r) => members.get(r.senderId)?.isSelf)
 									? "reaction mine"
 									: "reaction"
 							}
 							title={reactions
 								.map(
 									(r) =>
-										chat.getParticipantDetails(r.senderId).displayName +
+										members.get(r.senderId)?.displayName +
 										" @ " +
 										shortDateTimeOnlyToday(new Date(r.timestamp)),
 								)
