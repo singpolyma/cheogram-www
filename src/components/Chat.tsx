@@ -904,7 +904,7 @@ export const ChatInner = () => {
 			// The __nuqs__ prevents nuqs from interpreting this
 			try {
 				history.replaceState(null, "__nuqs__", newHash);
-			} catch (e) {}
+			} catch {}
 			scrollTop.current = topId;
 		}
 
