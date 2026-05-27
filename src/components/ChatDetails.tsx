@@ -1,7 +1,7 @@
 import * as borogove from "borogove";
 import { Button, Search, Sidebar } from "@chatscope/chat-ui-kit-react";
 import { CircularProgress, Dialog } from "@mui/material";
-import { useNavigate, useOutletContext } from "react-router";
+import { useNavigate, useSearchParams, useOutletContext } from "react-router";
 import Linkify from "linkify-react";
 import { useQueryState } from "nuqs";
 import { useEffect, useState } from "react";
@@ -16,9 +16,11 @@ import {
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
 import { Profile } from "./Profile";
+import { href } from "../util";
 
 export const ChatDetails = () => {
 	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
 	const [showChooseBackground, setShowChooseBackground] = useState(false);
 	const {
 		activeChat,
@@ -55,7 +57,10 @@ export const ChatDetails = () => {
 		<Sidebar position="right" scrollable={false} className={"active"}>
 			<Button
 				icon={<FontAwesomeIcon icon={faXmark} />}
-				onClick={() => navigate(location.pathname.replace(/\/details$/, ""))}
+				onClick={() => {
+					searchParams.delete("memberQ");
+					navigate(href("..", {}, searchParams));
+				}}
 				style={{ float: "right" }}
 				title="Close sidebar"
 			/>

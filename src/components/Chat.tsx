@@ -12,6 +12,7 @@ import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import {
 	useNavigate,
 	useLocation,
+	useSearchParams,
 	useOutletContext,
 	useAsyncValue,
 	Outlet,
@@ -65,6 +66,7 @@ import {
 	membersForMessages,
 	Attachment,
 	ChatExtras,
+	href,
 } from "../util";
 
 borogove.Config.relativeHashUri = true;
@@ -97,6 +99,7 @@ export const ChatInner = () => {
 		useContext(SettingsContext);
 	const navigate = useNavigate();
 	const location = useLocation();
+	const [searchParams] = useSearchParams();
 	const outletContext = useOutletContext<{
 		active: boolean;
 		activeChat: borogove.Chat;
@@ -630,11 +633,14 @@ export const ChatInner = () => {
 
 	const toggleDetails = useCallback(() => {
 		if (location.pathname.endsWith("/details")) {
-			navigate(location.pathname.replace(/\/details$/, ""));
+			searchParams.delete("memberQ");
+			navigate(
+				href(location.pathname.replace(/\/details$/, ""), {}, searchParams),
+			);
 		} else {
-			navigate("./details");
+			navigate(href("./details", {}, searchParams));
 		}
-	}, [location, navigate]);
+	}, [location, searchParams, navigate]);
 
 	const handleChange = () => {
 		activeChat.typing(
