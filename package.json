@@ -21,7 +21,7 @@
 		"@sqlite.org/sqlite-wasm": "^3.53.0-build1",
 		"@types/react": "<= 18.2.0",
 		"@types/react-dom": "<= 18.2.0",
-		"borogove": "https://gitpkg-singpolyma.vercel.app/snikket-im/snikket-sdk/npm?compiled",
+		"borogove": "^0.0.1",
 		"buffer": "^6.0.3",
 		"dompurify": "^3.0.6",
 		"fuse.js": "^7.3.0",
