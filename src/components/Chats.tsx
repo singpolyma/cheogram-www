@@ -316,7 +316,15 @@ export const Chats = () => {
 			: results;
 	};
 
+	const [searchResultLimit, setSearchResultLimit] = useState(5);
+	const availableChatsForDisplay =
+		searchQ && searchQ === availableChats.q
+			? availableChats.chats.filter(
+					(result) => !chats.find((c) => c.chatId === result.chatId),
+				)
+			: [];
 	const filteredChats = chatFilter();
+	const loadMoreButton = searchResultLimit < availableChatsForDisplay.length;
 
 	const [selectContact, setSelectContact] = useState<
 		null | ((chat: Chat) => void)
@@ -329,11 +337,9 @@ export const Chats = () => {
 	const activeChatIsInvite = activeChat ? activeChat.__isInvite : false;
 
 	const renderConversations: Array<Chat | borogove.AvailableChat> = (
-		searchQ && searchQ === availableChats.q
-			? availableChats.chats.filter(
-					(result) => !chats.find((c) => c.chatId === result.chatId),
-				)
-			: ([] as Array<Chat | borogove.AvailableChat>)
+		availableChatsForDisplay.slice(0, searchResultLimit) as Array<
+			Chat | borogove.AvailableChat
+		>
 	).concat(filteredChats.filter((c) => !c.__isInvite));
 
 	const apps = filteredChats.filter((c) => c.isApp());
@@ -486,7 +492,10 @@ export const Chats = () => {
 							title={"Find or start a chat by " + sources.join(", ")}
 							value={searchQ || ""}
 							onChange={(q) => setSearchQ(q || null)}
-							onClearClick={() => setSearchQ(null)}
+							onClearClick={() => {
+								setSearchQ(null);
+								setSearchResultLimit(5);
+							}}
 							onFocus={(e) =>
 								((e.target as HTMLInputElement).placeholder =
 									sources.join(", "))
@@ -581,8 +590,18 @@ export const Chats = () => {
 									}
 								}
 							}}
-							totalCount={renderConversations.length}
+							totalCount={renderConversations.length + (loadMoreButton ? 1 : 0)}
 							itemContent={(index) => {
+								if (loadMoreButton && index === searchResultLimit) {
+									return (
+										<Button
+											onClick={() => setSearchResultLimit((was) => was + 10)}
+										>
+											Load More Results
+										</Button>
+									);
+								}
+								if (loadMoreButton && index > searchResultLimit) index--;
 								const result = renderConversations[index];
 								if (result instanceof borogove.AvailableChat) {
 									return (
