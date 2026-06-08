@@ -112,8 +112,9 @@ export const showNotification = async (
 			icon = `data:${mime};base64,${base64}`;
 		}
 	}
+	const body = message.body().toPlainText();
 	const options = {
-		body: message.body().toPlainText(),
+		body: !body && message.attachments.length > 0 ? "Media" : body,
 		icon,
 		tag,
 		renotify: true,

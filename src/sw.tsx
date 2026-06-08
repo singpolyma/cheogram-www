@@ -122,7 +122,9 @@ self.addEventListener("push", (event: PushEvent) => {
 					notif.type === borogove.MessageType.MessageCall &&
 					notif.callStatus === "propose"
 						? "From " + notif.chatId
-						: notif.body,
+						: !notif.body && notif.imageUri
+							? "Media"
+							: notif.body,
 				tag: tag,
 				image: notif.imageUri,
 				timestamp: notif.timestamp ? new Date(notif.timestamp).getTime() : null,
