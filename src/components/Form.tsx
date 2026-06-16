@@ -15,7 +15,13 @@ import {
 	MaterialReactTable,
 	useMaterialReactTable,
 } from "material-react-table";
-import { useState, useMemo, useImperativeHandle, forwardRef } from "react";
+import {
+	useId,
+	useState,
+	useMemo,
+	useImperativeHandle,
+	forwardRef,
+} from "react";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 
@@ -90,7 +96,7 @@ const FormField = ({
 		field.value,
 	);
 	const [showPassword, setShowPassword] = useState(false);
-	const [datalistId] = useState("datalist:" + crypto.randomUUID());
+	const datalistId = useId();
 	const step = ["xs:decimal", "xs:double"].includes(field.datatype)
 		? "any"
 		: undefined;
@@ -113,9 +119,9 @@ const FormField = ({
 		);
 	}
 
+	const multiple = field.type === "list-multi";
 	if (["list-single", "list-multi"].includes(field.type) && field.open) {
 		const value = field.value.join("\n");
-		const multiple = field.type === "list-multi";
 		return multiple ? (
 			<>
 				{multiAutocompleteValue.map((value, idx) => (
@@ -169,6 +175,16 @@ const FormField = ({
 	}
 
 	const readOnly = isResult || field.type == "fixed";
+	const selectId = useId();
+	if (multiple) {
+		// Terrible hack: https://github.com/mui/material-ui/issues/48678
+		setTimeout(() => {
+			const el = document.querySelector(
+				`#${CSS.escape(selectId)} ~ input.MuiSelect-nativeInput`,
+			);
+			if (el) el.parentNode?.removeChild(el);
+		}, 200);
+	}
 	return (
 		<>
 			<TextField
@@ -176,14 +192,16 @@ const FormField = ({
 				label={field.label}
 				helperText={field.desc}
 				name={field.name}
-				defaultValue={
-					field.type === "list-multi" ? field.value : field.value.join("\n")
-				}
+				defaultValue={multiple ? field.value : field.value.join("\n")}
 				fullWidth
 				multiline={field.type == "text-multiline" || field.value.length > 1}
 				required={field.required}
 				type={showPassword ? "text" : inputType(field)}
 				select={!readOnly && ["list-single", "list-multi"].includes(field.type)}
+				onChange={(e) => {
+					const value = e.target.value;
+					setMultiAutocompleteValue(Array.isArray(value) ? value : [value]);
+				}}
 				slotProps={{
 					htmlInput: {
 						step,
@@ -196,7 +214,8 @@ const FormField = ({
 						field: field,
 					},
 					select: {
-						multiple: field.type === "list-multi",
+						multiple,
+						id: selectId,
 					},
 					input: {
 						readOnly,
@@ -235,6 +254,10 @@ const FormField = ({
 					))}
 				</datalist>
 			)}
+			{multiple &&
+				multiAutocompleteValue.map((value, idx) => (
+					<input key={idx} name={field.name} type="hidden" value={value} />
+				))}
 		</>
 	);
 };
