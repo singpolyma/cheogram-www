@@ -176,7 +176,9 @@ const FormField = ({
 				label={field.label}
 				helperText={field.desc}
 				name={field.name}
-				defaultValue={field.value.join("\n")}
+				defaultValue={
+					field.type === "list-multi" ? field.value : field.value.join("\n")
+				}
 				fullWidth
 				multiline={field.type == "text-multiline" || field.value.length > 1}
 				required={field.required}
@@ -194,7 +196,7 @@ const FormField = ({
 						field: field,
 					},
 					select: {
-						multiple: field.type == "list-multi",
+						multiple: field.type === "list-multi",
 					},
 					input: {
 						readOnly,
