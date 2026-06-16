@@ -53,6 +53,18 @@ export const Account = () => {
 		});
 	};
 
+	const uploadAvatar = () => {
+		const input = document.createElement("input");
+		input.type = "file";
+		input.multiple = false;
+		input.addEventListener("change", () => {
+			if (!input.files || input.files.length < 1) return; // Nothing selected
+
+			client.setPhoto(input.files[0], true);
+		});
+		input.click();
+	};
+
 	const [statusPopover, setStatusPopover] = useState<HTMLElement | null>(null);
 	const [statusExpireMenu, setStatusExpireMenu] = useState<HTMLElement | null>(
 		null,
@@ -71,6 +83,7 @@ export const Account = () => {
 						displayName={client.displayName()}
 						placeholderUri={selfChat?.getPlaceholder()}
 						photoUri={selfChat?.getPhoto()}
+						onClick={uploadAvatar}
 					/>
 
 					<div className="status">
