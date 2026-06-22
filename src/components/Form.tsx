@@ -97,6 +97,7 @@ const FormField = ({
 	);
 	const [showPassword, setShowPassword] = useState(false);
 	const datalistId = useId();
+	const selectId = useId();
 	const step = ["xs:decimal", "xs:double"].includes(field.datatype)
 		? "any"
 		: undefined;
@@ -175,7 +176,6 @@ const FormField = ({
 	}
 
 	const readOnly = isResult || field.type == "fixed";
-	const selectId = useId();
 	if (multiple) {
 		// Terrible hack: https://github.com/mui/material-ui/issues/48678
 		setTimeout(() => {
