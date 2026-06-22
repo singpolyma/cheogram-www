@@ -51,6 +51,19 @@ export const ChatDetails = () => {
 		}
 	}
 
+	const setChannelPhoto = () => {
+		const input = document.createElement("input");
+		input.type = "file";
+		input.multiple = false;
+		input.addEventListener("change", () => {
+			if (!input.files || input.files.length < 1) return; // Nothing selected
+			if (!(activeChat instanceof borogove.Channel)) return;
+
+			activeChat.setPhoto(input.files[0]);
+		});
+		input.click();
+	};
+
 	if (!activeChat) return <div />;
 
 	return (
@@ -161,6 +174,9 @@ export const ChatDetails = () => {
 					>
 						Report Spam
 					</Button>
+				)}
+				{activeChat instanceof borogove.Channel && activeChat.canSetPhoto() && (
+					<Button onClick={() => setChannelPhoto()}>Set Channel Photo</Button>
 				)}
 				<Button onClick={() => setShowChooseBackground(true)}>
 					Set Background
