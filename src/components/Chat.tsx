@@ -136,6 +136,7 @@ export const ChatInner = () => {
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
 	const [currentThread, setCurrentThread] = useState<string | undefined>();
 	const [editing, setEditing] = useState<borogove.ChatMessage | null>(null);
+	const [requestToSpeakSent, setRequestToSpeakSent] = useState(false);
 	const [replyTo, setReplyTo] = useState<borogove.ChatMessage | null>(null);
 	const [editChatName, setEditChatName] = useState(false);
 	const [editSubject, setEditSubject] = useState(false);
@@ -1376,7 +1377,7 @@ export const ChatInner = () => {
 									</>
 								)}
 							</div>
-							{activeChat.canSend() && (
+							{activeChat.canSend() ? (
 								<>
 									<Quill
 										aria-label="Compose message"
@@ -1401,6 +1402,20 @@ export const ChatInner = () => {
 										</div>
 									)}
 								</>
+							) : (
+								activeChat instanceof borogove.Channel && (
+									<Button
+										style={{ marginLeft: "auto" }}
+										border
+										onClick={() => {
+											activeChat.requestToSend();
+											setRequestToSpeakSent(true);
+										}}
+										disabled={requestToSpeakSent}
+									>
+										{requestToSpeakSent ? "Request Sent" : "Request to Speak"}
+									</Button>
+								)
 							)}
 						</div>
 						{editing && (
