@@ -138,6 +138,7 @@ export const ChatInner = () => {
 	const [editing, setEditing] = useState<borogove.ChatMessage | null>(null);
 	const [replyTo, setReplyTo] = useState<borogove.ChatMessage | null>(null);
 	const [editChatName, setEditChatName] = useState(false);
+	const [editSubject, setEditSubject] = useState(false);
 	const [inputEmpty, setInputEmpty] = useState(true);
 	const [virtuosoGeneration, setVirtuosoGeneration] = useState(0);
 	const [wallpaper, setWallpaper] = useState<string | undefined>();
@@ -1025,16 +1026,39 @@ export const ChatInner = () => {
 						)}
 						{!editChatName &&
 							activeChat instanceof borogove.Channel &&
-							activeChat.subject() &&
-							!groups.find(
-								(g) => g !== "readUpToMarker" && g.threadId === subjectBoxId,
-							) && (
-								<div className="pinned">
-									<Linkify options={{ defaultProtocol: "https", truncate: 74 }}>
-										{activeChat.subject()}
-									</Linkify>
-								</div>
-							)}
+							(editSubject ? (
+								<textarea
+									defaultValue={activeChat.subject()}
+									autoFocus={true}
+									onBlur={() => setEditSubject(false)}
+									rows={activeChat.subject().split(/\n/).length + 1}
+									onKeyPress={(e) => {
+										if (e.key === "Enter" && !e.shiftKey) {
+											activeChat.setSubject(e.currentTarget.value);
+											setEditSubject(false);
+										}
+									}}
+								/>
+							) : (
+								!groups.find(
+									(g) => g !== "readUpToMarker" && g.threadId === subjectBoxId,
+								) && (
+									<div
+										className="pinned"
+										onClick={(e) => {
+											if (e.currentTarget.closest("a")) return;
+											setEditSubject(activeChat.canSetSubject());
+										}}
+									>
+										<Linkify
+											options={{ defaultProtocol: "https", truncate: 74 }}
+										>
+											{activeChat.subject()}
+											{activeChat.canSetSubject() && " 🖉"}
+										</Linkify>
+									</div>
+								)
+							))}
 					</ConversationHeader.Content>
 					<ConversationHeader.Actions>
 						{!isInvite && (
