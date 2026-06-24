@@ -1034,7 +1034,6 @@ export const Chats = () => {
 										<MenuItem
 											key={role.id}
 											onClick={() => {
-												console.log("ADDROLE", activeChat, popupMember, role);
 												activeChat?.addRole(popupMember, role);
 												setPopupMember(undefined);
 												setAddRoleAnchorEl(null);

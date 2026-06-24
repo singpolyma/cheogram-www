@@ -2,7 +2,7 @@ import * as borogove from "borogove";
 import DOMPurify from "dompurify";
 import Fuse from "fuse.js";
 import QuillInner from "quill";
-import { CircularProgress, Divider, Tabs, Tab } from "@mui/material";
+import { CircularProgress, Divider, Tabs, Tab, Badge } from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
@@ -15,10 +15,12 @@ import {
 	useSearchParams,
 	useOutletContext,
 	useAsyncValue,
+	Await,
 	Outlet,
 } from "react-router";
 import {
 	MutableRefObject,
+	Suspense,
 	useState,
 	useEffect,
 	useMemo,
@@ -158,6 +160,14 @@ export const ChatInner = () => {
 		readUpTo: borogove.ChatMessage;
 		invitedBy: borogove.Member | null;
 	};
+
+	const voiceRequests = useMemo(
+		() =>
+			activeChat instanceof borogove.Channel
+				? activeChat.voiceRequests()
+				: Promise.resolve([]),
+		[activeChat],
+	);
 
 	const [messages, setMessages] = useState(initialMessages);
 	const [members, setMembers] = useState(initialMembers);
@@ -1102,11 +1112,33 @@ export const ChatInner = () => {
 									}
 								/>
 							)}
-						<Button
-							title="Show chat details"
-							icon={<FontAwesomeIcon icon={faCircleInfo} />}
-							onClick={() => toggleDetails()}
-						/>
+						<Suspense
+							fallback={
+								<Button
+									title="Show chat details"
+									icon={<FontAwesomeIcon icon={faCircleInfo} />}
+									onClick={() => toggleDetails()}
+								/>
+							}
+						>
+							<Await resolve={voiceRequests}>
+								{(req) => (
+									<Badge
+										className="cs-button"
+										badgeContent={req.length}
+										variant="dot"
+										overlap="circular"
+										color="primary"
+									>
+										<Button
+											title="Show chat details"
+											icon={<FontAwesomeIcon icon={faCircleInfo} />}
+											onClick={() => toggleDetails()}
+										/>
+									</Badge>
+								)}
+							</Await>
+						</Suspense>
 					</ConversationHeader.Actions>
 				</ConversationHeader>
 				<div
@@ -1443,7 +1475,7 @@ export const ChatInner = () => {
 					</div>
 				)}
 			</ChatContainer>
-			<Outlet context={{ setWallpaper, ...outletContext }} />
+			<Outlet context={{ setWallpaper, voiceRequests, ...outletContext }} />
 		</>
 	);
 };

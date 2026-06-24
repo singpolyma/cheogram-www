@@ -818,6 +818,12 @@ div.cs-message__content {
 				&:not(.h-card) {
 					border-bottom: 1px solid #ccc;
 				}
+
+				> .MuiBadge-root > button {
+					padding: 0;
+					margin-top: 0;
+					margin-bottom: 0;
+				}
 			}
 
 			> .MuiCircularProgress-root {
@@ -894,6 +900,25 @@ div.cs-message__content {
 			}
 			.cs-conversation__info {
 				display: none;
+			}
+		}
+	}
+}
+
+#moderation-panel {
+	.MuiPaper-root {
+		padding: 0.5em;
+
+		h1 {
+			margin: 0.5em 0.5em;
+			margin-bottom: 0;
+		}
+		ul,
+		li {
+			padding: 0;
+			list-style-type: none;
+			button:not(:first-of-type):not(:nth-of-type(2)) {
+				padding-left: 0;
 			}
 		}
 	}

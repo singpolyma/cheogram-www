@@ -1,15 +1,26 @@
 import * as borogove from "borogove";
-import { Button, Search, Sidebar } from "@chatscope/chat-ui-kit-react";
-import { CircularProgress, Dialog } from "@mui/material";
-import { useNavigate, useSearchParams, useOutletContext } from "react-router";
+import {
+	AddUserButton,
+	Button,
+	Search,
+	Sidebar,
+} from "@chatscope/chat-ui-kit-react";
+import { Badge, CircularProgress, Dialog } from "@mui/material";
+import {
+	useNavigate,
+	useSearchParams,
+	useOutletContext,
+	Await,
+} from "react-router";
 import Linkify from "linkify-react";
 import { useQueryState } from "nuqs";
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import UnsplashPicker, { InsertIntoApplicationUploader } from "unsplash-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faThumbtack,
 	faThumbtackSlash,
+	faCheck,
 	faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 
@@ -22,6 +33,7 @@ export const ChatDetails = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [showChooseBackground, setShowChooseBackground] = useState(false);
+	const [showModerationPanel, setShowModerationPanel] = useState(false);
 	const {
 		activeChat,
 		client,
@@ -29,6 +41,7 @@ export const ChatDetails = () => {
 		selectContact,
 		setWallpaper,
 		persistence,
+		voiceRequests,
 	} = useOutletContext<{
 		activeChat: borogove.Chat;
 		client: borogove.Client;
@@ -36,6 +49,7 @@ export const ChatDetails = () => {
 		selectContact: (f: (contactChat: borogove.Chat) => void) => void;
 		setWallpaper: (url: string) => void;
 		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
+		voiceRequests: Promise<borogove.Member[]>;
 	}>();
 
 	let activeChatNotifications: "all" | "mute" | "mention" | "reply" = "all";
@@ -178,6 +192,26 @@ export const ChatDetails = () => {
 				{activeChat instanceof borogove.Channel && activeChat.canSetPhoto() && (
 					<Button onClick={() => setChannelPhoto()}>Set Channel Photo</Button>
 				)}
+				<Suspense>
+					<Await resolve={voiceRequests}>
+						{(req) =>
+							req.length > 0 && (
+								<div>
+									<Badge
+										badgeContent={req.length}
+										variant="dot"
+										color="primary"
+									>
+										<Button onClick={() => setShowModerationPanel(true)}>
+											Moderation Panel
+										</Button>
+									</Badge>
+								</div>
+							)
+						}
+					</Await>
+				</Suspense>
+
 				<Button onClick={() => setShowChooseBackground(true)}>
 					Set Background
 				</Button>
@@ -197,6 +231,65 @@ export const ChatDetails = () => {
 					)}
 				</AwaitOnce>
 			</section>
+			{activeChat instanceof borogove.Channel && (
+				<Dialog
+					open={showModerationPanel}
+					onClose={() => setShowModerationPanel(false)}
+					id="moderation-panel"
+				>
+					<Suspense>
+						<Await resolve={voiceRequests}>
+							{(req) => (
+								<>
+									<h1>Voice Requests</h1>
+									<ul>
+										{req.map((member) => {
+											const guestRole = member.roles.find(
+												(r) => r.id === "none",
+											);
+											return (
+												<li key={`member-${member.id}`}>
+													<Button onClick={() => setPopupMember(member)}>
+														<AvatarWithPlaceholder
+															photoUri={member.photoUri}
+															placeholderUri={member.placeholderUri}
+															size="sm"
+														/>
+													</Button>
+													{member.displayName}
+													{guestRole &&
+														activeChat.canRemoveRole(member, guestRole) && (
+															<AddUserButton
+																title="Make member"
+																onClick={() =>
+																	activeChat.removeRole(member, guestRole)
+																}
+															/>
+														)}
+													<Button
+														title="Grant voice"
+														icon={<FontAwesomeIcon icon={faCheck} />}
+														onClick={() =>
+															activeChat.voiceRequestRespond(member, true)
+														}
+													/>
+													<Button
+														title="Deny voice"
+														icon={<FontAwesomeIcon icon={faXmark} />}
+														onClick={() =>
+															activeChat.voiceRequestRespond(member, false)
+														}
+													/>
+												</li>
+											);
+										})}
+									</ul>
+								</>
+							)}
+						</Await>
+					</Suspense>
+				</Dialog>
+			)}
 			<Dialog
 				open={showChooseBackground}
 				onClose={() => setShowChooseBackground(false)}
