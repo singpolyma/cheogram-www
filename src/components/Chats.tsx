@@ -476,6 +476,7 @@ export const Chats = () => {
 					</ConversationHeader.Actions>
 				</ConversationHeader>
 				<AwaitOnce
+					key={client.accountId() + " " + status}
 					resolve={() => client.availableChatSources()}
 					fallback={
 						<Search
