@@ -1509,14 +1509,18 @@ export const Chat = () => {
 				message.serverId,
 				message,
 			);
-			const messages = await chat.getMessagesAround(message);
-			const members = await membersForMessages(
-				messages,
-				(ids) => chat.getMemberDetails(ids),
-				() => true,
-			);
-			if (messages.length > 0)
-				return { messages, members, readUpTo, invitedBy };
+			try {
+				const messages = await chat.getMessagesAround(message);
+				const members = await membersForMessages(
+					messages,
+					(ids) => chat.getMemberDetails(ids),
+					() => true,
+				);
+				if (messages.length > 0)
+					return { messages, members, readUpTo, invitedBy };
+			} catch (e) {
+				console.error("Could not getMessagesAround", e);
+			}
 		} else {
 			console.log("LOADING NO JUMP TO, LOAD END");
 		}
