@@ -28,6 +28,7 @@
 		"linkify-react": "^4.3.2",
 		"material-react-table": "^3.2.1",
 		"nuqs": "^2.7.2",
+		"openpgp": "^6.3.1",
 		"porter2": "^1.0.2",
 		"qr": "^0.5.2",
 		"quill-mention": "^6.1.1",
