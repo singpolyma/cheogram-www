@@ -17,8 +17,12 @@ import { NuqsAdapter } from "nuqs/adapters/react-router/v7";
 import { SearchMessages } from "./components/SearchMessages";
 import { Settings } from "./components/Settings";
 import { ThemeProvider as MuiThemeProvider, createTheme } from "@mui/material";
+import * as libsignal from "@privacyresearch/libsignal-protocol-typescript";
 import "./ext";
 import "~build/console";
+
+// Pass to borogove via global for now
+window.libsignal = libsignal;
 
 const muiTheme = createTheme({
 	cssVariables: { nativeColor: true },

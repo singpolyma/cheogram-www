@@ -9,6 +9,7 @@ import {
 	faCheckDouble,
 	faCircleExclamation,
 	faClock,
+	faLock,
 	faPencil,
 	faReply,
 } from "@fortawesome/free-solid-svg-icons";
@@ -243,9 +244,22 @@ export const MessageBubble = ({
 							</blockquote>
 						</>
 					)}
-					{!m.moderationReason() && (
-						<div className="cs-message__html-content" ref={contentRef} />
-					)}
+					{!m.moderationReason() &&
+						m.encryption?.status !==
+							borogove.EncryptionStatus.DecryptionFailure && (
+							<div className="cs-message__html-content" ref={contentRef} />
+						)}
+					{m.encryption &&
+						m.encryption?.status ===
+							borogove.EncryptionStatus.DecryptionFailure && (
+							<div
+								className="decryption-failure"
+								title={m.encryption.methodName ?? m.encryption.method}
+							>
+								<FontAwesomeIcon icon={faCircleExclamation} />
+								{" " + (m.encryption.reasonText ?? m.encryption.reason)}
+							</div>
+						)}
 					{m.moderationReason() && (
 						<div className="moderated">{m.moderationReason()}</div>
 					)}
@@ -293,6 +307,14 @@ export const MessageBubble = ({
 									className="thread"
 								/>
 							)}
+							{m.encryption &&
+								m.encryption?.status ===
+									borogove.EncryptionStatus.DecryptionSuccess && (
+									<FontAwesomeIcon
+										icon={faLock}
+										title={m.encryption.methodName ?? m.encryption.method}
+									/>
+								)}
 							{!m.isIncoming() &&
 								m.status === borogove.MessageStatus.MessagePending && (
 									<FontAwesomeIcon

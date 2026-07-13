@@ -111,6 +111,16 @@ const AppInner = () => {
 	);
 
 	useEffect(() => {
+		for (const [, account] of Object.entries(accounts)) {
+			account.client.preferE2ee(
+				settings.e2ee === "pfs"
+					? borogove.OutgoingE2EEPreference.OMEMO
+					: borogove.OutgoingE2EEPreference.NoE2EE,
+			);
+		}
+	}, [accounts, settings.e2ee]);
+
+	useEffect(() => {
 		window.accounts = Object.freeze(accounts);
 
 		const tokens = Object.fromEntries(
@@ -217,6 +227,7 @@ const initialP = (async () => {
 				"" + (await persistence.get("config#audibleNotifications")) === "true",
 			messageRequests:
 				(await persistence.get("config#messageRequests")) ?? "spam",
+			e2ee: (await persistence.get("config#e2ee")) ?? "none",
 		},
 	};
 })();

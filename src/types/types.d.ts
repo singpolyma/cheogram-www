@@ -34,6 +34,7 @@ interface ImportMeta {
 interface Window {
 	accounts: Record<string, unknown>;
 	bundle: any;
+	libsignal: any;
 }
 
 declare module "quill-autoformat";
