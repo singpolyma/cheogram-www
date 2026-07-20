@@ -3,7 +3,7 @@ import DOMPurify from "dompurify";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useNavigate } from "react-router";
-import { ReactNode, useRef, useEffect } from "react";
+import { ReactNode, useRef, useEffect, useState } from "react";
 import {
 	faCheck,
 	faCheckDouble,
@@ -33,36 +33,60 @@ const renderReaction = (reaction: borogove.Reaction) => {
 	);
 };
 
-export const attachmentContent = (
-	attachment: borogove.ChatAttachment,
-	size?: string,
-) => {
-	if (attachment?.mime?.indexOf("image/") === 0) {
-		return (
-			<a href={attachment.uris[0]}>
-				<img
-					alt={attachment.name || "attachment"}
+const AttachmentContent = ({
+	client,
+	attachment,
+	size,
+}: {
+	client: borogove.Client;
+	attachment: borogove.ChatAttachment;
+	size?: string;
+}) => {
+	const [uri, setUri] = useState(
+		attachment.cachedAt
+			? attachment.cachedAt
+			: attachment.uris[0]?.startsWith("http")
+				? attachment.uris[0]
+				: null,
+	);
+
+	if (uri) {
+		if (attachment?.mime?.indexOf("image/") === 0) {
+			return (
+				<a href={uri}>
+					<img
+						alt={attachment.name || "attachment"}
+						crossOrigin="anonymous"
+						src={uri}
+						style={{ height: size || "15em", objectFit: "scale-down" }}
+					/>
+				</a>
+			);
+		} else if (attachment?.mime?.indexOf("audio/") === 0) {
+			return <audio crossOrigin="anonymous" src={uri} controls></audio>;
+		} else if (attachment?.mime?.indexOf("video/") === 0) {
+			return (
+				<video
 					crossOrigin="anonymous"
-					src={attachment.uris[0]}
+					src={uri}
 					style={{ height: size || "15em", objectFit: "scale-down" }}
-				/>
-			</a>
-		);
-	} else if (attachment?.mime?.indexOf("audio/") === 0) {
-		return (
-			<audio crossOrigin="anonymous" src={attachment.uris[0]} controls></audio>
-		);
-	} else if (attachment?.mime?.indexOf("video/") === 0) {
-		return (
-			<video
-				crossOrigin="anonymous"
-				src={attachment.uris[0]}
-				style={{ height: size || "15em", objectFit: "scale-down" }}
-				controls
-			></video>
-		);
+					controls
+				></video>
+			);
+		} else {
+			return <a href={uri}>attachment</a>;
+		}
 	} else {
-		return <a href={attachment.uris[0]}>attachment</a>;
+		return (
+			<Button
+				onClick={async () => {
+					const filledIn = await client.fetchAttachment(attachment);
+					setUri(filledIn.cachedAt);
+				}}
+			>
+				Fetch Attachment
+			</Button>
+		);
 	}
 };
 
@@ -236,9 +260,13 @@ export const MessageBubble = ({
 								/>
 								{parentMessage.attachments.length > 0 && (
 									<p>
-										{parentMessage.attachments.map((attachment) =>
-											attachmentContent(attachment),
-										)}
+										{parentMessage.attachments.map((attachment, idx) => (
+											<AttachmentContent
+												key={idx}
+												client={client}
+												attachment={attachment}
+											/>
+										))}
 									</p>
 								)}
 							</blockquote>
@@ -265,7 +293,13 @@ export const MessageBubble = ({
 					)}
 					{m.attachments.length > 0 && (
 						<p>
-							{m.attachments.map((attachment) => attachmentContent(attachment))}
+							{m.attachments.map((attachment, idx) => (
+								<AttachmentContent
+									key={idx}
+									client={client}
+									attachment={attachment}
+								/>
+							))}
 						</p>
 					)}
 					{m.linkMetadata.map((meta) => linkMeta(meta))}
