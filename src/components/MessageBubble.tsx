@@ -35,20 +35,27 @@ const renderReaction = (reaction: borogove.Reaction) => {
 
 const AttachmentContent = ({
 	client,
+	chat,
+	message,
 	attachment,
 	size,
 }: {
 	client: borogove.Client;
+	chat: borogove.Chat;
+	message: borogove.ChatMessage;
 	attachment: borogove.ChatAttachment;
 	size?: string;
 }) => {
-	const [uri, setUri] = useState(
-		attachment.cachedAt
-			? attachment.cachedAt
-			: attachment.uris[0]?.startsWith("http")
-				? attachment.uris[0]
-				: null,
-	);
+	const isPublicChannel = chat instanceof borogove.Channel && !chat.isPrivate();
+	const http = attachment.uris.find((uri) => uri.startsWith("http"));
+	const [uri, setUri] = useState(() => {
+		if (attachment.cachedAt) return attachment.cachedAt;
+		if (http && isPublicChannel && chat.isTrusted()) {
+			const domain = chat.chatId.split(/[@/]/)[1];
+			if (new URL(http).hostname.endsWith(domain)) return http;
+		}
+		return null;
+	});
 
 	if (uri) {
 		if (attachment?.mime?.indexOf("image/") === 0) {
@@ -74,13 +81,16 @@ const AttachmentContent = ({
 				></video>
 			);
 		} else {
-			return <a href={uri}>attachment</a>;
+			return <a href={uri}>{attachment.name || "attachment"}</a>;
 		}
+	} else if (isPublicChannel && http) {
+		// We don't want to store public channel if we can help it
+		return <a href={http}>{attachment.name || "attachment"}</a>;
 	} else {
 		return (
 			<Button
 				onClick={async () => {
-					const filledIn = await client.fetchAttachment(attachment);
+					const filledIn = await message.fetchAttachment(attachment, client);
 					setUri(filledIn.cachedAt);
 				}}
 			>
@@ -264,6 +274,8 @@ export const MessageBubble = ({
 											<AttachmentContent
 												key={idx}
 												client={client}
+												chat={chat}
+												message={m}
 												attachment={attachment}
 											/>
 										))}
@@ -297,6 +309,8 @@ export const MessageBubble = ({
 								<AttachmentContent
 									key={idx}
 									client={client}
+									chat={chat}
+									message={m}
 									attachment={attachment}
 								/>
 							))}

@@ -778,10 +778,12 @@ export const ChatInner = () => {
 	};
 
 	const attachFiles = async (files: File[]) => {
+		const isPublicChat =
+			activeChat instanceof borogove.Channel && !activeChat.isPrivate();
 		setAttachmentProgress(true);
 		await Promise.all(
 			files.map((file) =>
-				client.prepareAttachment(file).then((attachment) => {
+				client.prepareAttachment(file, !isPublicChat).then((attachment) => {
 					if (attachment === null) throw "Attachment failed";
 
 					setAttachments((existing) => [
