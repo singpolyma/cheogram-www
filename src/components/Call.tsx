@@ -124,6 +124,7 @@ const playRingtone = () => {
 const showCallNotification = async (
 	accountId: string,
 	session: borogove.calls.Session,
+	callerDisplayName: string,
 ) => {
 	if (!Notification?.permission) return null;
 
@@ -138,7 +139,7 @@ const showCallNotification = async (
 	}
 	const title = "Incoming Call";
 	const options = {
-		body: "From " + session.get_chatId(),
+		body: "From " + callerDisplayName,
 		tag: tag,
 		vibrate: [50, 100, 50, 100],
 		data: {
@@ -284,6 +285,7 @@ export const Call = ({
 				notificationRef.current = await showCallNotification(
 					callAccountId,
 					call,
+					callChat?.getDisplayName() ?? call.get_chatId(),
 				);
 			})();
 		}
