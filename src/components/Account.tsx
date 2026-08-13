@@ -63,7 +63,8 @@ export const Account = () => {
 		contacts?: boolean;
 		bookmark?: boolean;
 	}>({});
-	const [importer, setImporter] = useState<borogove.Import | null>(null);
+	const importerRef = useRef<borogove.Importer | null>(null);
+	const [importer, setImporter] = useState<borogove.Importer | null>(null);
 	const [importStep, setImportStep] = useState<{
 		step: "start" | "wait" | "confirm";
 		source?: string;
@@ -263,7 +264,7 @@ export const Account = () => {
 					<Button
 						icon={<FontAwesomeIcon icon={faFileImport} />}
 						onClick={() => {
-							const importer = new borogove.Import(client.accountId());
+							const importer = new borogove.Importer(client.accountId());
 
 							importer.onAccount = (account) => {
 								let next!: (value: boolean) => void;
@@ -297,6 +298,7 @@ export const Account = () => {
 							};
 
 							setImportStep({ step: "start" });
+							importerRef.current = importer;
 							setImporter(importer);
 						}}
 					>
@@ -312,14 +314,15 @@ export const Account = () => {
 										id="import-step-form"
 										onSubmit={async (e) => {
 											e.preventDefault();
-											if (!importer) return;
+											const activeImporter = importerRef.current;
+											if (!activeImporter) return;
 
 											setImportStep({ step: "wait" });
 											console.time("import");
 
 											let count = 0;
 											let batch: borogove.ChatMessage[] = [];
-											importer.onMessage = (source, item) => {
+											activeImporter.onMessage = (source, item) => {
 												if (!importSettingsRef.current.archive) return;
 
 												count++;
@@ -370,7 +373,7 @@ export const Account = () => {
 												for await (const chunk of data) {
 													if (importSettingsRef.current.archive === undefined) {
 														for (let i = 0; i < chunk.length; i++) {
-															importer.write(chunk.slice(i, i + 1));
+															activeImporter.write(chunk.slice(i, i + 1));
 															const keepGoing = await importWaitRef.current.p;
 															if (!keepGoing) {
 																setImporter(null);
@@ -378,7 +381,7 @@ export const Account = () => {
 															}
 														}
 													} else {
-														importer.write(chunk);
+														activeImporter.write(chunk);
 													}
 													const keepGoing = await importWaitRef.current.p;
 													if (!keepGoing) {
