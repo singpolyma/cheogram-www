@@ -102,7 +102,14 @@ self.addEventListener("push", (event: PushEvent) => {
 			if (event.data === null) return;
 			const raw = event.data.text();
 			const persistence = await persistencePromise;
-			const notif = borogove.Push.receive(raw, persistence);
+
+			let notif;
+			try {
+				notif = borogove.Push.receive(raw, persistence);
+			} catch (error) {
+				console.error("Failed to parse push notification", error);
+				return;
+			}
 			if (notif === null) return;
 
 			let title = notif.title;
