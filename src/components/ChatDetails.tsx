@@ -28,12 +28,14 @@ import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
 import { Profile } from "./Profile";
 import { href } from "../util";
+import { ChannelTagsDialog } from "./ChannelTagsDialog";
 
 export const ChatDetails = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [showChooseBackground, setShowChooseBackground] = useState(false);
 	const [showModerationPanel, setShowModerationPanel] = useState(false);
+	const [showTagsDialog, setShowTagsDialog] = useState(false);
 	const {
 		activeChat,
 		client,
@@ -192,6 +194,7 @@ export const ChatDetails = () => {
 				{activeChat instanceof borogove.Channel && activeChat.canSetPhoto() && (
 					<Button onClick={() => setChannelPhoto()}>Set Channel Photo</Button>
 				)}
+				<Button onClick={() => setShowTagsDialog(true)}>Set Tags</Button>
 				<Suspense>
 					<Await resolve={voiceRequests}>
 						{(req) =>
@@ -322,6 +325,16 @@ export const ChatDetails = () => {
 					/>
 				</div>
 			</Dialog>
+			<ChannelTagsDialog
+				open={showTagsDialog}
+				client={client}
+				initialTags={activeChat.getTags()}
+				onClose={() => setShowTagsDialog(false)}
+				onSave={(tags) => {
+					activeChat.setTags(tags);
+					activeChat.bookmark();
+				}}
+			/>
 		</Sidebar>
 	);
 };
