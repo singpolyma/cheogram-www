@@ -94,27 +94,19 @@ export const Chats = () => {
 	>({});
 	useEffect(() => {
 		const userStateToken = client.addUserStateListener(
-			(memberId, chatId, threadId, state) => {
+			(member, chatId, threadId, state) => {
 				void threadId;
 
 				if (state === borogove.UserState.Composing) {
-					(async () => {
-						const member =
-							(await client.getChat(chatId)?.getMemberDetails([memberId])) ??
-							[];
-						setTypingMembers((existing) => ({
-							...existing,
-							[chatId]: [
-								...(existing[chatId] || []),
-								...(member[0] ? [member[0]] : []),
-							],
-						}));
-					})();
+					setTypingMembers((existing) => ({
+						...existing,
+						[chatId]: [...(existing[chatId] || []), ...[member]],
+					}));
 				} else {
 					setTypingMembers((existing) => ({
 						...existing,
 						[chatId]: (existing[chatId] || []).filter(
-							(member) => member.id !== memberId,
+							(m) => m.id !== member.id,
 						),
 					}));
 				}
