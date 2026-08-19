@@ -100,7 +100,10 @@ export const Chats = () => {
 				if (state === borogove.UserState.Composing) {
 					setTypingMembers((existing) => ({
 						...existing,
-						[chatId]: [...(existing[chatId] || []), ...[member]],
+						[chatId]: [
+							...(existing[chatId] || []).filter((m) => m.id !== member.id),
+							...[member],
+						],
 					}));
 				} else {
 					setTypingMembers((existing) => ({
