@@ -18,7 +18,7 @@ const newTags = (existing: string[], possibleNew: string) => {
 	}
 
 	return [...existing, trimmed];
-}
+};
 
 export const ChannelTagsDialog = ({
 	open,
@@ -40,7 +40,7 @@ export const ChannelTagsDialog = ({
 	];
 
 	const commitInput = () => {
-		setTags((existing) => newTags(existing, inputValue))
+		setTags((existing) => newTags(existing, inputValue));
 		setInputValue("");
 	};
 
