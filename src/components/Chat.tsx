@@ -2,7 +2,14 @@ import * as borogove from "borogove";
 import DOMPurify from "dompurify";
 import Fuse from "fuse.js";
 import QuillInner from "quill";
-import { CircularProgress, Divider, Tabs, Tab, Badge } from "@mui/material";
+import {
+	Alert,
+	CircularProgress,
+	Divider,
+	Tabs,
+	Tab,
+	Badge,
+} from "@mui/material";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
@@ -85,6 +92,32 @@ linkify.registerCustomProtocol("bitcoincash", true);
 linkify.registerCustomProtocol("monero", true);
 linkify.registerCustomProtocol("ethereum", true);
 
+const attachmentErrorMessage = (error: unknown) => {
+	if (!(error instanceof borogove.AttachmentUploadError)) {
+		return "Could not upload attachment. Check your connection and try again later.";
+	}
+
+	switch (error.code) {
+		case borogove.AttachmentUploadErrorCode.NoService:
+			return "The server has not advertised an HTTP upload service, so attachments are unavailable.";
+		case borogove.AttachmentUploadErrorCode.AllServicesFailed:
+			return "The server's HTTP upload services could not accept this attachment.";
+		case borogove.AttachmentUploadErrorCode.InvalidSlot:
+			return "The server returned an invalid upload slot.";
+		case borogove.AttachmentUploadErrorCode.HttpFailure:
+			return `The server rejected the attachment upload${error.statusCode ? ` (HTTP ${error.statusCode})` : ""}.`;
+		case borogove.AttachmentUploadErrorCode.NetworkFailure:
+			return "The attachment upload could not reach the server.";
+		default:
+			return unknownAttachmentErrorCode(error.code);
+	}
+};
+
+const unknownAttachmentErrorCode = (code: never): string => {
+	console.error("Unknown attachment upload error code", code);
+	return "Could not upload attachment. Check your connection and try again later.";
+};
+
 const subjectBoxId = uuidv7();
 
 type Group = {
@@ -136,6 +169,7 @@ export const ChatInner = () => {
 	const [tabIndex, setTabIndex] = useState(0);
 	const [attachments, setAttachments] = useState<Attachment[]>([]);
 	const [attachmentProgress, setAttachmentProgress] = useState(false);
+	const [attachmentError, setAttachmentError] = useState<string | null>(null);
 	const [currentThread, setCurrentThread] = useState<string | undefined>();
 	const [editing, setEditing] = useState<borogove.ChatMessage | null>(null);
 	const [requestToSpeakSent, setRequestToSpeakSent] = useState(false);
@@ -780,20 +814,27 @@ export const ChatInner = () => {
 	const attachFiles = async (files: File[]) => {
 		const isPublicChat =
 			activeChat instanceof borogove.Channel && !activeChat.isPrivate();
+		setAttachmentError(null);
 		setAttachmentProgress(true);
-		await Promise.all(
-			files.map((file) =>
-				client.prepareAttachment(file, !isPublicChat).then((attachment) => {
-					if (attachment === null) throw "Attachment failed";
+		try {
+			await Promise.all(
+				files.map((file) =>
+					client.prepareAttachment(file, !isPublicChat).then((attachment) => {
+						if (attachment === null) throw new Error("Attachment failed");
 
-					setAttachments((existing) => [
-						...existing,
-						{ attachment, uri: URL.createObjectURL(file) },
-					]);
-				}),
-			),
-		);
-		setAttachmentProgress(false);
+						setAttachments((existing) => [
+							...existing,
+							{ attachment, uri: URL.createObjectURL(file) },
+						]);
+					}),
+				),
+			);
+		} catch (error) {
+			console.error("Attachment upload failed", error);
+			setAttachmentError(attachmentErrorMessage(error));
+		} finally {
+			setAttachmentProgress(false);
+		}
 	};
 
 	const handleAttach = () => {
@@ -1363,6 +1404,11 @@ export const ChatInner = () => {
 									icon={<FontAwesomeIcon icon={faCircleXmark} />}
 								/>
 							</div>
+						)}
+						{attachmentError && (
+							<Alert severity="error" onClose={() => setAttachmentError(null)}>
+								{attachmentError}
+							</Alert>
 						)}
 						{(attachmentProgress || attachments.length > 0) && (
 							<div className="attachments">
