@@ -27,7 +27,6 @@ export default defineConfig(({ mode }) => {
 			VitePWA({
 				srcDir: "src",
 				strategies: "injectManifest",
-				injectManifest: {},
 				manifestFilename: "manifest.json",
 				manifest: {
 					short_name: env.VITE_APP_TITLE,
@@ -102,7 +101,16 @@ export default defineConfig(({ mode }) => {
 							"@mui/material",
 							"@sqlite.org/sqlite-wasm",
 							"@xmpp/client",
+							"@sentry/browser",
 							"material-react-table",
+						],
+						composer: [
+							"emoji-mart",
+							"@emoji-mart/react",
+							"@emoji-mart/data",
+							"quill",
+							"quill-mention",
+							"quill-delta",
 						],
 						borogove: ["borogove"],
 					},
