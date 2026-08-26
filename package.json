@@ -54,7 +54,8 @@
 		"readable-stream": "3.6.2"
 	},
 	"scripts": {
-		"build": "prettier -c src ; tsc -b && vite build"
+		"build": "prettier -c src && npm test && tsc -b && vite build",
+		"test": "vitest run --reporter=dot"
 	},
 	"browserslist": {
 		"production": [
@@ -88,6 +89,7 @@
 		"vite-plugin-compression2": "^2.2.1",
 		"vite-plugin-eslint": "^1.8.1",
 		"vite-plugin-pwa": "^1.0.3",
-		"vite-plugin-sri-gen": "^1.2.2"
+		"vite-plugin-sri-gen": "^1.2.2",
+		"vitest": "^4.1.11"
 	}
 }

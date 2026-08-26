@@ -60,6 +60,7 @@ import {
 	faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
 import { useThrottle } from "../hooks/use-throttle";
+import { typingIndicatorText } from "./typing";
 
 import SpoolIcon from "../spool.svg?react";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
@@ -896,14 +897,12 @@ export const ChatInner = () => {
 	};
 
 	const getTypingIndicator = () => {
-		return typingMembers.map((typingMember) => {
-			return (
-				<TypingIndicator
-					key={`typing-${typingMember.id}`}
-					content={`${typingMember.displayName} is typing`}
-				/>
-			);
-		});
+		const typingText = typingIndicatorText(
+			typingMembers.map((m) => m.displayName),
+		);
+		if (!typingText) return null;
+
+		return <TypingIndicator content={typingText} />;
 	};
 
 	const waitForImagesLoaded = useCallback(() => {
