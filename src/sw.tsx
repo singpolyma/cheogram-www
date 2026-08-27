@@ -131,11 +131,9 @@ self.addEventListener("push", (event: PushEvent) => {
 					notif.type === borogove.MessageType.MessageChannel ||
 					notif.type === borogove.MessageType.MessageChannelPrivate;
 				const [sender] = isChannel
-					? await persistence.getMemberDetails(
-							notif.accountId,
-							null,
-							[notif.senderId],
-						)
+					? await persistence.getMemberDetails(notif.accountId, null, [
+							notif.senderId,
+						])
 					: [null];
 				if (sender) {
 					senderName = sender.displayName;
