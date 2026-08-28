@@ -1156,11 +1156,19 @@ export const ChatInner = () => {
 							)}
 						<Suspense
 							fallback={
-								<Button
-									title="Show chat details"
-									icon={<FontAwesomeIcon icon={faCircleInfo} />}
-									onClick={() => toggleDetails()}
-								/>
+								<Badge
+									className="cs-button"
+									badgeContent={0}
+									variant="dot"
+									overlap="circular"
+									color="primary"
+								>
+									<Button
+										title="Show chat details"
+										icon={<FontAwesomeIcon icon={faCircleInfo} />}
+										onClick={() => toggleDetails()}
+									/>
+								</Badge>
 							}
 						>
 							<Await resolve={voiceRequests}>
