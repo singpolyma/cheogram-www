@@ -3,7 +3,7 @@ import DOMPurify from "dompurify";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useNavigate } from "react-router";
-import { ReactNode, useRef, useEffect, useState } from "react";
+import { ReactNode, useRef, useLayoutEffect, useState } from "react";
 import {
 	faCheck,
 	faCheckDouble,
@@ -213,7 +213,7 @@ export const MessageBubble = ({
 	const sender = members.get(m.senderId);
 	const senderRef = useRef(sender);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (!contentRef.current) return;
 
 		const html = m.body(senderRef.current).asDOM();
