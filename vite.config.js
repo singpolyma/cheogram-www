@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from "node:url";
 import Info from "unplugin-info/vite";
 import eslint from "vite-plugin-eslint";
 import react from "@vitejs/plugin-react";
@@ -74,6 +75,8 @@ export default defineConfig(({ mode }) => {
 				},
 			}),
 			sri({
+				importMapIntegrity: false,
+				preloadDynamicChunks: true,
 				crossorigin: "anonymous",
 			}),
 			compression(),
@@ -81,7 +84,9 @@ export default defineConfig(({ mode }) => {
 		resolve: {
 			alias: {
 				// https://github.com/xmppjs/xmpp.js/issues/1093
-				"node:dns": "./src/dns-stub.js",
+				"node:dns": fileURLToPath(
+					new URL("./src/dns-stub.js", import.meta.url),
+				),
 			},
 		},
 		build: {
@@ -89,30 +94,28 @@ export default defineConfig(({ mode }) => {
 			outDir: "build",
 			sourcemap: true,
 			target: "es2022",
-			rollupOptions: {
+
+			rolldownOptions: {
 				output: {
-					manualChunks: {
-						vendor: [
-							"react",
-							"react-dom",
-							"react-router",
-							"react-virtuoso",
-							"dompurify",
-							"@mui/material",
-							"@sqlite.org/sqlite-wasm",
-							"@xmpp/client",
-							"@sentry/browser",
-							"material-react-table",
+					codeSplitting: {
+						groups: [
+							{
+								name: "composer",
+								test: /node_modules\/(emoji-mart|@emoji-mart|@emotion|quill)/,
+							},
+							{
+								name: "framework",
+								test: /node_modules\/(react|mui|material|@sentry|dompurify)/,
+							},
+							{
+								name: "borogove",
+								test: /node_modules\/borogove/,
+							},
+							{
+								name: "vendor",
+								test: /node_modules/,
+							},
 						],
-						composer: [
-							"emoji-mart",
-							"@emoji-mart/react",
-							"@emoji-mart/data",
-							"quill",
-							"quill-mention",
-							"quill-delta",
-						],
-						borogove: ["borogove"],
 					},
 				},
 			},
