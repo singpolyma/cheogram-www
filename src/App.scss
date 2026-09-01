@@ -1404,18 +1404,15 @@ section.cs-message {
 		flex-shrink: 0;
 	}
 
-	a.u-url[href^="https://www.patreon.com/c/"]::before
-	{
+	a.u-url[href^="https://www.patreon.com/c/"]::before {
 		mask-image: url(@fortawesome/fontawesome-free/svgs/brands/patreon.svg);
 	}
 
-	a.u-url[href^="https://patreon.com/c/"]::before
-	{
+	a.u-url[href^="https://patreon.com/c/"]::before {
 		mask-image: url(@fortawesome/fontawesome-free/svgs/brands/patreon.svg);
 	}
 
-	a.u-url[href^="https://liberapay.com/"]::before
-	{
+	a.u-url[href^="https://liberapay.com/"]::before {
 		mask-image: url(/public/liberapay.svg);
 	}
 
