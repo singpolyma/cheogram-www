@@ -140,6 +140,16 @@ li.MuiListSubheader-root {
 	display: flex;
 	padding-bottom: env(safe-area-inset-bottom, 0px);
 
+	main {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+
+		> .MuiAlert-filled {
+			border-radius: 0;
+		}
+	}
+
 	> section {
 		margin: 0 auto;
 	}
@@ -1014,6 +1024,22 @@ div.cs-message__content {
 				opacity: 0.5;
 			}
 		}
+	}
+}
+
+#reauth-form {
+	text-align: center;
+	min-width: 20em;
+
+	.cs-avatar {
+		width: 5em;
+		height: 5em;
+		margin: 1em auto;
+	}
+
+	code {
+		display: block;
+		margin-bottom: 1em;
 	}
 }
 

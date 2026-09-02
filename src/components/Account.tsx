@@ -45,15 +45,12 @@ const timeInFuture = (seconds: number) => {
 };
 
 export const Account = () => {
-	const { active, persistence, client, status, setStatus, logout } =
-		useOutletContext<{
-			active: boolean;
-			persistence: borogove.Persistence;
-			client: borogove.Client;
-			status: string;
-			setStatus: (status: string) => void;
-			logout: (completely: boolean) => void;
-		}>();
+	const { active, persistence, client, logout } = useOutletContext<{
+		active: boolean;
+		persistence: borogove.Persistence;
+		client: borogove.Client;
+		logout: (completely: boolean) => void;
+	}>();
 	const importWaitRef = useRef<{
 		p: Promise<boolean>;
 		next: (v: boolean) => void;
@@ -246,20 +243,6 @@ export const Account = () => {
 							)
 						}
 					</AwaitOnce>
-
-					{status === "auth" && (
-						<form
-							onSubmit={(e) => {
-								e.preventDefault();
-								client.usePassword(e.currentTarget.password.value);
-								setStatus("connecting");
-							}}
-						>
-							Please enter your password again:
-							<input type="password" name="password" />
-							<button>Login</button>
-						</form>
-					)}
 
 					<Button
 						icon={<FontAwesomeIcon icon={faFileImport} />}
