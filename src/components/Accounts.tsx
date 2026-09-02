@@ -1,3 +1,4 @@
+import * as borogove from "borogove";
 import {
 	NavLink,
 	Navigate,
@@ -10,7 +11,16 @@ import {
 import { Fragment, useContext, useEffect, useState } from "react";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
-import { CircularProgress, useMediaQuery } from "@mui/material";
+import {
+	Alert,
+	Button,
+	CircularProgress,
+	Dialog,
+	DialogActions,
+	DialogContent,
+	TextField,
+	useMediaQuery,
+} from "@mui/material";
 import AppsIcon from "@mui/icons-material/AppsRounded";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -65,6 +75,8 @@ export const Accounts = () => {
 		};
 	}, [account]);
 
+	const [reauth, setReauth] = useState<borogove.Client | undefined>(undefined);
+	const reauthSelfChat = reauth && reauth.getChat(reauth.accountId());
 	const [accountsUnread, setAccountsUnread] = useState<Record<string, number>>(
 		{},
 	);
@@ -232,22 +244,80 @@ export const Accounts = () => {
 					<FontAwesomeIcon icon={faCircleInfo} />
 				</NavLink>
 			</nav>
-			{params.accountId &&
-			accountsUnread[params.accountId] === undefined &&
-			account?.status !== "auth" ? (
-				<CircularProgress />
-			) : (
-				<Outlet
-					context={{
-						persistence,
-						setSettings,
-						client: account?.client,
-						status: account?.status,
-						setStatus,
-						logout,
-					}}
-				/>
-			)}
+			<main>
+				{account?.status === "auth" && (
+					<>
+						<Alert
+							severity="error"
+							variant="filled"
+							action={
+								<Button
+									onClick={() => setReauth(account?.client)}
+									color="inherit"
+									size="small"
+								>
+									Fix
+								</Button>
+							}
+						>
+							Authentication failed
+						</Alert>
+						<Dialog
+							open={!!reauth}
+							onClose={() => {
+								setReauth(undefined);
+							}}
+						>
+							<DialogContent>
+								<form
+									id="reauth-form"
+									onSubmit={(e) => {
+										e.preventDefault();
+										reauth?.usePassword(e.currentTarget.password.value);
+										setStatus("connecting");
+										setReauth(undefined);
+									}}
+								>
+									<AvatarWithPlaceholder
+										displayName={reauth?.displayName()}
+										placeholderUri={reauthSelfChat?.getPlaceholder()}
+										photoUri={reauthSelfChat?.getPhoto()}
+									/>
+									<code>{reauth?.accountId()}</code>
+									<TextField
+										label="Please enter your password again"
+										name="password"
+										required={true}
+										fullWidth={true}
+										type="password"
+									/>
+								</form>
+								<DialogActions>
+									<Button type="submit" form="reauth-form">
+										Login
+									</Button>
+								</DialogActions>
+							</DialogContent>
+						</Dialog>
+					</>
+				)}
+				{params.accountId &&
+				accountsUnread[params.accountId] === undefined &&
+				account?.status !== "auth" ? (
+					<CircularProgress />
+				) : (
+					<Outlet
+						context={{
+							persistence,
+							setSettings,
+							client: account?.client,
+							status: account?.status,
+							setStatus,
+							logout,
+						}}
+					/>
+				)}
+			</main>
 		</>
 	);
 };
