@@ -8,6 +8,7 @@ import {
 	useNavigate,
 } from "react-router";
 import { Fragment, useContext, useEffect, useState } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { CircularProgress, useMediaQuery } from "@mui/material";
@@ -23,8 +24,6 @@ import {
 
 import { SettingsContext } from "./Settings";
 import { useChats } from "../util";
-
-const keys = ["z", "x", "c", "v", "b", "n"];
 
 export const Accounts = () => {
 	const { accounts, setAccounts, persistence, setSettings } =
@@ -157,6 +156,58 @@ export const Accounts = () => {
 		});
 	};
 
+	const moveAccount = (offset: number) => {
+		const ids = Object.keys(accounts);
+		const current = ids.findIndex((a) => a === params.accountId);
+		const target = ids[current + offset];
+
+		if (target) {
+			navigate(href("/accounts/:accountId", { accountId: target }));
+		}
+	};
+
+	useHotkeys(["Mod+Left", "Mod+Up"], () => moveAccount(-1), {
+		preventDefault: true,
+		enableOnContentEditable: true,
+		enableOnFormTags: true,
+		description: "Previous account",
+	});
+
+	useHotkeys(["Mod+Right", "Mod+Down"], () => moveAccount(1), {
+		preventDefault: true,
+		enableOnContentEditable: true,
+		enableOnFormTags: true,
+		description: "Next account",
+	});
+
+	useHotkeys(
+		[
+			"Mod+Shift+1",
+			"Mod+Shift+2",
+			"Mod+Shift+3",
+			"Mod+Shift+4",
+			"Mod+Shift+5",
+			"Mod+Shift+6",
+			"Mod+Shift+7",
+			"Mod+Shift+8",
+			"Mod+Shift+9",
+		],
+		(e, handler) => {
+			const accountId =
+				Object.keys(accounts)[parseInt(handler.keys?.[0] ?? "1", 10) - 1];
+			if (accountId) {
+				navigate(href("/accounts/:accountId", { accountId }));
+			}
+		},
+		{
+			preventDefault: true,
+			enableOnContentEditable: true,
+			enableOnFormTags: true,
+			description: "Jump to account",
+		},
+		[accounts],
+	);
+
 	if (!account?.client && params.accountId) {
 		return <Navigate to="/" />;
 	}
@@ -164,15 +215,12 @@ export const Accounts = () => {
 	return (
 		<>
 			<nav id="account-nav" aria-label="Account navigation" tabIndex={-1}>
-				{Object.keys(accounts).map((accountId, idx) => {
+				{Object.keys(accounts).map((accountId) => {
 					const client = accounts[accountId].client;
 					const selfChat = client.getChat(accountId);
 					return (
 						<Fragment key={`account-${accountId}`}>
-							<NavLink
-								to={href("/accounts/:accountId", { accountId })}
-								accessKey={keys[idx]}
-							>
+							<NavLink to={href("/accounts/:accountId", { accountId })}>
 								<AvatarWithPlaceholder
 									displayName={`Account: ${accountId}`}
 									placeholderUri={selfChat?.getPlaceholder()}

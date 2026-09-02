@@ -3,6 +3,7 @@ import { Paper } from "@mui/material";
 import Draggable from "react-draggable";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { useHotkeys } from "react-hotkeys-hook";
 import { Button } from "@chatscope/chat-ui-kit-react";
 import Dialpad from "@mui/icons-material/Dialpad";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -335,6 +336,30 @@ export const Call = ({
 		call?.dtmf()?.insertDTMF(digit, 500);
 	};
 
+	useHotkeys(
+		["Mod+.", "Call"],
+		() => call?.accept(),
+		{
+			preventDefault: true,
+			enableOnContentEditable: true,
+			enableOnFormTags: true,
+			description: "Join call",
+		},
+		[call],
+	);
+
+	useHotkeys(
+		["Mod+Comma", "EndCall"],
+		() => call?.hangup(),
+		{
+			preventDefault: true,
+			enableOnContentEditable: true,
+			enableOnFormTags: true,
+			description: "Hangup call",
+		},
+		[call],
+	);
+
 	return (
 		<>
 			{call?.audioTracks()?.map((track) => (
@@ -489,7 +514,6 @@ export const Call = ({
 							<Button
 								icon={<FontAwesomeIcon icon={faPhone} />}
 								onClick={() => call.hangup()}
-								accessKey=","
 								style={{
 									background: "red",
 									borderRadius: "100%",
@@ -559,7 +583,6 @@ export const Call = ({
 
 								<Button
 									onClick={() => call.hangup()}
-									accessKey=","
 									style={{
 										background: "red",
 										borderRadius: "10em",
@@ -620,7 +643,6 @@ export const Call = ({
 									<Button
 										border
 										onClick={() => call.accept()}
-										accessKey="."
 										style={{
 											borderRadius: "10em",
 											padding: "0.5em 2em",
@@ -630,7 +652,6 @@ export const Call = ({
 									</Button>
 									<Button
 										onClick={() => call.hangup()}
-										accessKey=","
 										style={{
 											background: "red",
 											borderRadius: "10em",

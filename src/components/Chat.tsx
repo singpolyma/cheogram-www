@@ -15,6 +15,7 @@ import { Mention } from "quill-mention";
 import { Quill } from "./Quill";
 import * as linkify from "linkifyjs";
 import Linkify from "linkify-react";
+import { useHotkeys } from "react-hotkeys-hook";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import {
 	useNavigate,
@@ -1032,6 +1033,52 @@ export const ChatInner = () => {
 		}
 	}, [messages.length, atBottom, waitForImagesLoaded]);
 
+	const pgUpRef = useHotkeys(
+		"PageUp",
+		() => {
+			messageList.current?.scrollBy({
+				top: window.innerHeight * -0.75,
+				behavior: "smooth",
+			});
+		},
+		{ preventDefault: true, enableOnContentEditable: true },
+	);
+
+	const pgDownRef = useHotkeys(
+		"PageDown",
+		() => {
+			messageList.current?.scrollBy({
+				top: window.innerHeight * 0.75,
+				behavior: "smooth",
+			});
+		},
+		{ preventDefault: true, enableOnContentEditable: true },
+	);
+
+	const inputHotkeyRef = (r: HTMLDivElement | null) => {
+		pgUpRef(r);
+		pgDownRef(r);
+	};
+
+	useHotkeys(
+		"Semicolon", // : wouldn't work for some reason...
+		() => focusInput(),
+		{ preventDefault: true, useKey: true, description: "Jump to compose box" },
+		[focusInput],
+	);
+
+	useHotkeys(
+		"Mod+i",
+		() => toggleDetails(),
+		{
+			preventDefault: true,
+			enableOnContentEditable: true,
+			enableOnFormTags: true,
+			description: "Toggle chat details",
+		},
+		[toggleDetails],
+	);
+
 	const headerId = useId();
 
 	return (
@@ -1432,7 +1479,7 @@ export const ChatInner = () => {
 								{attachmentProgress && <CircularProgress />}
 							</div>
 						)}
-						<div className="cs-message-input">
+						<div className="cs-message-input" ref={inputHotkeyRef}>
 							<div className="cs-message-input__tools">
 								{activeChat.hasCommands() && (
 									<CommandMenu
