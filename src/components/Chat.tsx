@@ -184,6 +184,7 @@ export const ChatInner = () => {
 	const scrollTop = useRef<string | null>(null);
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef<HTMLDivElement | null>(null);
+	const virtuosoContainer = useRef<HTMLDivElement | null>(null);
 	const messageList = useRef<VirtuosoHandle | null>(null);
 	const {
 		messages: initialMessages,
@@ -1033,6 +1034,20 @@ export const ChatInner = () => {
 		}
 	}, [messages.length, atBottom, waitForImagesLoaded]);
 
+	useEffect(() => {
+		const container = virtuosoContainer.current;
+		if (!container) return;
+
+		const observer = new ResizeObserver(() => {
+			if (!atBottom) return;
+
+			messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
+		});
+		observer.observe(container);
+
+		return () => observer.disconnect();
+	}, [atBottom]);
+
 	const pgUpRef = useHotkeys(
 		"PageUp",
 		() => {
@@ -1267,111 +1282,115 @@ export const ChatInner = () => {
 							idx={tabIndex - 1}
 						/>
 					)}
-					<Virtuoso
-						style={{ display: tabIndex === 0 ? "block" : "none" }}
-						aria-label="Chat Messages"
-						key={virtuosoGeneration}
-						ref={messageList}
-						followOutput={() => atBottom}
-						alignToBottom={true}
-						startReached={onYReachStart}
-						endReached={onYReachEnd}
-						atBottomThreshold={60}
-						atBottomStateChange={onAtBottomStateChange}
-						itemsRendered={onItemsRendered}
-						firstItemIndex={Math.floor(Number.MAX_SAFE_INTEGER / 2) - prepended}
-						initialTopMostItemIndex={{ index: hashIndex ?? "LAST" }}
-						data={throttledGroups}
-						itemContent={(index, g: Group | "readUpToMarker") => {
-							if (g === "readUpToMarker") {
-								return (
-									<Divider
-										key="readUpToMarker"
-										variant="middle"
-										textAlign="center"
-									>
-										New messages
-									</Divider>
-								);
-							} else if (g.threadId === subjectBoxId) {
-								return (
-									<div id="welcome-box">
-										<Linkify
-											as="div"
-											options={{ defaultProtocol: "https", truncate: 74 }}
-										>
-											{g.messages[0].subject()}
-										</Linkify>
-									</div>
-								);
-							} else {
-								const user = members.get(g.senderId)!;
-								return (
-									<MessageGroup
-										className={g.backInTime ? "back-in-time" : ""}
-										direction={g.incoming ? "incoming" : "outgoing"}
-									>
-										{(g.senderId !== activeChat.chatId ||
-											(g.senderId !== activeChat.chatId && g.incoming)) && (
-											<AvatarWithPlaceholder
-												as={Avatar}
-												photoUri={user?.photoUri}
-												placeholderUri={user?.placeholderUri}
-												displayName={user?.displayName}
-												onMouseDown={(e) => e.preventDefault()}
-												onClick={() => avatarClick(g)}
-												onKeyPress={(e) => {
-													if (e.key === "Enter" || e.key === " ") {
-														avatarClick(g);
-													}
-												}}
-												tabIndex={0}
-												aria-label={"Open profile for " + user?.displayName}
-											/>
-										)}
-										<MessageGroup.Messages>
-											{g.messages.map((m: borogove.ChatMessage, mIdx) =>
-												m.type === borogove.MessageType.MessageCall ? (
-													<CallMessage key={m.serverId || m.localId} m={m} />
-												) : (
-													<MessageBubble
-														key={m.serverId || m.localId}
-														chat={activeChat}
-														position={
-															g.messages.length === 1
-																? "single"
-																: mIdx >= g.messages.length - 1
-																	? "last"
-																	: mIdx < 1
-																		? "first"
-																		: "normal"
-														}
-														className={`${activeChat instanceof borogove.Channel && m.senderId === activeChat.chatId ? "system" : ""} ${replyTo === m ? "highlight" : ""}`}
-														client={client}
-														members={members}
-														setSelectedThread={setSelectedThread}
-														m={m}
-													>
-														{m.type !==
-															borogove.MessageType.MessageChannelPrivate && (
-															<MessageMenuInChat
-																as={Message.Header}
-																setReplyTo={setupReply}
-																editMessage={editMessage}
-																setSelectedThread={setSelectedThread}
-																m={m}
-																chat={activeChat}
-															/>
-														)}
-													</MessageBubble>
-												),
-											)}
-										</MessageGroup.Messages>
-									</MessageGroup>
-								);
+					<div ref={virtuosoContainer} className="virtuoso-container">
+						<Virtuoso
+							style={{ display: tabIndex === 0 ? "block" : "none" }}
+							aria-label="Chat Messages"
+							key={virtuosoGeneration}
+							ref={messageList}
+							followOutput={() => atBottom}
+							alignToBottom={true}
+							startReached={onYReachStart}
+							endReached={onYReachEnd}
+							atBottomThreshold={60}
+							atBottomStateChange={onAtBottomStateChange}
+							itemsRendered={onItemsRendered}
+							firstItemIndex={
+								Math.floor(Number.MAX_SAFE_INTEGER / 2) - prepended
 							}
-						}}
-					/>
+							initialTopMostItemIndex={{ index: hashIndex ?? "LAST" }}
+							data={throttledGroups}
+							itemContent={(index, g: Group | "readUpToMarker") => {
+								if (g === "readUpToMarker") {
+									return (
+										<Divider
+											key="readUpToMarker"
+											variant="middle"
+											textAlign="center"
+										>
+											New messages
+										</Divider>
+									);
+								} else if (g.threadId === subjectBoxId) {
+									return (
+										<div id="welcome-box">
+											<Linkify
+												as="div"
+												options={{ defaultProtocol: "https", truncate: 74 }}
+											>
+												{g.messages[0].subject()}
+											</Linkify>
+										</div>
+									);
+								} else {
+									const user = members.get(g.senderId)!;
+									return (
+										<MessageGroup
+											className={g.backInTime ? "back-in-time" : ""}
+											direction={g.incoming ? "incoming" : "outgoing"}
+										>
+											{(g.senderId !== activeChat.chatId ||
+												(g.senderId !== activeChat.chatId && g.incoming)) && (
+												<AvatarWithPlaceholder
+													as={Avatar}
+													photoUri={user?.photoUri}
+													placeholderUri={user?.placeholderUri}
+													displayName={user?.displayName}
+													onMouseDown={(e) => e.preventDefault()}
+													onClick={() => avatarClick(g)}
+													onKeyPress={(e) => {
+														if (e.key === "Enter" || e.key === " ") {
+															avatarClick(g);
+														}
+													}}
+													tabIndex={0}
+													aria-label={"Open profile for " + user?.displayName}
+												/>
+											)}
+											<MessageGroup.Messages>
+												{g.messages.map((m: borogove.ChatMessage, mIdx) =>
+													m.type === borogove.MessageType.MessageCall ? (
+														<CallMessage key={m.serverId || m.localId} m={m} />
+													) : (
+														<MessageBubble
+															key={m.serverId || m.localId}
+															chat={activeChat}
+															position={
+																g.messages.length === 1
+																	? "single"
+																	: mIdx >= g.messages.length - 1
+																		? "last"
+																		: mIdx < 1
+																			? "first"
+																			: "normal"
+															}
+															className={`${activeChat instanceof borogove.Channel && m.senderId === activeChat.chatId ? "system" : ""} ${replyTo === m ? "highlight" : ""}`}
+															client={client}
+															members={members}
+															setSelectedThread={setSelectedThread}
+															m={m}
+														>
+															{m.type !==
+																borogove.MessageType.MessageChannelPrivate && (
+																<MessageMenuInChat
+																	as={Message.Header}
+																	setReplyTo={setupReply}
+																	editMessage={editMessage}
+																	setSelectedThread={setSelectedThread}
+																	m={m}
+																	chat={activeChat}
+																/>
+															)}
+														</MessageBubble>
+													),
+												)}
+											</MessageGroup.Messages>
+										</MessageGroup>
+									);
+								}
+							}}
+						/>
+					</div>
 					{tabIndex === 0 && (
 						<>
 							{getTypingIndicator()}

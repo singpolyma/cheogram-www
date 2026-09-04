@@ -220,7 +220,7 @@ li.MuiListSubheader-root {
 	display: flex;
 	flex-direction: column;
 
-	[data-virtuoso-scroller] {
+	.virtuoso-container {
 		flex: 1;
 	}
 
