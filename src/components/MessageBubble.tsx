@@ -5,6 +5,13 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useNavigate } from "react-router";
 import { ReactNode, useRef, useLayoutEffect, useState } from "react";
 import {
+	Dialog,
+	DialogContent,
+	List,
+	ListItem,
+	ListItemText,
+} from "@mui/material";
+import {
 	faCheck,
 	faCheckDouble,
 	faCircleExclamation,
@@ -203,6 +210,47 @@ const MessageContent = ({
 	);
 };
 
+const EditHistory = ({
+	open,
+	onClose,
+	versions,
+	selfName,
+	sender,
+}: {
+	open: boolean;
+	onClose: () => void;
+	versions: borogove.ChatMessage[];
+	selfName: string;
+	sender: borogove.Member | undefined;
+}) => {
+	return (
+		<Dialog open={open} onClose={onClose}>
+			<DialogContent>
+				<h1>Edit History</h1>
+				<List>
+					{versions.map((version, idx) => (
+						<ListItem divider={idx < versions.length - 1} key={version.localId}>
+							<ListItemText
+								primary={
+									<MessageContent
+										m={version}
+										selfName={selfName}
+										sender={sender}
+									/>
+								}
+								secondary={
+									(idx === 0 ? "Current Version @ " : "") +
+									shortDateTimeOnlyToday(new Date(version.timestamp))
+								}
+							/>
+						</ListItem>
+					))}
+				</List>
+			</DialogContent>
+		</Dialog>
+	);
+};
+
 export const MessageBubble = ({
 	chat,
 	client,
@@ -238,6 +286,7 @@ export const MessageBubble = ({
 		}
 	};
 
+	const [showEdits, setShowEdits] = useState(false);
 	const bodyLength = m
 		.body()
 		.reduce((txt, isTag, _, kids: number[] | null) =>
@@ -357,6 +406,7 @@ export const MessageBubble = ({
 								<FontAwesomeIcon
 									icon={faPencil}
 									title={"Edited " + (m.versions.length - 1) + " times"}
+									onClick={() => setShowEdits(true)}
 								/>
 							)}
 							{m.threadId && (
@@ -407,6 +457,13 @@ export const MessageBubble = ({
 						</div>
 					</div>
 				</div>
+				<EditHistory
+					open={showEdits}
+					onClose={() => setShowEdits(false)}
+					versions={m.versions}
+					selfName={client.displayName()}
+					sender={sender}
+				/>
 			</Message.CustomContent>
 			{reactionEntries.length > 0 && (
 				<Message.Footer className="reactions">
