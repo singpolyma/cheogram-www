@@ -454,7 +454,7 @@ export const Chats = () => {
 	});
 
 	useHotkeys(
-		["Mod+a"],
+		["Mod+`"],
 		() => {
 			const unreadChat = renderConversations.find(
 				(c) => c instanceof borogove.Chat && c.unreadCount() > 0,
@@ -468,6 +468,7 @@ export const Chats = () => {
 			enableOnContentEditable: true,
 			enableOnFormTags: true,
 			description: "Next unread chat",
+			useKey: true,
 		},
 		[renderConversations],
 	);
