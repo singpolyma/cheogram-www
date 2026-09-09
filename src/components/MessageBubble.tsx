@@ -157,6 +157,52 @@ const formatMention = (dom: Node, name: string) => {
 	return dom;
 };
 
+const MessageContent = ({
+	m,
+	selfName,
+	sender,
+}: {
+	m: borogove.ChatMessage;
+	selfName: string;
+	sender: borogove.Member | undefined;
+}) => {
+	const contentRef = useRef<HTMLDivElement | null>(null);
+	const senderRef = useRef(sender);
+
+	useLayoutEffect(() => {
+		if (!contentRef.current) return;
+
+		const html = m.body(senderRef.current).asDOM();
+		DOMPurify.sanitize(formatMention(html, selfName));
+
+		contentRef.current.replaceChildren(html);
+	}, [m, selfName]);
+
+	return (
+		<>
+			{!m.moderationReason() &&
+				m.encryption?.status !==
+					borogove.EncryptionStatus.DecryptionFailure && (
+					<div className="cs-message__html-content" ref={contentRef} />
+				)}
+			{m.encryption &&
+				m.encryption?.status ===
+					borogove.EncryptionStatus.DecryptionFailure && (
+					<div
+						className="decryption-failure"
+						title={m.encryption.methodName ?? m.encryption.method}
+					>
+						<FontAwesomeIcon icon={faCircleExclamation} />
+						{" " + (m.encryption.reasonText ?? m.encryption.reason)}
+					</div>
+				)}
+			{m.moderationReason() && (
+				<div className="moderated">{m.moderationReason()}</div>
+			)}
+		</>
+	);
+};
+
 export const MessageBubble = ({
 	chat,
 	client,
@@ -192,8 +238,6 @@ export const MessageBubble = ({
 		}
 	};
 
-	const contentRef = useRef<HTMLDivElement | null>(null);
-	const parentContentRef = useRef<HTMLDivElement | null>(null);
 	const bodyLength = m
 		.body()
 		.reduce((txt, isTag, _, kids: number[] | null) =>
@@ -211,26 +255,6 @@ export const MessageBubble = ({
 		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
 
 	const sender = members.get(m.senderId);
-	const senderRef = useRef(sender);
-
-	useLayoutEffect(() => {
-		if (!contentRef.current) return;
-
-		const html = m.body(senderRef.current).asDOM();
-		DOMPurify.sanitize(formatMention(html, client.displayName()));
-
-		contentRef.current.replaceChildren(html);
-
-		if (!parentContentRef.current) return;
-
-		const parentHtml = parentMessage?.body()?.asDOM();
-		if (parentHtml) {
-			DOMPurify.sanitize(parentHtml);
-
-			parentContentRef.current.innerHTML = "";
-			parentContentRef.current.appendChild(parentHtml);
-		}
-	}, [m, client, parentMessage]);
 
 	return (
 		<Message
@@ -264,9 +288,10 @@ export const MessageBubble = ({
 								{members.get(parentMessage.senderId)?.displayName}
 							</Button>
 							<blockquote className="u-in-reply-to">
-								<div
-									className="cs-message__html-content"
-									ref={parentContentRef}
+								<MessageContent
+									m={parentMessage}
+									selfName={client.displayName()}
+									sender={members.get(parentMessage.senderId)}
 								/>
 								{parentMessage.attachments.length > 0 && (
 									<p>
@@ -284,25 +309,11 @@ export const MessageBubble = ({
 							</blockquote>
 						</>
 					)}
-					{!m.moderationReason() &&
-						m.encryption?.status !==
-							borogove.EncryptionStatus.DecryptionFailure && (
-							<div className="cs-message__html-content" ref={contentRef} />
-						)}
-					{m.encryption &&
-						m.encryption?.status ===
-							borogove.EncryptionStatus.DecryptionFailure && (
-							<div
-								className="decryption-failure"
-								title={m.encryption.methodName ?? m.encryption.method}
-							>
-								<FontAwesomeIcon icon={faCircleExclamation} />
-								{" " + (m.encryption.reasonText ?? m.encryption.reason)}
-							</div>
-						)}
-					{m.moderationReason() && (
-						<div className="moderated">{m.moderationReason()}</div>
-					)}
+					<MessageContent
+						m={m}
+						selfName={client.displayName()}
+						sender={sender}
+					/>
 					{m.attachments.length > 0 && (
 						<p>
 							{m.attachments.map((attachment, idx) => (
