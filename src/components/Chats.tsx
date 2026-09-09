@@ -49,6 +49,7 @@ import {
 	faThumbtack,
 } from "@fortawesome/free-solid-svg-icons";
 import { useDebounce } from "../hooks/use-debounce";
+import { useHotkeys } from "react-hotkeys-hook";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
@@ -404,6 +405,102 @@ export const Chats = () => {
 		isMobile,
 	]);
 
+	const navigateToChat = async (c: borogove.Chat) => {
+		const scrollTo = getChatExtras(c.chatId)?.scrollTo;
+		const readUpTo = await c.readUpTo();
+		const readUpToId = readUpTo?.serverId;
+		navigate(
+			href("./chats/:chatId", { chatId: c.chatId }, searchParams) +
+				(scrollTo || readUpToId ? `#message:${scrollTo || readUpToId}` : ""),
+		);
+	};
+
+	const searchRef = useRef<HTMLInputElement>(null);
+
+	const moveChat = (offset: number) => {
+		const current = renderConversations.findIndex(
+			(c) => c.chatId === activeChat?.chatId,
+		);
+		const go = renderConversations[current + offset];
+		if (go instanceof borogove.Chat) navigateToChat(go);
+	};
+
+	useHotkeys(
+		["Mod+/", "Mod+k"],
+		() => {
+			searchRef.current?.focus();
+		},
+		{
+			preventDefault: true,
+			enableOnContentEditable: true,
+			enableOnFormTags: true,
+			description: "Search",
+			useKey: true,
+		},
+	);
+
+	useHotkeys(["Alt+Left", "Alt+Up"], () => moveChat(-1), {
+		preventDefault: true,
+		enableOnContentEditable: true,
+		enableOnFormTags: true,
+		description: "Previous chat",
+	});
+
+	useHotkeys(["Alt+Right", "Alt+Down"], () => moveChat(1), {
+		preventDefault: true,
+		enableOnContentEditable: true,
+		enableOnFormTags: true,
+		description: "Next chat",
+	});
+
+	useHotkeys(
+		["Mod+a"],
+		() => {
+			const unreadChat = renderConversations.find(
+				(c) => c instanceof borogove.Chat && c.unreadCount() > 0,
+			);
+			if (unreadChat instanceof borogove.Chat) {
+				navigateToChat(unreadChat);
+			}
+		},
+		{
+			preventDefault: true,
+			enableOnContentEditable: true,
+			enableOnFormTags: true,
+			description: "Next unread chat",
+		},
+		[renderConversations],
+	);
+
+	useHotkeys(
+		[
+			"Alt+Shift+1",
+			"Alt+Shift+2",
+			"Alt+Shift+3",
+			"Alt+Shift+4",
+			"Alt+Shift+5",
+			"Alt+Shift+6",
+			"Alt+Shift+7",
+			"Alt+Shift+8",
+			"Alt+Shift+9",
+		],
+		(e, handler) => {
+			const go = renderConversations.filter((c) => c instanceof borogove.Chat)[
+				parseInt(handler.keys?.[0] ?? "1", 10) - 1
+			];
+			if (go) {
+				navigateToChat(go);
+			}
+		},
+		{
+			preventDefault: true,
+			enableOnContentEditable: true,
+			enableOnFormTags: true,
+			description: "Jump to chat",
+		},
+		[renderConversations],
+	);
+
 	return (
 		<MainContainer responsive>
 			<Sidebar
@@ -475,6 +572,7 @@ export const Chats = () => {
 					resolve={() => client.availableChatSources()}
 					fallback={
 						<Search
+							ref={searchRef}
 							placeholder="Find or start a chat"
 							value={searchQ || ""}
 							onChange={(q) => setSearchQ(q || null)}
@@ -484,6 +582,7 @@ export const Chats = () => {
 				>
 					{(sources) => (
 						<Search
+							ref={searchRef}
 							placeholder="Find or start a chat"
 							title={"Find or start a chat by " + sources.join(", ")}
 							value={searchQ || ""}
@@ -684,7 +783,6 @@ export const Chats = () => {
 										info={info.info}
 										active={params.chatId === c.chatId}
 										unreadCnt={c.unreadCount()}
-										accessKey={index < 10 ? "" + (index + 1) : undefined}
 										style={
 											invites.length > 0 &&
 											index >= renderConversations.length - 1
@@ -697,21 +795,7 @@ export const Chats = () => {
 											(e.key === "Enter" || e.key === " ") &&
 											e.currentTarget.click()
 										}
-										onClick={async () => {
-											const scrollTo = getChatExtras(c.chatId)?.scrollTo;
-											const readUpTo = await c.readUpTo();
-											const readUpToId = readUpTo?.serverId;
-											navigate(
-												href(
-													"./chats/:chatId",
-													{ chatId: c.chatId },
-													searchParams,
-												) +
-													(scrollTo || readUpToId
-														? `#message:${scrollTo || readUpToId}`
-														: ""),
-											);
-										}}
+										onClick={() => navigateToChat(c)}
 									>
 										<AvatarWithPlaceholder
 											as={Avatar}

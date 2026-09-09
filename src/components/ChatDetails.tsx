@@ -14,7 +14,7 @@ import {
 } from "react-router";
 import Linkify from "linkify-react";
 import { useQueryState } from "nuqs";
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import UnsplashPicker, { InsertIntoApplicationUploader } from "unsplash-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -370,11 +370,17 @@ export const MemberList = ({
 		return () => chat.removeEventListener(token);
 	}, [chat]);
 
+	const searchMembers = useRef<HTMLDivElement | null>(null);
+	useEffect(() => {
+		searchMembers.current?.focus();
+	}, []);
+
 	return members.length > 2 ? (
 		<>
 			<h3>Members</h3>
 			{members.length > 15 && (
 				<Search
+					ref={searchMembers}
 					placeholder="Search by name, ID"
 					value={memberSearchQ || ""}
 					onChange={(q) => setMemberSearchQ(q || null)}
