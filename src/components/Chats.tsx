@@ -12,7 +12,7 @@ import {
 	useMediaQuery,
 } from "@mui/material";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
-import { Virtuoso } from "react-virtuoso";
+import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import { useQueryState } from "nuqs";
 import { useState, useEffect, useRef, useCallback, useContext } from "react";
 import {
@@ -416,13 +416,21 @@ export const Chats = () => {
 	};
 
 	const searchRef = useRef<HTMLInputElement>(null);
+	const chatList = useRef<VirtuosoHandle>(null);
 
 	const moveChat = (offset: number) => {
 		const current = renderConversations.findIndex(
 			(c) => c.chatId === activeChat?.chatId,
 		);
 		const go = renderConversations[current + offset];
-		if (go instanceof borogove.Chat) navigateToChat(go);
+		if (go instanceof borogove.Chat) {
+			console.log(chatList.current, current + offset);
+			chatList.current?.scrollIntoView({
+				index: current + offset,
+				behavior: "auto",
+				done: () => navigateToChat(go),
+			});
+		}
 	};
 
 	useHotkeys(
@@ -659,6 +667,7 @@ export const Chats = () => {
 						)}
 						<Virtuoso
 							tabIndex={undefined}
+							ref={chatList}
 							onKeyDown={(e) => {
 								const active = document.activeElement as HTMLDivElement;
 								const scroller = (e.target as HTMLDivElement)?.parentElement
