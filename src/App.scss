@@ -140,7 +140,7 @@ li.MuiListSubheader-root {
 	display: flex;
 	padding-bottom: env(safe-area-inset-bottom, 0px);
 
-	main {
+	> main {
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -148,10 +148,10 @@ li.MuiListSubheader-root {
 		> .MuiAlert-filled {
 			border-radius: 0;
 		}
-	}
 
-	> main > section {
-		margin: 0 auto;
+		> section {
+			margin: 0 auto;
+		}
 	}
 
 	> #login {
