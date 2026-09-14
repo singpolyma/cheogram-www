@@ -5,6 +5,13 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useNavigate } from "react-router";
 import { ReactNode, useRef, useLayoutEffect, useState } from "react";
 import {
+	Dialog,
+	DialogContent,
+	List,
+	ListItem,
+	ListItemText,
+} from "@mui/material";
+import {
 	faCheck,
 	faCheckDouble,
 	faCircleExclamation,
@@ -157,6 +164,93 @@ const formatMention = (dom: Node, name: string) => {
 	return dom;
 };
 
+const MessageContent = ({
+	m,
+	selfName,
+	sender,
+}: {
+	m: borogove.ChatMessage;
+	selfName: string;
+	sender: borogove.Member | undefined;
+}) => {
+	const contentRef = useRef<HTMLDivElement | null>(null);
+	const senderRef = useRef(sender);
+
+	useLayoutEffect(() => {
+		if (!contentRef.current) return;
+
+		const html = m.body(senderRef.current).asDOM();
+		DOMPurify.sanitize(formatMention(html, selfName));
+
+		contentRef.current.replaceChildren(html);
+	}, [m, selfName]);
+
+	return (
+		<>
+			{!m.moderationReason() &&
+				m.encryption?.status !==
+					borogove.EncryptionStatus.DecryptionFailure && (
+					<div className="cs-message__html-content" ref={contentRef} />
+				)}
+			{m.encryption &&
+				m.encryption?.status ===
+					borogove.EncryptionStatus.DecryptionFailure && (
+					<div
+						className="decryption-failure"
+						title={m.encryption.methodName ?? m.encryption.method}
+					>
+						<FontAwesomeIcon icon={faCircleExclamation} />
+						{" " + (m.encryption.reasonText ?? m.encryption.reason)}
+					</div>
+				)}
+			{m.moderationReason() && (
+				<div className="moderated">{m.moderationReason()}</div>
+			)}
+		</>
+	);
+};
+
+const EditHistory = ({
+	open,
+	onClose,
+	versions,
+	selfName,
+	sender,
+}: {
+	open: boolean;
+	onClose: () => void;
+	versions: borogove.ChatMessage[];
+	selfName: string;
+	sender: borogove.Member | undefined;
+}) => {
+	return (
+		<Dialog open={open} onClose={onClose}>
+			<DialogContent>
+				<h1>Edit History</h1>
+				<List>
+					{versions.map((version, idx) => (
+						<ListItem divider={idx < versions.length - 1} key={version.localId}>
+							<ListItemText
+								primary={
+									<MessageContent
+										m={version}
+										selfName={selfName}
+										sender={sender}
+									/>
+								}
+								secondary={
+									(idx === 0 ? "Current Version @ " : "") +
+									shortDateTimeOnlyToday(new Date(version.timestamp))
+								}
+							/>
+						</ListItem>
+					))}
+				</List>
+			</DialogContent>
+		</Dialog>
+	);
+};
+
 export const MessageBubble = ({
 	chat,
 	client,
@@ -192,8 +286,7 @@ export const MessageBubble = ({
 		}
 	};
 
-	const contentRef = useRef<HTMLDivElement | null>(null);
-	const parentContentRef = useRef<HTMLDivElement | null>(null);
+	const [showEdits, setShowEdits] = useState(false);
 	const bodyLength = m
 		.body()
 		.reduce((txt, isTag, _, kids: number[] | null) =>
@@ -211,26 +304,6 @@ export const MessageBubble = ({
 		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
 
 	const sender = members.get(m.senderId);
-	const senderRef = useRef(sender);
-
-	useLayoutEffect(() => {
-		if (!contentRef.current) return;
-
-		const html = m.body(senderRef.current).asDOM();
-		DOMPurify.sanitize(formatMention(html, client.displayName()));
-
-		contentRef.current.replaceChildren(html);
-
-		if (!parentContentRef.current) return;
-
-		const parentHtml = parentMessage?.body()?.asDOM();
-		if (parentHtml) {
-			DOMPurify.sanitize(parentHtml);
-
-			parentContentRef.current.innerHTML = "";
-			parentContentRef.current.appendChild(parentHtml);
-		}
-	}, [m, client, parentMessage]);
 
 	return (
 		<Message
@@ -264,9 +337,10 @@ export const MessageBubble = ({
 								{members.get(parentMessage.senderId)?.displayName}
 							</Button>
 							<blockquote className="u-in-reply-to">
-								<div
-									className="cs-message__html-content"
-									ref={parentContentRef}
+								<MessageContent
+									m={parentMessage}
+									selfName={client.displayName()}
+									sender={members.get(parentMessage.senderId)}
 								/>
 								{parentMessage.attachments.length > 0 && (
 									<p>
@@ -284,25 +358,11 @@ export const MessageBubble = ({
 							</blockquote>
 						</>
 					)}
-					{!m.moderationReason() &&
-						m.encryption?.status !==
-							borogove.EncryptionStatus.DecryptionFailure && (
-							<div className="cs-message__html-content" ref={contentRef} />
-						)}
-					{m.encryption &&
-						m.encryption?.status ===
-							borogove.EncryptionStatus.DecryptionFailure && (
-							<div
-								className="decryption-failure"
-								title={m.encryption.methodName ?? m.encryption.method}
-							>
-								<FontAwesomeIcon icon={faCircleExclamation} />
-								{" " + (m.encryption.reasonText ?? m.encryption.reason)}
-							</div>
-						)}
-					{m.moderationReason() && (
-						<div className="moderated">{m.moderationReason()}</div>
-					)}
+					<MessageContent
+						m={m}
+						selfName={client.displayName()}
+						sender={sender}
+					/>
 					{m.attachments.length > 0 && (
 						<p>
 							{m.attachments.map((attachment, idx) => (
@@ -346,6 +406,7 @@ export const MessageBubble = ({
 								<FontAwesomeIcon
 									icon={faPencil}
 									title={"Edited " + (m.versions.length - 1) + " times"}
+									onClick={() => setShowEdits(true)}
 								/>
 							)}
 							{m.threadId && (
@@ -396,6 +457,13 @@ export const MessageBubble = ({
 						</div>
 					</div>
 				</div>
+				<EditHistory
+					open={showEdits}
+					onClose={() => setShowEdits(false)}
+					versions={m.versions}
+					selfName={client.displayName()}
+					sender={sender}
+				/>
 			</Message.CustomContent>
 			{reactionEntries.length > 0 && (
 				<Message.Footer className="reactions">
