@@ -1282,9 +1282,12 @@ export const ChatInner = () => {
 							idx={tabIndex - 1}
 						/>
 					)}
-					<div ref={virtuosoContainer} className="virtuoso-container">
+					<div
+						ref={virtuosoContainer}
+						className="virtuoso-container"
+						style={{ display: tabIndex === 0 ? "block" : "none" }}
+					>
 						<Virtuoso
-							style={{ display: tabIndex === 0 ? "block" : "none" }}
 							aria-label="Chat Messages"
 							key={virtuosoGeneration}
 							ref={messageList}
