@@ -11,9 +11,16 @@ import "quill/dist/quill.snow.css";
 import * as emojiMart from "emoji-mart";
 import Delta from "quill-delta";
 import QuillInner from "quill";
+import hljs from "highlight.js";
+import "highlight.js/styles/github.css";
 import { Mention } from "quill-mention";
 import type { ScrollBlot, EmbedBlot } from "parchment";
+import { CodeBlock } from "quill/modules/syntax";
+import { CodeBlockContainer } from "quill/formats/code";
 const Embed = QuillInner.import("blots/embed") as typeof EmbedBlot;
+const SyntaxCodeBlockContainer = QuillInner.import(
+	"formats/code-block-container",
+) as typeof CodeBlockContainer;
 
 (
 	QuillInner.import("formats/link") as { PROTOCOL_WHITELIST: string[] }
@@ -140,6 +147,7 @@ export const Quill = forwardRef(
 				modules: {
 					clipboard: true,
 					history: true,
+					syntax: { hljs },
 					toolbar: toolbarRef.current
 						? [
 								["bold", "italic", "strike", "link"],
@@ -466,7 +474,22 @@ class MentionBlot extends Embed {
 	}
 }
 
+class CustomCodeBlockContainer extends SyntaxCodeBlockContainer {
+	html(index: number, length: number): string {
+		const [codeBlock] = this.children.find(index);
+		const language = codeBlock ? CodeBlock.formats(codeBlock.domNode) : "plain";
+
+		const pre = document.createElement("pre");
+		const code = document.createElement("code");
+		code.className = `language-${language}`;
+		code.innerText = this.code(index, length);
+		pre.appendChild(code);
+		return pre.outerHTML;
+	}
+}
+
 QuillInner.register({
 	"blots/mention": MentionBlot,
 	"modules/mention": Mention,
+	"formats/code-block-container": CustomCodeBlockContainer,
 });
