@@ -4,6 +4,7 @@ import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useNavigate } from "react-router";
 import { ReactNode, useRef, useLayoutEffect, useState } from "react";
+import hljs from "highlight.js";
 import {
 	Dialog,
 	DialogContent,
@@ -183,6 +184,12 @@ const MessageContent = ({
 		DOMPurify.sanitize(formatMention(html, selfName));
 
 		contentRef.current.replaceChildren(html);
+		for (const el of contentRef.current.querySelectorAll<HTMLElement>(
+			"pre > code[class^=language-]",
+		)) {
+			el.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+			hljs.highlightElement(el);
+		}
 	}, [m, selfName]);
 
 	return (
