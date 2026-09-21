@@ -185,9 +185,10 @@ const MessageContent = ({
 
 		contentRef.current.replaceChildren(html);
 		for (const el of contentRef.current.querySelectorAll<HTMLElement>(
-			"pre > code[class^=language-]",
+			"pre > code",
 		)) {
 			el.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+			if (!el.className) el.className = "language-plaintext";
 			hljs.highlightElement(el);
 		}
 	}, [m, selfName]);

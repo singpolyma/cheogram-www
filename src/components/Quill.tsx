@@ -481,7 +481,7 @@ class CustomCodeBlockContainer extends SyntaxCodeBlockContainer {
 
 		const pre = document.createElement("pre");
 		const code = document.createElement("code");
-		code.className = `language-${language}`;
+		if (language !== "plain") code.className = `language-${language}`;
 		code.innerText = this.code(index, length);
 		pre.appendChild(code);
 		return pre.outerHTML;
