@@ -26,6 +26,7 @@
 		"buffer": "^6.0.3",
 		"dompurify": "^3.0.6",
 		"fuse.js": "^7.3.0",
+		"highlight.js": "^11.12.0",
 		"linkify-react": "^4.3.2",
 		"material-react-table": "^3.2.1",
 		"nuqs": "^2.7.2",

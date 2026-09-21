@@ -657,6 +657,11 @@ div.cs-message__content {
 			min-height: 0.5em;
 		}
 
+		pre > code {
+			max-height: 60vh;
+			overflow-y: auto;
+		}
+
 		.self {
 			font-weight: bold;
 			color: var(--color-primary-dark);
