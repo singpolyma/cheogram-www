@@ -1028,6 +1028,7 @@ export const ChatInner = () => {
 					console.log("XYZZY force to bottom", atBottom);
 					messageList.current?.scrollToIndex({
 						index: Number.MAX_SAFE_INTEGER,
+						align: "end",
 					});
 				}, 400);
 			})();
@@ -1041,7 +1042,10 @@ export const ChatInner = () => {
 		const observer = new ResizeObserver(() => {
 			if (!atBottom) return;
 
-			messageList.current?.scrollToIndex({ index: Number.MAX_SAFE_INTEGER });
+			messageList.current?.scrollToIndex({
+				index: Number.MAX_SAFE_INTEGER,
+				align: "end",
+			});
 		});
 		observer.observe(container);
 
