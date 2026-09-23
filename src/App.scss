@@ -201,6 +201,50 @@ li.MuiListSubheader-root {
 			background: var(--color-secondary-dark);
 		}
 
+		.login-address {
+			display: flex;
+			align-items: center;
+			gap: 1em;
+			width: 21em;
+			margin-top: 1em;
+			background: rgba(96, 14, 181, 0.4);
+			border-radius: 10em;
+			border: 1px solid #550ca1;
+			box-shadow: 0 1px 0 #550ca1;
+			padding: 1em;
+			text-shadow: 0 2px 1px #550ca1;
+
+			span {
+				flex: 1;
+				min-width: 0;
+				text-align: left;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+		}
+
+		.login-change {
+			flex-shrink: 0;
+			margin-top: 0;
+			width: auto;
+			padding: 0;
+			border: 0;
+			border-radius: 0;
+			background: transparent;
+			color: var(--color-secondary-dark);
+			cursor: pointer;
+
+			&:hover {
+				text-decoration: underline;
+			}
+
+			&:focus-visible {
+				outline: 2px solid currentColor;
+				outline-offset: 4px;
+			}
+		}
+
 		.MuiCircularProgress-root,
 		.MuiAlert-standard {
 			margin-top: 1em;

@@ -1,7 +1,7 @@
 import * as borogove from "borogove";
 import { Link, Navigate, useOutletContext } from "react-router";
 import { Context } from "../App";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, CircularProgress } from "@mui/material";
 
 const registerPush = (
@@ -95,10 +95,16 @@ export const newAccount = (
 export const Login = () => {
 	const { accounts, setAccounts, persistence, idbp } =
 		useOutletContext<Context>();
-	const [accountId, setAccountId] = useState(undefined);
+	const [accountId, setAccountId] = useState<string>();
+	const [address, setAddress] = useState("");
+	const addressInput = useRef<HTMLInputElement>(null);
 	const [authAttempts, setAuthAttempts] = useState(0);
 
 	const account = accountId ? accounts[accountId] : null;
+
+	useEffect(() => {
+		if (!accountId) addressInput.current?.focus();
+	}, [accountId]);
 
 	const setStatus = (status: string) => {
 		if (!accountId) return;
@@ -149,13 +155,33 @@ export const Login = () => {
 			>
 				<h1>Cheogram</h1>
 				<p className="slogan">Connect to all your contacts</p>
-				<input
-					name="jid"
-					type="text"
-					placeholder="Jabber ID"
-					defaultValue={account?.client?.accountId()}
-					disabled={!!account && !connectError}
-				/>
+				{account && !connectError ? (
+					<div className="login-address">
+						<span title={address}>{address}</span>
+						{needAuth && (
+							<button
+								type="button"
+								className="login-change"
+								aria-label="Change Jabber ID"
+								onClick={() => {
+									setAccountId(undefined);
+									setAuthAttempts(0);
+								}}
+							>
+								Change
+							</button>
+						)}
+					</div>
+				) : (
+					<input
+						ref={addressInput}
+						name="jid"
+						type="text"
+						placeholder="Jabber ID"
+						value={address}
+						onChange={(e) => setAddress(e.currentTarget.value)}
+					/>
+				)}
 				{connectError && (
 					<Alert severity="error">Server connection failed</Alert>
 				)}
