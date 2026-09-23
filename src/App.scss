@@ -136,6 +136,10 @@ li.MuiListSubheader-root {
 	line-height: 35px;
 }
 
+.cs-avatar img {
+	object-fit: cover;
+}
+
 #root {
 	display: flex;
 	padding-bottom: env(safe-area-inset-bottom, 0px);
