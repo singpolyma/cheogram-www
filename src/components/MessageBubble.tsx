@@ -46,13 +46,11 @@ const AttachmentContent = ({
 	chat,
 	message,
 	attachment,
-	size,
 }: {
 	client: borogove.Client;
 	chat: borogove.Chat;
 	message: borogove.ChatMessage;
 	attachment: borogove.ChatAttachment;
-	size?: string;
 }) => {
 	const isPublicChannel = chat instanceof borogove.Channel && !chat.isPrivate();
 	const http = attachment.uris.find((uri) => uri.startsWith("http"));
@@ -73,7 +71,7 @@ const AttachmentContent = ({
 						alt={attachment.name || "attachment"}
 						crossOrigin="anonymous"
 						src={uri}
-						style={{ height: size || "15em", objectFit: "scale-down" }}
+						style={{ height: "15em", objectFit: "scale-down" }}
 					/>
 				</a>
 			);
@@ -84,7 +82,7 @@ const AttachmentContent = ({
 				<video
 					crossOrigin="anonymous"
 					src={uri}
-					style={{ height: size || "15em", objectFit: "scale-down" }}
+					style={{ height: "15em", objectFit: "scale-down" }}
 					controls
 				></video>
 			);
