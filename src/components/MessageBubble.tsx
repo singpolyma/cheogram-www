@@ -328,8 +328,18 @@ const EditHistory = ({
 									/>
 								}
 								secondary={
-									(idx === 0 ? "Current Version @ " : "") +
-									shortDateTimeOnlyToday(new Date(version.timestamp))
+									<>
+										{(idx === 0 ? "Current Version @ " : "") +
+											shortDateTimeOnlyToday(new Date(version.timestamp)) +
+											" "}
+										{version.threadId && (
+											<img
+												src={version.threadIcon() ?? undefined}
+												alt={"thread " + version.threadId.substring(0, 5)}
+												className="thread"
+											/>
+										)}
+									</>
 								}
 							/>
 						</ListItem>

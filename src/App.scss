@@ -1252,12 +1252,15 @@ div.cs-message__content {
 	}
 }
 
+img.thread {
+	height: 0.75em;
+}
+
 .cs-message__custom-content {
 	.meta {
 		line-height: 1.3;
 
 		img.thread {
-			height: 0.75em;
 			float: right;
 			margin-top: 0.25em;
 			margin-left: 0.5em;
