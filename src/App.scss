@@ -749,6 +749,40 @@ div.cs-message__content {
 	}
 }
 
+.vdd-added,
+.vdd-modified,
+.vdd-removed {
+	text-decoration: none;
+}
+
+.vdd-added > *,
+.vdd-modified > *,
+.vdd-removed > * {
+	text-decoration: none;
+	background-color: inherit;
+}
+
+.vdd-added {
+	background: lightgreen;
+}
+.vdd-added > img {
+	border: 0.125em solid lightgreen;
+}
+
+.vdd-modified {
+	background: lightskyblue;
+}
+.vdd-modified > img {
+	border: 0.125em solid lightskyblue;
+}
+
+.vdd-removed {
+	background: lightcoral;
+}
+.vdd-removed > img {
+	border: 0.125em solid lightcoral;
+}
+
 .cs-conversation-header__back {
 	button {
 		font-size: inherit;

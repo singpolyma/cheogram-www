@@ -101,7 +101,7 @@ export default defineConfig(({ mode }) => {
 						groups: [
 							{
 								name: "composer",
-								test: /node_modules\/(emoji-mart|@emoji-mart|@emotion|quill)/,
+								test: /node_modules\/(emoji-mart|@emoji-mart|@emotion|quill|highlight)/,
 							},
 							{
 								name: "framework",
