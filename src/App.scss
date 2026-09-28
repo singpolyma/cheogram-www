@@ -1707,3 +1707,20 @@ em-emoji-picker {
 		stroke-dashoffset: -126px;
 	}
 }
+
+.message-attachments-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	padding: 0.25em 0;
+	border: 0;
+	background: transparent;
+	font-size: 0.8em;
+	opacity: 0.6;
+	text-align: left;
+	cursor: pointer;
+
+	svg {
+		font-size: 0.75em;
+	}
+}

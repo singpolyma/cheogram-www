@@ -2,8 +2,9 @@ import * as borogove from "borogove";
 import DOMPurify from "dompurify";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useNavigate } from "react-router";
-import { ReactNode, useRef, useLayoutEffect, useState } from "react";
+import { useNavigate, useOutletContext } from "react-router";
+import { useCollapsedAttachments } from "../hooks/use-collapsed-attachments";
+import { ReactNode, useRef, useEffect, useLayoutEffect, useState } from "react";
 import hljs from "highlight.js";
 import {
 	Dialog,
@@ -15,6 +16,8 @@ import {
 import {
 	faCheck,
 	faCheckDouble,
+	faChevronDown,
+	faChevronRight,
 	faCircleExclamation,
 	faClock,
 	faLock,
@@ -41,16 +44,78 @@ const renderReaction = (reaction: borogove.Reaction) => {
 	);
 };
 
+const MessageAttachments = ({
+	client,
+	chat,
+	message,
+	childMessage,
+}: {
+	client: borogove.Client;
+	chat: borogove.Chat;
+	message: borogove.ChatMessage;
+	childMessage?: borogove.ChatMessage;
+}) => {
+	const { persistence } = useOutletContext<{
+		persistence: borogove.persistence.KeyValueStore;
+	}>();
+	const [collapsed, setCollapsed] = useCollapsedAttachments(
+		persistence,
+		message,
+		childMessage,
+	);
+	const [anyAttachmentLoaded, setAnyAttachmentLoaded] = useState(false);
+	const label =
+		message.attachments.length === 1
+			? "1 attachment"
+			: `${message.attachments.length} attachments`;
+	return (
+		<div className="message-attachments">
+			{anyAttachmentLoaded && (
+				<button
+					type="button"
+					className="message-attachments-toggle"
+					title={collapsed ? "Show attachments" : "Hide attachments"}
+					aria-expanded={!collapsed}
+					onClick={(event) => {
+						event.stopPropagation();
+						void setCollapsed(!collapsed);
+					}}
+				>
+					{label}
+					<FontAwesomeIcon icon={collapsed ? faChevronRight : faChevronDown} />
+				</button>
+			)}
+			<div>
+				{message.attachments.map((attachment, index) => (
+					<AttachmentContent
+						key={JSON.stringify([attachment.uris, index])}
+						client={client}
+						chat={chat}
+						message={message}
+						attachment={attachment}
+						onLoaded={setAnyAttachmentLoaded}
+						collapsed={anyAttachmentLoaded && collapsed}
+					/>
+				))}
+			</div>
+		</div>
+	);
+};
+
 const AttachmentContent = ({
 	client,
 	chat,
 	message,
 	attachment,
+	collapsed,
+	onLoaded,
 }: {
 	client: borogove.Client;
 	chat: borogove.Chat;
 	message: borogove.ChatMessage;
 	attachment: borogove.ChatAttachment;
+	collapsed: boolean;
+	onLoaded: (loaded: boolean) => void;
 }) => {
 	const isPublicChannel = chat instanceof borogove.Channel && !chat.isPrivate();
 	const http = attachment.uris.find((uri) => uri.startsWith("http"));
@@ -62,6 +127,12 @@ const AttachmentContent = ({
 		}
 		return null;
 	});
+	const hasContent = Boolean(uri);
+	useEffect(() => {
+		if (hasContent) onLoaded(true);
+	}, [hasContent, onLoaded]);
+
+	if (collapsed) return null;
 
 	if (uri) {
 		if (attachment?.mime?.indexOf("image/") === 0) {
@@ -349,17 +420,12 @@ export const MessageBubble = ({
 									sender={members.get(parentMessage.senderId)}
 								/>
 								{parentMessage.attachments.length > 0 && (
-									<p>
-										{parentMessage.attachments.map((attachment, idx) => (
-											<AttachmentContent
-												key={idx}
-												client={client}
-												chat={chat}
-												message={m}
-												attachment={attachment}
-											/>
-										))}
-									</p>
+									<MessageAttachments
+										client={client}
+										chat={chat}
+										message={parentMessage}
+										childMessage={m}
+									/>
 								)}
 							</blockquote>
 						</>
@@ -370,17 +436,7 @@ export const MessageBubble = ({
 						sender={sender}
 					/>
 					{m.attachments.length > 0 && (
-						<p>
-							{m.attachments.map((attachment, idx) => (
-								<AttachmentContent
-									key={idx}
-									client={client}
-									chat={chat}
-									message={m}
-									attachment={attachment}
-								/>
-							))}
-						</p>
+						<MessageAttachments client={client} chat={chat} message={m} />
 					)}
 					{m.linkMetadata.map((meta) => linkMeta(meta))}
 					<div className="meta">
