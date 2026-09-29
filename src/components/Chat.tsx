@@ -122,6 +122,9 @@ const unknownAttachmentErrorCode = (code: never): string => {
 
 const subjectBoxId = uuidv7();
 
+const paginationCursor = (messages: borogove.ChatMessage[]) =>
+	messages.findLast((message) => message.threadId !== subjectBoxId);
+
 type Group = {
 	senderId: string;
 	threadId: string | null;
@@ -211,7 +214,7 @@ export const ChatInner = () => {
 	const [initialTop, setInitialTop] = useState(initialMessages[0]);
 	const loading = useRef(false);
 	const firstMessage = useRef(messages[0]);
-	const lastMessage = useRef(messages.at(-1));
+	const lastMessage = useRef(paginationCursor(messages));
 	const groups: (Group | "readUpToMarker")[] = useMemo(
 		() =>
 			messages.reduce(
@@ -341,7 +344,7 @@ export const ChatInner = () => {
 			setMessages((prev) => {
 				const result = [...newMessages, ...prev];
 				firstMessage.current = result[0];
-				lastMessage.current = result.at(-1);
+				lastMessage.current = paginationCursor(result);
 				return result;
 			});
 			loading.current = false;
@@ -380,7 +383,7 @@ export const ChatInner = () => {
 			setMessages((prev) => {
 				const result = [...prev, ...newMessages];
 				firstMessage.current = result[0];
-				lastMessage.current = result.at(-1);
+				lastMessage.current = paginationCursor(result);
 				return result;
 			});
 			loading.current = false;
@@ -433,7 +436,7 @@ export const ChatInner = () => {
 				setMessages(got);
 				setInitialTop(got[0]);
 				firstMessage.current = got[0];
-				lastMessage.current = got.at(-1);
+				lastMessage.current = paginationCursor(got);
 				setAtBottom(false);
 				setVirtuosoGeneration((g) => g + 1);
 			}
@@ -552,7 +555,7 @@ export const ChatInner = () => {
 							...messages.slice(updateIdx + 1),
 						];
 						firstMessage.current = result[0];
-						lastMessage.current = result.at(-1);
+						lastMessage.current = paginationCursor(result);
 						return result;
 					}
 
@@ -560,8 +563,9 @@ export const ChatInner = () => {
 						return messages;
 
 					firstMessage.current = messages[0] ?? message;
-					lastMessage.current = message;
-					return [...messages, message];
+					const result = [...messages, message];
+					lastMessage.current = paginationCursor(result);
+					return result;
 				});
 			})();
 		},
@@ -994,7 +998,7 @@ export const ChatInner = () => {
 			// We haven't loaded all messages so we need to load not just scroll
 			const loaded = await activeChat.getMessagesBefore(null);
 			firstMessage.current = loaded[0];
-			lastMessage.current = loaded.at(-1);
+			lastMessage.current = paginationCursor(loaded);
 
 			const newMembers = await membersForMessages(
 				loaded,
