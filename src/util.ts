@@ -118,13 +118,13 @@ export const showNotification = async (
 		icon,
 		tag,
 		renotify: true,
-		timestamp: new Date(message.timestamp).getTime(),
+		timestamp: new Date(message.timeSent).getTime(),
 		vibrate: [50, 50, 50],
 		data: {
 			accountId,
 			chatId: message.chatId(),
 			messageId: message.serverId || message.localId,
-			timestamp: message.timestamp,
+			timestamp: message.timeSent,
 		},
 	};
 	if (navigator.serviceWorker) {

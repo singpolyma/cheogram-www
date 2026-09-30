@@ -21,8 +21,8 @@ export const CallMessage = ({ m }: { m: borogove.ChatMessage }) => {
 				</time>,
 				") · ",
 			]}
-			<time dateTime={m.timestamp}>
-				{new Date(m.timestamp).toLocaleString([], { timeStyle: "short" })}
+			<time dateTime={m.timeSent}>
+				{new Date(m.timeSent).toLocaleString([], { timeStyle: "short" })}
 			</time>
 		</div>
 	);

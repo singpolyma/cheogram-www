@@ -245,8 +245,8 @@ export const ChatInner = () => {
 						lastGroup.messages[0].moderationReason() ===
 							message.moderationReason() &&
 						Math.abs(
-							new Date(lastGroup.messages[0].timestamp).getTime() -
-								new Date(message.timestamp).getTime(),
+							new Date(lastGroup.messages[0].timeSent).getTime() -
+								new Date(message.timeSent).getTime(),
 						) < 120000
 					) {
 						return [
@@ -270,8 +270,8 @@ export const ChatInner = () => {
 								incoming: message.isIncoming(),
 								backInTime:
 									!!lastRealGroup &&
-									new Date(lastRealGroup.messages[0].timestamp).getTime() >
-										new Date(message.timestamp).getTime(),
+									new Date(lastRealGroup.messages[0].timeSent).getTime() >
+										new Date(message.timeSent).getTime(),
 								type: message.type,
 								messages: [message],
 							},
@@ -1635,12 +1635,6 @@ export const Chat = () => {
 				null,
 			));
 		if (message) {
-			console.log(
-				"LOADING JUMP TO",
-				message.timestamp,
-				message.serverId,
-				message,
-			);
 			try {
 				const messages = await chat.getMessagesAround(message);
 				const members = await membersForMessages(

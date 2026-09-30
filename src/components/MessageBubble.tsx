@@ -330,7 +330,7 @@ const EditHistory = ({
 								secondary={
 									<>
 										{(idx === 0 ? "Current Version @ " : "") +
-											shortDateTimeOnlyToday(new Date(version.timestamp)) +
+											shortDateTimeOnlyToday(new Date(version.timeSent)) +
 											" "}
 										{version.threadId && (
 											<img
@@ -394,8 +394,8 @@ export const MessageBubble = ({
 		.reduce((x, y) => x + y, 0);
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
-	const shortDateTimeHuman = shortDateTimeOnlyToday(new Date(m.timestamp));
-	const fullDateTimeHuman = new Date(m.timestamp)
+	const shortDateTimeHuman = shortDateTimeOnlyToday(new Date(m.timeSent));
+	const fullDateTimeHuman = new Date(m.timeSent)
 		.toLocaleString([], {
 			dateStyle: "full",
 			timeStyle: "long",
@@ -481,8 +481,8 @@ export const MessageBubble = ({
 									<strong>{m.subject()}</strong>{" "}
 								</>
 							)}
-							{m.timestamp && ["last", "single"].includes(position) && (
-								<time dateTime={m.timestamp} title={fullDateTimeHuman}>
+							{m.timeSent && ["last", "single"].includes(position) && (
+								<time dateTime={m.timeSent} title={fullDateTimeHuman}>
 									{shortDateTimeHuman}
 								</time>
 							)}
