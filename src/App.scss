@@ -749,6 +749,40 @@ div.cs-message__content {
 	}
 }
 
+.vdd-added,
+.vdd-modified,
+.vdd-removed {
+	text-decoration: none;
+}
+
+.vdd-added > *,
+.vdd-modified > *,
+.vdd-removed > * {
+	text-decoration: none;
+	background-color: inherit;
+}
+
+.vdd-added {
+	background: lightgreen;
+}
+.vdd-added > img {
+	border: 0.125em solid lightgreen;
+}
+
+.vdd-modified {
+	background: lightskyblue;
+}
+.vdd-modified > img {
+	border: 0.125em solid lightskyblue;
+}
+
+.vdd-removed {
+	background: lightcoral;
+}
+.vdd-removed > img {
+	border: 0.125em solid lightcoral;
+}
+
 .cs-conversation-header__back {
 	button {
 		font-size: inherit;
@@ -1218,12 +1252,15 @@ div.cs-message__content {
 	}
 }
 
+img.thread {
+	height: 0.75em;
+}
+
 .cs-message__custom-content {
 	.meta {
 		line-height: 1.3;
 
 		img.thread {
-			height: 0.75em;
 			float: right;
 			margin-top: 0.25em;
 			margin-left: 0.5em;

@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useNavigate, useOutletContext } from "react-router";
 import { useCollapsedAttachments } from "../hooks/use-collapsed-attachments";
 import { ReactNode, useRef, useEffect, useLayoutEffect, useState } from "react";
+import { visualDomDiff } from "visual-dom-diff";
 import hljs from "highlight.js";
 import {
 	Dialog,
@@ -238,10 +239,12 @@ const MessageContent = ({
 	m,
 	selfName,
 	sender,
+	hook,
 }: {
 	m: borogove.ChatMessage;
 	selfName: string;
 	sender: borogove.Member | undefined;
+	hook?: (frag: DocumentFragment) => DocumentFragment;
 }) => {
 	const contentRef = useRef<HTMLDivElement | null>(null);
 	const senderRef = useRef(sender);
@@ -251,8 +254,9 @@ const MessageContent = ({
 
 		const html = m.body(senderRef.current).asDOM();
 		DOMPurify.sanitize(formatMention(html, selfName));
+		const toInsert = hook ? hook(html) : html;
 
-		contentRef.current.replaceChildren(html);
+		contentRef.current.replaceChildren(toInsert);
 		for (const el of contentRef.current.querySelectorAll<HTMLElement>(
 			"pre > code",
 		)) {
@@ -260,7 +264,7 @@ const MessageContent = ({
 			if (!el.className) el.className = "language-plaintext";
 			hljs.highlightElement(el);
 		}
-	}, [m, selfName]);
+	}, [m, selfName, hook]);
 
 	return (
 		<>
@@ -313,11 +317,29 @@ const EditHistory = ({
 										m={version}
 										selfName={selfName}
 										sender={sender}
+										hook={
+											idx < versions.length - 1
+												? (frag) => {
+														const old = versions[idx + 1].body(sender).asDOM();
+														return visualDomDiff(old, frag);
+													}
+												: undefined
+										}
 									/>
 								}
 								secondary={
-									(idx === 0 ? "Current Version @ " : "") +
-									shortDateTimeOnlyToday(new Date(version.timestamp))
+									<>
+										{(idx === 0 ? "Current Version @ " : "") +
+											shortDateTimeOnlyToday(new Date(version.timestamp)) +
+											" "}
+										{version.threadId && (
+											<img
+												src={version.threadIcon() ?? undefined}
+												alt={"thread " + version.threadId.substring(0, 5)}
+												className="thread"
+											/>
+										)}
+									</>
 								}
 							/>
 						</ListItem>
