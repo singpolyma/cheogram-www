@@ -1256,6 +1256,27 @@ img.thread {
 	height: 0.75em;
 }
 
+.message-debugger {
+	font-family: monospace;
+	font-size: 0.5em;
+	opacity: 0.5;
+
+	&:hover {
+		opacity: 1;
+	}
+
+	button {
+		padding: 0 0 0.25em;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+}
+
 .cs-message__custom-content {
 	.meta {
 		line-height: 1.3;

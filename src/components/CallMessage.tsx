@@ -1,4 +1,5 @@
 import * as borogove from "borogove";
+import { MessageDebugger } from "./MessageDebugger";
 import CallMissed from "@mui/icons-material/CallMissed";
 import CallMade from "@mui/icons-material/CallMade";
 import CallReceived from "@mui/icons-material/CallReceived";
@@ -8,6 +9,7 @@ export const CallMessage = ({ m }: { m: borogove.ChatMessage }) => {
 	const duration = m.callDuration();
 	return (
 		<div className="call">
+			<MessageDebugger m={m} />
 			{missedCall && <CallMissed />}
 			{!missedCall && m.isIncoming() && <CallReceived />}
 			{!missedCall && !m.isIncoming() && <CallMade />}

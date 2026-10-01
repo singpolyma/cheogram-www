@@ -1,4 +1,5 @@
 import * as borogove from "borogove";
+import { MessageDebugger } from "./MessageDebugger";
 import DOMPurify from "dompurify";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -313,19 +314,24 @@ const EditHistory = ({
 						<ListItem divider={idx < versions.length - 1} key={version.localId}>
 							<ListItemText
 								primary={
-									<MessageContent
-										m={version}
-										selfName={selfName}
-										sender={sender}
-										hook={
-											idx < versions.length - 1
-												? (frag) => {
-														const old = versions[idx + 1].body(sender).asDOM();
-														return visualDomDiff(old, frag);
-													}
-												: undefined
-										}
-									/>
+									<>
+										<MessageDebugger m={version} />
+										<MessageContent
+											m={version}
+											selfName={selfName}
+											sender={sender}
+											hook={
+												idx < versions.length - 1
+													? (frag) => {
+															const old = versions[idx + 1]
+																.body(sender)
+																.asDOM();
+															return visualDomDiff(old, frag);
+														}
+													: undefined
+											}
+										/>
+									</>
 								}
 								secondary={
 									<>
@@ -426,6 +432,7 @@ export const MessageBubble = ({
 			{children}
 			<Message.CustomContent>
 				<div title={fullDateTimeHuman}>
+					<MessageDebugger m={m} />
 					{parentMessage && (
 						<>
 							<Button
