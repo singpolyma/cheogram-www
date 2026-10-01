@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
 	return {
 		test: {
 			silent: "passed-only",
+			server: { deps: { inline: ["borogove"] } },
 		},
 		plugins: [
 			Info({
