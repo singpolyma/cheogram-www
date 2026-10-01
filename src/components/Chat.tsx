@@ -316,8 +316,9 @@ export const ChatInner = () => {
 	};
 
 	const updateInputEmpty = () => {
-		const newValue = (inputRef.current?.getLength() || 0) < 2;
-		if (newValue !== inputEmpty) setInputEmpty(newValue);
+		const isEmpty = (inputRef.current?.getLength() || 0) < 2;
+		setInputEmpty(isEmpty);
+		return isEmpty;
 	};
 
 	const focusInput = useCallback(() => {
@@ -696,11 +697,9 @@ export const ChatInner = () => {
 	}, [location, searchParams, navigate]);
 
 	const handleChange = () => {
-		activeChat.typing(
-			currentThread ?? null,
-			inputRef.current?.getText() ?? null,
-		);
-		updateInputEmpty();
+		const isEmpty = updateInputEmpty();
+		const text = inputRef.current?.getText() ?? "";
+		activeChat.typing(currentThread ?? null, isEmpty ? "" : text);
 	};
 
 	const membersPromise = useRef<Promise<Fuse<borogove.Member>> | null>(null);

@@ -10,7 +10,11 @@ import { defineConfig, loadEnv } from "vite";
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), "");
+	const isTest = Boolean(process.env.VITEST);
 	return {
+		test: {
+			silent: "passed-only",
+		},
 		plugins: [
 			Info({
 				git: {
@@ -24,7 +28,7 @@ export default defineConfig(({ mode }) => {
 				},
 			}),
 			svgr(),
-			eslint({ failOnError: false }),
+			!isTest && eslint({ failOnError: false }),
 			VitePWA({
 				srcDir: "src",
 				strategies: "injectManifest",
