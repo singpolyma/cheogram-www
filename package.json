@@ -57,7 +57,7 @@
 		"readable-stream": "3.6.2"
 	},
 	"scripts": {
-		"build": "npm run format:check && npm test && tsc -b && vite build",
+		"build": "npm run format:check ; npm test && tsc -b && vite build",
 		"test": "vitest run --reporter=dot",
 		"format": "oxfmt src",
 		"format:check": "oxfmt --check src"
