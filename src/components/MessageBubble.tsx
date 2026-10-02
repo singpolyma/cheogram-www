@@ -3,10 +3,10 @@ import { MessageDebugger } from "./MessageDebugger";
 import DOMPurify from "dompurify";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useNavigate, useOutletContext } from "react-router";
-import { useCollapsedAttachments } from "../hooks/use-collapsed-attachments";
-import { ReactNode, useRef, useEffect, useLayoutEffect, useState } from "react";
 import { visualDomDiff } from "visual-dom-diff";
+import { useNavigate } from "react-router";
+import { MessageAttachments } from "./MessageAttachments";
+import { ReactNode, useRef, useLayoutEffect, useState } from "react";
 import hljs from "highlight.js";
 import {
 	Dialog,
@@ -18,8 +18,6 @@ import {
 import {
 	faCheck,
 	faCheckDouble,
-	faChevronDown,
-	faChevronRight,
 	faCircleExclamation,
 	faClock,
 	faLock,
@@ -44,139 +42,6 @@ const renderReaction = (reaction: borogove.Reaction) => {
 			<img crossOrigin="anonymous" alt={alt} src={uri} />
 		),
 	);
-};
-
-const MessageAttachments = ({
-	client,
-	chat,
-	message,
-	childMessage,
-}: {
-	client: borogove.Client;
-	chat: borogove.Chat;
-	message: borogove.ChatMessage;
-	childMessage?: borogove.ChatMessage;
-}) => {
-	const { persistence } = useOutletContext<{
-		persistence: borogove.persistence.KeyValueStore;
-	}>();
-	const [collapsed, setCollapsed] = useCollapsedAttachments(
-		persistence,
-		message,
-		childMessage,
-	);
-	const [anyAttachmentLoaded, setAnyAttachmentLoaded] = useState(false);
-	const label =
-		message.attachments.length === 1
-			? "1 attachment"
-			: `${message.attachments.length} attachments`;
-	return (
-		<div className="message-attachments">
-			{anyAttachmentLoaded && (
-				<button
-					type="button"
-					className="message-attachments-toggle"
-					title={collapsed ? "Show attachments" : "Hide attachments"}
-					aria-expanded={!collapsed}
-					onClick={(event) => {
-						event.stopPropagation();
-						void setCollapsed(!collapsed);
-					}}
-				>
-					{label}
-					<FontAwesomeIcon icon={collapsed ? faChevronRight : faChevronDown} />
-				</button>
-			)}
-			<div>
-				{message.attachments.map((attachment, index) => (
-					<AttachmentContent
-						key={JSON.stringify([attachment.uris, index])}
-						client={client}
-						chat={chat}
-						message={message}
-						attachment={attachment}
-						onLoaded={setAnyAttachmentLoaded}
-						collapsed={anyAttachmentLoaded && collapsed}
-					/>
-				))}
-			</div>
-		</div>
-	);
-};
-
-const AttachmentContent = ({
-	client,
-	chat,
-	message,
-	attachment,
-	collapsed,
-	onLoaded,
-}: {
-	client: borogove.Client;
-	chat: borogove.Chat;
-	message: borogove.ChatMessage;
-	attachment: borogove.ChatAttachment;
-	collapsed: boolean;
-	onLoaded: (loaded: boolean) => void;
-}) => {
-	const isPublicChannel = chat instanceof borogove.Channel && !chat.isPrivate();
-	const http = attachment.uris.find((uri) => uri.startsWith("http"));
-	const [uri, setUri] = useState(() => {
-		if (attachment.cachedAt) return attachment.cachedAt;
-		if (http && isPublicChannel && chat.isTrusted()) {
-			const domain = chat.chatId.split(/[@/]/)[1];
-			if (new URL(http).hostname.endsWith(domain)) return http;
-		}
-		return null;
-	});
-	const hasContent = Boolean(uri);
-	useEffect(() => {
-		if (hasContent) onLoaded(true);
-	}, [hasContent, onLoaded]);
-
-	if (collapsed) return null;
-
-	if (uri) {
-		if (attachment?.mime?.indexOf("image/") === 0) {
-			return (
-				<a href={uri}>
-					<img
-						alt={attachment.name || "attachment"}
-						crossOrigin="anonymous"
-						src={uri}
-						style={{ height: "15em", objectFit: "scale-down" }}
-					/>
-				</a>
-			);
-		} else if (attachment?.mime?.indexOf("audio/") === 0) {
-			return <audio crossOrigin="anonymous" src={uri} controls></audio>;
-		} else if (attachment?.mime?.indexOf("video/") === 0) {
-			return (
-				<video
-					crossOrigin="anonymous"
-					src={uri}
-					style={{ height: "15em", objectFit: "scale-down" }}
-					controls
-				></video>
-			);
-		} else {
-			return <a href={uri}>{attachment.name || "attachment"}</a>;
-		}
-	} else if (isPublicChannel && http) {
-		// We don't want to store public channel if we can help it
-		return <a href={http}>{attachment.name || "attachment"}</a>;
-	} else {
-		return (
-			<Button
-				onClick={async () => {
-					const filledIn = await message.fetchAttachment(attachment, client);
-					setUri(filledIn.cachedAt);
-				}}
-			>
-				Fetch Attachment
-			</Button>
-		);
-	}
 };
 
 const linkMeta = (meta: borogove.LinkMetadata) => {
