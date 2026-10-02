@@ -690,7 +690,8 @@ div.cs-message__content {
 		max-width: 60vw;
 	}
 
-	.moderated:has(~ .meta) {
+	.moderated:has(~ .meta),
+	.u-in-reply-to > .moderated {
 		opacity: 0.5;
 		font-style: italic;
 	}
