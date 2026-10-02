@@ -231,19 +231,24 @@ export const membersForMessages = async (
 	fetch: (ids: string[]) => Promise<(borogove.Member | null)[]>,
 	filter: (id: string) => boolean,
 ) => {
+	let anyModerated = false;
 	const idToMsg = new Map();
 	const ids = [
 		...(new Set(
 			messages
 				.flatMap((m) => {
 					idToMsg.set(m.senderId, m);
-					if (m.replyToMessage)
+					if (m.replyToMessage) {
 						idToMsg.set(m.replyToMessage.senderId, m.replyToMessage);
-					return [m.senderId, m.replyToMessage?.senderId].concat(
-						[...m.reactions.values()].flatMap((rs) =>
+					}
+					if (m.moderationReason()) anyModerated = true;
+					return [
+						...(m.moderationReason() ? [] : [m.senderId]),
+						m.replyToMessage?.senderId,
+						...[...m.reactions.values()].flatMap((rs) =>
 							rs.map((r) => r.senderId),
 						),
-					);
+					];
 				})
 				.filter((id) => id && filter(id)),
 		) as Set<string>),
@@ -257,6 +262,10 @@ export const membersForMessages = async (
 		} else if (idToMsg.has(id)) {
 			result.set(id, idToMsg.get(id)!.senderMemberStub());
 		}
+	}
+
+	if (anyModerated) {
+		result.set(borogove.Member.MODERATED.id, borogove.Member.MODERATED);
 	}
 
 	return result;
