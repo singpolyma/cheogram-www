@@ -1657,7 +1657,7 @@ export const Chat = () => {
 			() => true,
 		);
 		if (activeChat instanceof borogove.Channel && activeChat.subject()) {
-			if (!(await activeChat.readUpTo())) {
+			if (!activeChat.hasEverRead()) {
 				messages.push(
 					new borogove.ChatMessageBuilder({
 						subject: activeChat.subject(),
