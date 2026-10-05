@@ -264,7 +264,7 @@ export const ChatInner = () => {
 							...groups,
 							{
 								senderId: message.moderationReason()
-									? message.chatId()
+									? borogove.Member.MODERATED.id
 									: message.senderId,
 								threadId: message.threadId,
 								incoming: message.isIncoming(),
