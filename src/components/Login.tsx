@@ -187,6 +187,7 @@ export const Login = () => {
 				)}
 				{needAuth && (
 					<input
+						autoFocus
 						name="password"
 						type="password"
 						placeholder="Enter your password"
