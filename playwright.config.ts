@@ -17,7 +17,14 @@ export default defineConfig({
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
 	},
-	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+	projects: [
+		{ name: "chromium", use: { ...devices["Desktop Chrome"] } },
+		{ name: "firefox", use: { ...devices["Desktop Firefox"] } },
+		// TODO: webkit fails, possibly need
+		// Cross-Origin-Opener-Policy: same-origin
+		// Cross-Origin-Embedder-Policy: require-corp
+		//{ name: "webkit", use: { ...devices["Desktop Safari"] } },
+	],
 	webServer: {
 		command: `node_modules/.bin/vite preview --host localhost --port ${port} --strictPort`,
 		url: `${baseURL}/login`,
