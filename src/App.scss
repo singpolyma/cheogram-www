@@ -523,6 +523,7 @@ li.MuiListSubheader-root {
 
 		.cs-message-group__content {
 			flex: 1;
+			max-width: 80em;
 		}
 
 		.cs-message:not(:only-child) {
