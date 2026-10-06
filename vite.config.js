@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
 	const isTest = Boolean(process.env.VITEST);
 	return {
 		test: {
+			include: ["src/**/*.test.{ts,tsx}"],
 			silent: "passed-only",
 			server: { deps: { inline: ["borogove"] } },
 		},

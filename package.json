@@ -59,6 +59,9 @@
 	"scripts": {
 		"build": "npm run format:check ; npm test && tsc -b && vite build",
 		"test": "vitest run --reporter=dot",
+		"test:e2e": "node scripts/e2e.mjs --headed",
+		"test:e2e:debug": "node scripts/e2e.mjs --debug",
+		"test:e2e:headless": "node scripts/e2e.mjs",
 		"format": "oxfmt src",
 		"format:check": "oxfmt --check src"
 	},
@@ -76,6 +79,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.37.0",
+		"@playwright/test": "^1.63.0",
 		"@sentry/cli": "^3.4.2",
 		"@testing-library/react": "16.3.0",
 		"@vitejs/plugin-react": "^6.1.1",
