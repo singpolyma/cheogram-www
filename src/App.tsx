@@ -17,6 +17,7 @@ import {
 import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 import { LoginRequest } from "./components/LoginRequest";
+import { mediaStore } from "./media-store";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -33,7 +34,6 @@ Sentry.init({
 	replaysOnErrorSampleRate: 1.0,
 });
 
-const mediaStore = await borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
 if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {

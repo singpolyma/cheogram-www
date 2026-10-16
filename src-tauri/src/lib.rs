@@ -1,7 +1,23 @@
+mod media;
+
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
 	tauri::Builder::default()
+		.plugin(tauri_plugin_opener::init())
+		.invoke_handler(tauri::generate_handler![
+			media::begin_media,
+			media::write_media,
+			media::finish_media,
+			media::has_media,
+			media::remove_media
+		])
+		.register_asynchronous_uri_scheme_protocol("tauri", media::protocol)
 		.setup(|app| {
+			app.manage(media::MediaCache::new(
+				app.path().app_cache_dir()?.join("media"),
+			)?);
 			if cfg!(debug_assertions) {
 				app.handle().plugin(
 					tauri_plugin_log::Builder::default()
@@ -9,6 +25,13 @@ pub fn run() {
 						.build(),
 				)?;
 			}
+			// Build the configured window here so native navigation hooks are installed
+			// before its first page loads.
+			let navigation_app = app.handle().clone();
+			let window =
+				tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+					.on_navigation(move |url| !media::open_navigation(&navigation_app, url));
+			window.build()?;
 			Ok(())
 		})
 		.run(tauri::generate_context!())

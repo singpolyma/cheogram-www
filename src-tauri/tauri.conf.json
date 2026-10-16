@@ -12,6 +12,7 @@
 	"app": {
 		"windows": [
 			{
+				"create": false,
 				"title": "Cheogram",
 				"titleBarStyle": "Transparent",
 				"backgroundColor": "#7401cf",
