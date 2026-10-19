@@ -4,6 +4,9 @@ import { CircularProgress } from "@mui/material";
 import { newAccount } from "./components/Login";
 import { Suspense, useEffect, useState } from "react";
 import * as borogove from "borogove";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { onAction } from "@tauri-apps/plugin-notification";
 import { borogove_persistence_Sqlite as borogoveSqlite } from "borogove/sqlite-wasm";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
@@ -44,6 +47,11 @@ if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
 }
 
 export type Accounts = Record<string, ReturnType<typeof newAccount>>;
+
+const chatForNotification = (data: NotificationData, accounts: Accounts) => {
+	if (data.type === "loginRequest") return null;
+	return accounts[data.accountId]?.client.getChat(data.chatId) ?? null;
+};
 
 export type Context = {
 	accounts: Accounts;
@@ -166,10 +174,7 @@ const AppInner = () => {
 			}>,
 		) => {
 			const { event: action, data } = event.data;
-			const chat =
-				data.type === "loginRequest"
-					? null
-					: (accounts[data.accountId]?.client.getChat(data.chatId) ?? null);
+			const chat = chatForNotification(data, accounts);
 			switch (action) {
 				case "notificationclick":
 					onNotificationClick(data, chat);
@@ -185,6 +190,25 @@ const AppInner = () => {
 
 		return () => serviceWorker?.removeEventListener("message", handler);
 	}, [accounts, onNotificationClick, onNotificationClose]);
+
+	useEffect(() => {
+		if (!isTauri()) return;
+
+		const handler = onAction(async ({ actionId, notification }) => {
+			if (actionId !== "tap" || !notification) return;
+
+			const data = notification.extra as NotificationData;
+			const chat = chatForNotification(data, accounts);
+
+			onNotificationClick(data, chat);
+			const appWindow = getCurrentWindow();
+			await appWindow.show();
+			await appWindow.unminimize();
+			await appWindow.setFocus();
+		});
+
+		return () => void handler.then((handler) => handler.unregister());
+	}, [accounts, onNotificationClick]);
 
 	return (
 		<SettingsContext.Provider value={settings}>

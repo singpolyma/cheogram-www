@@ -234,7 +234,7 @@ export const Call = ({
 		};
 	}, [accounts]);
 
-	const notificationRef = useRef<Notification | null>(null);
+	const notificationRef = useRef<Pick<Notification, "close"> | null>(null);
 	const stopNowRef = useRef(() => {});
 	const playingCancelledRef = useRef(false);
 	const callStatusEvent = useEffectEvent(() => {

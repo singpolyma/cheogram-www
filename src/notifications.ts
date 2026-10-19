@@ -2,6 +2,11 @@ import { useCallback } from "react";
 import { useNavigate } from "react-router";
 import { assertNever } from "./assert-never";
 import * as borogove from "borogove";
+import { isTauri } from "@tauri-apps/api/core";
+import {
+	removeActive,
+	sendNotification,
+} from "@tauri-apps/plugin-notification";
 import { href, readyServiceWorker } from "./util";
 
 type ChatNotificationData = {
@@ -65,9 +70,19 @@ export const useNotifications = () => {
 	const showNotification = useCallback<ShowNotification>(
 		async (title, options, chat) => {
 			const worker = await readyServiceWorker;
+
 			if (worker) {
 				await worker.showNotification(title, options);
 				return null;
+			} else if (isTauri()) {
+				const id = crypto.getRandomValues(new Int32Array(1))[0];
+				sendNotification({
+					id,
+					title,
+					body: options.body,
+					extra: options.data,
+				});
+				return { close: () => removeActive([{ id }]) };
 			} else {
 				const notification = new Notification(title, options);
 				let clicked = false;
@@ -93,8 +108,7 @@ export type ShowNotification = (
 	title: string,
 	options: NotificationOptions & { data: NotificationData },
 	chat: borogove.Chat | null,
-) => Promise<Notification | null>;
-
+) => Promise<Pick<Notification, "close"> | null>;
 export const showMessageNotification = async (
 	accountId: string,
 	sender: borogove.Member,
