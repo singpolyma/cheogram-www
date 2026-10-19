@@ -183,7 +183,7 @@ const AppInner = () => {
 		};
 		serviceWorker.addEventListener("message", handler);
 
-		return () => serviceWorker.removeEventListener("message", handler);
+		return () => serviceWorker?.removeEventListener("message", handler);
 	}, [accounts, onNotificationClick, onNotificationClose]);
 
 	return (

@@ -1,9 +1,10 @@
 import * as borogove from "borogove";
+import { isTauri } from "@tauri-apps/api/core";
 import Delta from "quill-delta";
 import { href as rhref } from "react-router";
 import { useRef, useCallback, useEffect, useSyncExternalStore } from "react";
 
-export const serviceWorker = navigator.serviceWorker;
+export const serviceWorker = isTauri() ? undefined : navigator.serviceWorker;
 export const readyServiceWorker = serviceWorker?.ready ?? Promise.resolve(null);
 
 export const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
