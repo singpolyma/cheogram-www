@@ -22,6 +22,7 @@ serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2.12.4", features = [] }
 tauri-plugin-log = "2"
+tauri-plugin-opener = { git = "https://github.com/tauri-apps/plugins-workspace", branch = "v2" }
 base64 = "0.22"
 hex = "0.4.3"
 mime2ext = "0.1.54"
@@ -33,4 +34,3 @@ infer = "0.22.0"
 tempfile = "3.27.0"
 
 sanitize-filename = "0.6"
-tauri-plugin-opener = "2"
