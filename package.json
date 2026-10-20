@@ -19,7 +19,7 @@
 		"@mui/material": "^7.3.5",
 		"@privacyresearch/libsignal-protocol-typescript": "^0.0.16",
 		"@sentry/browser": "^10.52.0",
-		"@sqlite.org/sqlite-wasm": "^3.53.0-build1",
+		"@sqlite.org/sqlite-wasm": "^3.54.1-build1",
 		"@types/react": "<= 18.2.0",
 		"@types/react-dom": "<= 18.2.0",
 		"borogove": "^0.0.1",
