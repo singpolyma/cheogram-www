@@ -67,7 +67,7 @@ export const Chats = () => {
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const [searchQ, setSearchQ] = useQueryState("q");
-	const [searchTag, setSearchTag] = useQueryState("tag");
+	const [searchFilter, setSearchFilter] = useQueryState("filter");
 	const { persistence, client, status, setStatus, logout } = useOutletContext<{
 		persistence: borogove.Persistence & borogove.persistence.KeyValueStore;
 		client: borogove.Client;
@@ -309,9 +309,12 @@ export const Chats = () => {
 				}
 			}
 		}
-		return searchTag
-			? results.filter((c) => c.getTags().includes(searchTag))
-			: results;
+		return results.filter((c) => {
+			if (searchFilter === "unread") return c.unreadCount() > 0;
+			if (searchFilter?.startsWith("tag:"))
+				return c.getTags().includes(searchFilter.slice(4));
+			return true;
+		});
 	};
 
 	const [searchResultLimit, setSearchResultLimit] = useState(5);
@@ -616,21 +619,21 @@ export const Chats = () => {
 						/>
 					)}
 				</AwaitOnce>
-				{tags.size > 0 && (
-					<select
-						id="tag-nav"
-						onChange={(e) =>
-							setSearchTag(e.target.value ? e.target.value : null)
-						}
-					>
-						<option value="">All Chats</option>
-						{tags.keys().map((t) => (
-							<option value={t} key={t} selected={searchTag === t}>
-								{t}
-							</option>
-						))}
-					</select>
-				)}
+				<select
+					id="tag-nav"
+					value={searchFilter ?? "all"}
+					onChange={(e) =>
+						setSearchFilter(e.target.value === "all" ? null : e.target.value)
+					}
+				>
+					<option value="all">All Chats</option>
+					<option value="unread">Unread</option>
+					{tags.keys().map((t) => (
+						<option value={`tag:${t}`} key={t}>
+							{t}
+						</option>
+					))}
+				</select>
 				{subnav !== "apps" && subnav != "requests" && (
 					<nav aria-label="Chat List">
 						{searchQ && searchQ.length > 0 && (
