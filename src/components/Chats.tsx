@@ -1,14 +1,22 @@
 import * as borogove from "borogove";
 import Fuse from "fuse.js";
 import {
+	Button as MuiButton,
+	Checkbox,
 	Chip,
 	CircularProgress,
+	Dialog,
+	DialogActions,
+	DialogContent,
+	DialogContentText,
+	DialogTitle,
 	Fab,
+	FormControlLabel,
 	Menu,
 	MenuItem,
-	Dialog,
 	ListItemIcon,
 	ListSubheader,
+	TextField,
 	useMediaQuery,
 } from "@mui/material";
 import { QRCanvas, frontalCamera } from "qr/dom.js";
@@ -88,7 +96,8 @@ export const Chats = () => {
 
 	const innerChatRef = useRef<{
 		addMention: (member: borogove.Member) => void;
-	}>({ addMention: () => {} });
+		moderateRecent: (member: borogove.Member, reason: string) => void;
+	}>({ addMention: () => {}, moderateRecent: () => {} });
 
 	const [typingMembers, setTypingMembers] = useState<
 		Record<string, borogove.Member[]>
@@ -176,6 +185,7 @@ export const Chats = () => {
 	const [addRoleAnchorEl, setAddRoleAnchorEl] = useState<null | HTMLElement>(
 		null,
 	);
+	const [banMember, setBanMember] = useState<borogove.Member | null>(null);
 
 	const [popupMember, setPopupMember] = useState<borogove.Member | undefined>();
 	const [scanQRCode, setScanQRCode] = useState(false);
@@ -226,6 +236,21 @@ export const Chats = () => {
 		if (trust) chat.setTrusted(trust);
 		chat.bookmark();
 		return chat;
+	};
+
+	const confirmBan = (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (!banMember || !activeChat) return;
+		const data = new FormData(event.currentTarget);
+		const reason = String(data.get("reason") ?? "").trim();
+		setBanMember(null);
+		const role = activeChat
+			.availableRoles(banMember)
+			.find((r) => r.id === "outcast");
+		if (role) activeChat.addRole(banMember, role);
+		if (data.get("moderate") !== null) {
+			innerChatRef.current.moderateRecent(banMember, reason);
+		}
 	};
 
 	const conversationInfo = (c: borogove.Chat) => {
@@ -1124,9 +1149,13 @@ export const Chats = () => {
 										<MenuItem
 											key={role.id}
 											onClick={() => {
-												activeChat?.addRole(popupMember, role);
-												setPopupMember(undefined);
 												setAddRoleAnchorEl(null);
+												setPopupMember(undefined);
+												if (role.id === "outcast") {
+													setBanMember(popupMember);
+													return;
+												}
+												activeChat?.addRole(popupMember, role);
 											}}
 										>
 											{role.title}
@@ -1167,6 +1196,34 @@ export const Chats = () => {
 					>
 						Mention
 					</Button>
+				</Dialog>
+			)}
+
+			{banMember && (
+				<Dialog open onClose={() => setBanMember(null)} id="ban-dialog">
+					<DialogTitle>Ban {banMember.displayName}?</DialogTitle>
+					<form onSubmit={confirmBan}>
+						<DialogContent>
+							<DialogContentText>
+								They will be removed from this channel and unable to rejoin.
+							</DialogContentText>
+							<FormControlLabel
+								control={<Checkbox name="moderate" defaultChecked />}
+								label="Also moderate their recent messages"
+							/>
+							<TextField
+								name="reason"
+								label="Reason"
+								defaultValue="Spam"
+								fullWidth
+								margin="dense"
+							/>
+						</DialogContent>
+						<DialogActions>
+							<MuiButton onClick={() => setBanMember(null)}>Cancel</MuiButton>
+							<MuiButton type="submit">Ban</MuiButton>
+						</DialogActions>
+					</form>
 				</Dialog>
 			)}
 
