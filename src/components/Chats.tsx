@@ -42,9 +42,11 @@ import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+	faAt,
 	faPencil,
 	faPlus,
 	faXmark,
+	faComment,
 	faMagnifyingGlassArrowRight,
 	faThumbtack,
 } from "@fortawesome/free-solid-svg-icons";
@@ -405,12 +407,15 @@ export const Chats = () => {
 		isMobile,
 	]);
 
-	const navigateToChat = async (c: borogove.Chat) => {
+	const navigateToChat = async (
+		c: borogove.Chat,
+		linkParams: URLSearchParams = searchParams,
+	) => {
 		const scrollTo = getChatExtras(c.chatId)?.scrollTo;
 		const readUpTo = await c.readUpTo();
 		const readUpToId = readUpTo?.serverId;
 		navigate(
-			href("./chats/:chatId", { chatId: c.chatId }, searchParams) +
+			href("./chats/:chatId", { chatId: c.chatId }, linkParams) +
 				(scrollTo || readUpToId ? `#message:${scrollTo || readUpToId}` : ""),
 		);
 	};
@@ -1137,6 +1142,37 @@ export const Chats = () => {
 						)}
 					</div>
 
+					<div>
+						{popupMember.chat && !popupMember.isSelf && (
+							<Button
+								icon={<FontAwesomeIcon icon={faComment} />}
+								onClick={() => {
+									const memberChat = popupMember.chat;
+									if (!memberChat) return;
+									const params = new URLSearchParams(searchParams);
+									params.delete("memberQ");
+									const chat = client.startChat(memberChat);
+									setPopupMember(undefined);
+									setAddRoleAnchorEl(null);
+									void navigateToChat(chat, params);
+								}}
+							>
+								Chat
+							</Button>
+						)}
+
+						<Button
+							icon={<FontAwesomeIcon icon={faAt} />}
+							onClick={() => {
+								innerChatRef.current.addMention(popupMember);
+								setPopupMember(undefined);
+								setAddRoleAnchorEl(null);
+							}}
+						>
+							Mention
+						</Button>
+					</div>
+
 					<AwaitOnce
 						resolve={() => popupMember.status(client)}
 						fallback={<div />}
@@ -1157,16 +1193,6 @@ export const Chats = () => {
 					>
 						{(profile) => <Profile profile={profile} />}
 					</AwaitOnce>
-
-					<Button
-						onClick={() => {
-							innerChatRef.current.addMention(popupMember);
-							setPopupMember(undefined);
-							setAddRoleAnchorEl(null);
-						}}
-					>
-						Mention
-					</Button>
 				</Dialog>
 			)}
 
