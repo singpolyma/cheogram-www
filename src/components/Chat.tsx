@@ -149,6 +149,7 @@ export const ChatInner = () => {
 		setPopupMember: (member: borogove.Member) => void;
 		innerChatRef: MutableRefObject<{
 			addMention: (member: borogove.Member) => void;
+			moderateRecent: (member: borogove.Member, reason: string) => void;
 		}>;
 		isInvite: boolean;
 		persistence: borogove.persistence.KeyValueStore & borogove.Persistence;
@@ -681,9 +682,37 @@ export const ChatInner = () => {
 		[inputRef],
 	);
 
+	const moderateRecent = useCallback(
+		async (member: borogove.Member, reason: string) => {
+			for (const message of messages) {
+				if (message.senderId === member.id) {
+					activeChat.moderate(message, reason);
+				}
+			}
+
+			// Keep paging back through history at least one day, and past that until
+			// we reach a page with no messages from this member
+			const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+			let before: borogove.ChatMessage | null = messages[0] ?? null;
+			while (true) {
+				const page = await activeChat.getMessagesBefore(before);
+				const fromMember = page.filter((m) => m.senderId === member.id);
+				for (const message of fromMember) {
+					activeChat.moderate(message, reason);
+				}
+				const oldest = Date.parse(page[0]?.timeSent ?? "");
+				// ! oldest > cutoff instead of oldest < cutoff because of NaN
+				if (fromMember.length < 1 && !(oldest > cutoff)) break;
+				before = page[0];
+			}
+		},
+		[activeChat, messages],
+	);
+
 	useEffect(() => {
 		innerChatRef.current.addMention = addMention;
-	}, [innerChatRef, addMention]);
+		innerChatRef.current.moderateRecent = moderateRecent;
+	}, [innerChatRef, addMention, moderateRecent]);
 
 	const toggleDetails = useCallback(() => {
 		if (location.pathname.endsWith("/details")) {

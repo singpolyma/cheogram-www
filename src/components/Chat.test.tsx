@@ -47,7 +47,7 @@ it("reports an empty typing string when the composer is cleared", async () => {
 		client: mock<Client>(),
 		getChatExtras: () => undefined,
 		setChatExtras: vi.fn(),
-		innerChatRef: { current: { addMention: vi.fn() } },
+		innerChatRef: { current: { addMention: vi.fn(), moderateRecent: vi.fn() } },
 		isInvite: false,
 		persistence: mock<Persistence & persistence.KeyValueStore>({
 			get: async () => null,
