@@ -1,12 +1,13 @@
 import { Avatar, Status, UserStatus } from "@chatscope/chat-ui-kit-react";
 import { Image } from "react-img-placeholder";
-import { HTMLAttributes } from "react";
+import { HTMLAttributes, ReactNode } from "react";
 
 export const AvatarWithPlaceholder = ({
 	displayName,
 	photoUri,
 	placeholderUri,
 	status,
+	children,
 	"aria-label": ariaLabel,
 	...rest
 }: HTMLAttributes<HTMLDivElement> & {
@@ -16,6 +17,7 @@ export const AvatarWithPlaceholder = ({
 	status?: UserStatus;
 	onClick?: () => void;
 	size?: "xs" | "sm" | "md" | "lg" | "fluid";
+	children?: ReactNode;
 }) => {
 	return (
 		<Avatar {...rest} aria-label={ariaLabel}>
@@ -27,6 +29,7 @@ export const AvatarWithPlaceholder = ({
 				aria-hidden={ariaLabel ? "true" : undefined}
 			/>
 			{typeof status === "string" && <Status status={status} size="md" />}
+			{children}
 		</Avatar>
 	);
 };
