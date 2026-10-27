@@ -189,6 +189,21 @@ export const Call = ({
 			: null;
 	const callStatus = call?.callStatus();
 
+	const callAccountSelfChat = callAccountId
+		? accounts[callAccountId]?.client?.getChat(callAccountId)
+		: null;
+	const callAccountIndicator = callAccountId ? (
+		<div className="call-account" title={`Account: ${callAccountId}`}>
+			<AvatarWithPlaceholder
+				aria-hidden={true}
+				size="xs"
+				placeholderUri={callAccountSelfChat?.getPlaceholder()}
+				photoUri={callAccountSelfChat?.getPhoto()}
+			/>
+			<span>for {callAccountSelfChat?.getDisplayName()}</span>
+		</div>
+	) : null;
+
 	const getCallMedia = useEffectEvent(
 		async (
 			session: borogove.calls.InitiatedSession,
@@ -468,10 +483,10 @@ export const Call = ({
 								style={{ marginRight: "1em" }}
 							/>
 							<AvatarWithPlaceholder
+								className="call-participant"
 								photoUri={callChat.getPhoto()}
 								placeholderUri={callChat.getPlaceholder()}
 								displayName={callChat.getDisplayName()}
-								style={{ display: "inline-block", marginRight: "1em" }}
 								onClick={() =>
 									navigate(
 										href(
@@ -481,7 +496,15 @@ export const Call = ({
 										),
 									)
 								}
-							/>
+							>
+								<AvatarWithPlaceholder
+									className="call-participant-account"
+									size="xs"
+									displayName={`Account: ${callAccountId}`}
+									placeholderUri={callAccountSelfChat?.getPlaceholder()}
+									photoUri={callAccountSelfChat?.getPhoto()}
+								/>
+							</AvatarWithPlaceholder>
 							<span
 								style={{
 									display: "inline-block",
@@ -560,6 +583,7 @@ export const Call = ({
 									{callStatus === borogove.calls.CallStatus.Failed &&
 										"Failed to connect"}
 								</h2>
+								{callAccountIndicator}
 
 								<div className="h-card">
 									<AvatarWithPlaceholder
@@ -618,6 +642,7 @@ export const Call = ({
 								/>
 
 								<h2>Incoming call</h2>
+								{callAccountIndicator}
 
 								<div className="h-card">
 									<AvatarWithPlaceholder

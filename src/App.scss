@@ -1392,6 +1392,7 @@ section.cs-message {
 	h2 {
 		padding: 0;
 		font-size: 1.5em;
+		margin-bottom: 0;
 	}
 
 	img {
@@ -1426,6 +1427,27 @@ section.cs-message {
 		align-items: center;
 		justify-content: center;
 		margin-top: 1.5em;
+	}
+
+	.call-account {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5em;
+		font-size: 0.85em;
+		line-height: 1;
+	}
+
+	.call-participant {
+		display: inline-block;
+		margin-right: 1em;
+
+		.call-participant-account {
+			position: absolute;
+			right: -1.5px;
+			bottom: calc(3% - 0.5px);
+			animation: call-indicator-pulse 1.5s ease-in-out infinite;
+		}
 	}
 }
 
@@ -1712,6 +1734,17 @@ button.MuiFab-root {
 
 	a.active {
 		background: $color-primary-light;
+	}
+}
+
+@keyframes call-indicator-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+
+	50% {
+		opacity: 0.2;
 	}
 }
 
