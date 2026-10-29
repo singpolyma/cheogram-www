@@ -52,7 +52,7 @@ export const LoginRequest = ({
 							sx={{
 								transform: "translateX(-50%)",
 								padding: "1em 4em",
-								borderRadius: "1em",
+								borderRadius: "var(--border-radius)",
 								textAlign: "center",
 							}}
 						>
@@ -77,7 +77,7 @@ export const LoginRequest = ({
 										setLoginRequest(null);
 									}}
 									style={{
-										borderRadius: "10em",
+										borderRadius: "var(--border-radius)",
 										padding: "0.5em 2em",
 									}}
 								>
@@ -93,7 +93,7 @@ export const LoginRequest = ({
 									}}
 									style={{
 										background: "red",
-										borderRadius: "10em",
+										borderRadius: "var(--border-radius)",
 										color: "white",
 										padding: "0.5em 2em",
 									}}

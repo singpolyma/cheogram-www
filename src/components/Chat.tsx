@@ -31,6 +31,7 @@ import {
 	Suspense,
 	useState,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useCallback,
@@ -49,6 +50,7 @@ import {
 	Message,
 	MessageList,
 	MessageInput,
+	InputToolbox,
 	SendButton,
 	TypingIndicator,
 } from "@chatscope/chat-ui-kit-react";
@@ -135,6 +137,23 @@ type Group = {
 	messages: borogove.ChatMessage[];
 };
 
+const messageListComponents = {
+	Header: () => <div className="chat-header-spacer" />,
+	Footer: () => <div className="chat-composer-spacer" />,
+};
+
+function measureScrollbarWidth(scroller: HTMLElement | null) {
+	if (!scroller) return 0;
+	const style = getComputedStyle(scroller);
+	return Math.max(
+		0,
+		scroller.offsetWidth -
+			scroller.clientWidth -
+			parseFloat(style.borderLeftWidth) -
+			parseFloat(style.borderRightWidth),
+	);
+}
+
 export const ChatInner = () => {
 	const { enterIsSend, richTextToolbar, messageRequests } =
 		useContext(SettingsContext);
@@ -189,8 +208,13 @@ export const ChatInner = () => {
 	const scrollTop = useRef<string | null>(null);
 	const inputRef = useRef<QuillInner>();
 	const messageListContainer = useRef<HTMLDivElement | null>(null);
-	const virtuosoContainer = useRef<HTMLDivElement | null>(null);
+	const composerRef = useRef<HTMLDivElement | null>(null);
+	const [scroller, setScroller] = useState<HTMLElement | null>(null);
+	const setScrollerRef = useCallback((node: HTMLElement | Window | null) => {
+		setScroller(node instanceof HTMLElement ? node : null);
+	}, []);
 	const messageList = useRef<VirtuosoHandle | null>(null);
+	const headerHeight = useRef(0);
 	const {
 		messages: initialMessages,
 		members: initialMembers,
@@ -235,11 +259,10 @@ export const ChatInner = () => {
 						idx + 1 < messages.length
 							? ["readUpToMarker"]
 							: [];
-					// There is a group less than 5 messages from the same sender and thread not more than 2 minutes long
 					if (
 						lastGroup &&
 						lastGroup !== "readUpToMarker" &&
-						lastGroup.messages.length < 5 &&
+						lastGroup.messages.length < 10 &&
 						(message.moderationReason() ||
 							lastGroup.senderId === message.senderId) &&
 						lastGroup.threadId === message.threadId &&
@@ -249,7 +272,8 @@ export const ChatInner = () => {
 						Math.abs(
 							new Date(lastGroup.messages[0].timeSent).getTime() -
 								new Date(message.timeSent).getTime(),
-						) < 120000
+						) <
+							10 * 60 * 1000
 					) {
 						return [
 							...groups.slice(0, -1),
@@ -415,7 +439,10 @@ export const ChatInner = () => {
 		if (!messageList.current) return;
 
 		if (hashIndex) {
-			messageList.current.scrollToIndex({ index: hashIndex });
+			messageList.current.scrollToIndex({
+				index: hashIndex,
+				offset: -headerHeight.current,
+			});
 		} else if (messageId) {
 			const chat = activeChat;
 			const message = await persistence.getMessage(
@@ -937,7 +964,11 @@ export const ChatInner = () => {
 		);
 		if (!typingText) return null;
 
-		return <TypingIndicator content={typingText} />;
+		return (
+			<div as={InputToolbox} className="chat-typing-overlay">
+				<TypingIndicator content={typingText} />
+			</div>
+		);
 	};
 
 	const waitForImagesLoaded = useCallback(() => {
@@ -1051,37 +1082,61 @@ export const ChatInner = () => {
 			setAtBottom(nowAtBottom);
 	};
 
-	useEffect(() => {
-		if (atBottom) {
-			(async () => {
-				await waitForImagesLoaded();
-				setTimeout(() => {
-					console.log("XYZZY force to bottom", atBottom);
-					messageList.current?.scrollToIndex({
-						index: Number.MAX_SAFE_INTEGER,
-						align: "end",
-					});
-				}, 400);
-			})();
-		}
-	}, [messages.length, atBottom, waitForImagesLoaded]);
-
-	useEffect(() => {
-		const container = virtuosoContainer.current;
-		if (!container) return;
-
-		const observer = new ResizeObserver(() => {
-			if (!atBottom) return;
-
+	const forceToBottom = useCallback(async () => {
+		await waitForImagesLoaded();
+		setTimeout(() => {
+			console.log("XYZZY force to bottom", atBottom);
 			messageList.current?.scrollToIndex({
 				index: Number.MAX_SAFE_INTEGER,
 				align: "end",
 			});
-		});
-		observer.observe(container);
+		}, 400);
+	}, [atBottom, waitForImagesLoaded]);
+
+	useEffect(() => {
+		if (atBottom) void forceToBottom();
+	}, [messages.length, atBottom, forceToBottom]);
+
+	const followComposerResize = useEffectEvent((heightChange: number) => {
+		if (atBottom && heightChange > 0)
+			messageList.current?.scrollBy({ top: heightChange, behavior: "auto" });
+	});
+
+	useLayoutEffect(() => {
+		const container = messageListContainer.current?.parentElement;
+		const header = container?.querySelector<HTMLElement>(
+			":scope > .cs-conversation-header",
+		);
+		if (!container || !header) return;
+		const composer = composerRef.current;
+
+		// Keep the message spacer stable when the floating header wraps or resizes.
+		if (!headerHeight.current)
+			headerHeight.current = header.getBoundingClientRect().height;
+		container.style.setProperty(
+			"--chat-header-height",
+			`${headerHeight.current}px`,
+		);
+
+		const update = () => {
+			container.style.setProperty(
+				"--chat-scrollbar-width",
+				`${measureScrollbarWidth(scroller)}px`,
+			);
+			const previousHeight = parseFloat(
+				container.style.getPropertyValue("--chat-composer-height"),
+			);
+			const height = composer?.getBoundingClientRect().height ?? 0;
+			container.style.setProperty("--chat-composer-height", `${height}px`);
+			followComposerResize(height - previousHeight);
+		};
+		const observer = new ResizeObserver(update);
+		if (composer) observer.observe(composer);
+		if (scroller) observer.observe(scroller);
+		update();
 
 		return () => observer.disconnect();
-	}, [atBottom]);
+	}, [active, tabIndex, isInvite, scroller, virtuosoGeneration]);
 
 	const pgUpRef = useHotkeys(
 		"PageUp",
@@ -1318,14 +1373,15 @@ export const ChatInner = () => {
 						/>
 					)}
 					<div
-						ref={virtuosoContainer}
 						className="virtuoso-container"
 						style={{ display: tabIndex === 0 ? "block" : "none" }}
 					>
 						<Virtuoso
 							aria-label="Chat Messages"
+							components={messageListComponents}
 							key={virtuosoGeneration}
 							ref={messageList}
+							scrollerRef={setScrollerRef}
 							followOutput={() => atBottom}
 							alignToBottom={true}
 							startReached={onYReachStart}
@@ -1431,20 +1487,17 @@ export const ChatInner = () => {
 						/>
 					</div>
 					{tabIndex === 0 && (
-						<>
-							{getTypingIndicator()}
-							<Button
-								title="Jump to bottom"
-								className={"jump-to-bottom " + (atBottom ? "" : "visible")}
-								{...{ inert: atBottom ? "" : undefined }}
-								icon={
-									<FontAwesomeIcon
-										icon={faAnglesDown}
-										onClick={() => jumpToBottom()}
-									/>
-								}
-							/>
-						</>
+						<Button
+							title="Jump to bottom"
+							className={"jump-to-bottom " + (atBottom ? "" : "visible")}
+							{...{ inert: atBottom ? "" : undefined }}
+							icon={
+								<FontAwesomeIcon
+									icon={faAnglesDown}
+									onClick={() => jumpToBottom()}
+								/>
+							}
+						/>
 					)}
 					{isInvite && (
 						<div className="invite-approve">
@@ -1498,148 +1551,154 @@ export const ChatInner = () => {
 				</div>
 
 				{tabIndex === 0 && !isInvite && (
-					<div as={MessageInput} id="message-input-root">
-						{replyTo && (
-							<div className="reply">
-								<span>
-									Replying to{" "}
-									<span className="h-card">
-										{members.get(replyTo.senderId)?.displayName}
+					<div as={MessageInput} className="chat-composer" ref={composerRef}>
+						{getTypingIndicator()}
+						<div id="message-input-root">
+							{replyTo && (
+								<div className="reply">
+									<span>
+										Replying to{" "}
+										<span className="h-card">
+											{members.get(replyTo.senderId)?.displayName}
+										</span>
 									</span>
-								</span>
-								<Button
-									onClick={() => {
-										setReplyTo(null);
-										setSelectedThread(null);
-									}}
-									title="Cancel reply"
-									icon={<FontAwesomeIcon icon={faCircleXmark} />}
-								/>
-							</div>
-						)}
-						{attachmentError && (
-							<Alert severity="error" onClose={() => setAttachmentError(null)}>
-								{attachmentError}
-							</Alert>
-						)}
-						{(attachmentProgress || attachments.length > 0) && (
-							<div className="attachments">
-								{attachments.map((attachment) => (
-									<img
-										crossOrigin="anonymous"
-										key={attachment.uri}
-										src={attachment.uri}
-										alt={attachment.attachment.name ?? undefined}
-										title="Click to remove"
-										onClick={() => removeAttachment(attachment)}
-									/>
-								))}
-								{attachmentProgress && <CircularProgress />}
-							</div>
-						)}
-						<div className="cs-message-input" ref={inputHotkeyRef}>
-							<div className="cs-message-input__tools">
-								{activeChat.hasCommands() && (
-									<CommandMenu
-										chat={activeChat}
-										addSession={addCommandSession}
-									/>
-								)}
-								{activeChat.canSend() && (
-									<>
-										<Button
-											onClick={() => setSelectedThread(uuidv7())}
-											onContextMenu={(event) => {
-												event.preventDefault();
-												setSelectedThread(null);
-											}}
-											title={
-												currentThread
-													? "Thread to send this message to. Click to start a new thread or right-click to clear"
-													: "Click to start a new thread"
-											}
-											icon={
-												currentThread ? (
-													<img
-														src={borogove.Identicon.svg(currentThread ?? "")}
-														alt="Thread icon"
-														className="svg-inline--fa"
-													/>
-												) : (
-													<SpoolIcon />
-												)
-											}
-										/>
-										<AttachmentButton
-											title="Attach media to message"
-											onClick={handleAttach}
-										/>
-									</>
-								)}
-							</div>
-							{activeChat.canSend() ? (
-								<>
-									<Quill
-										aria-label="Compose message"
-										className="cs-message-input__content-editor-wrapper"
-										ref={inputRef}
-										toolbar={richTextToolbar}
-										onTextChange={handleChange}
-										triggerRecentEdit={triggerRecentEdit}
-										enterIsSend={enterIsSend && handleSend}
-										mentionHandler={mentionHandler}
-										mentionClose={mentionClose}
-										attachFiles={attachFiles}
-										placeholder="Send message"
-									/>
-									{!editing && (
-										<div className="cs-message-input__tools">
-											<SendButton
-												title="Send message"
-												onClick={handleSend}
-												disabled={inputEmpty && attachments.length < 1}
-											/>
-										</div>
-									)}
-								</>
-							) : (
-								activeChat instanceof borogove.Channel && (
 									<Button
-										style={{ marginLeft: "auto" }}
+										onClick={() => {
+											setReplyTo(null);
+											setSelectedThread(null);
+										}}
+										title="Cancel reply"
+										icon={<FontAwesomeIcon icon={faCircleXmark} />}
+									/>
+								</div>
+							)}
+							{attachmentError && (
+								<Alert
+									severity="error"
+									onClose={() => setAttachmentError(null)}
+								>
+									{attachmentError}
+								</Alert>
+							)}
+							{(attachmentProgress || attachments.length > 0) && (
+								<div className="attachments">
+									{attachments.map((attachment) => (
+										<img
+											crossOrigin="anonymous"
+											key={attachment.uri}
+											src={attachment.uri}
+											alt={attachment.attachment.name ?? undefined}
+											title="Click to remove"
+											onClick={() => removeAttachment(attachment)}
+										/>
+									))}
+									{attachmentProgress && <CircularProgress />}
+								</div>
+							)}
+							<div className="cs-message-input" ref={inputHotkeyRef}>
+								<div className="cs-message-input__tools">
+									{activeChat.hasCommands() && (
+										<CommandMenu
+											chat={activeChat}
+											addSession={addCommandSession}
+										/>
+									)}
+									{activeChat.canSend() && (
+										<>
+											<Button
+												onClick={() => setSelectedThread(uuidv7())}
+												onContextMenu={(event) => {
+													event.preventDefault();
+													setSelectedThread(null);
+												}}
+												title={
+													currentThread
+														? "Thread to send this message to. Click to start a new thread or right-click to clear"
+														: "Click to start a new thread"
+												}
+												icon={
+													currentThread ? (
+														<img
+															src={borogove.Identicon.svg(currentThread ?? "")}
+															alt="Thread icon"
+															className="svg-inline--fa"
+														/>
+													) : (
+														<SpoolIcon />
+													)
+												}
+											/>
+											<AttachmentButton
+												title="Attach media to message"
+												onClick={handleAttach}
+											/>
+										</>
+									)}
+								</div>
+								{activeChat.canSend() ? (
+									<>
+										<Quill
+											aria-label="Compose message"
+											className="cs-message-input__content-editor-wrapper"
+											ref={inputRef}
+											toolbar={richTextToolbar}
+											onTextChange={handleChange}
+											triggerRecentEdit={triggerRecentEdit}
+											enterIsSend={enterIsSend && handleSend}
+											mentionHandler={mentionHandler}
+											mentionClose={mentionClose}
+											attachFiles={attachFiles}
+											placeholder="Send message"
+										/>
+										{!editing && (
+											<div className="cs-message-input__tools">
+												<SendButton
+													title="Send message"
+													onClick={handleSend}
+													disabled={inputEmpty && attachments.length < 1}
+												/>
+											</div>
+										)}
+									</>
+								) : (
+									activeChat instanceof borogove.Channel && (
+										<Button
+											style={{ marginLeft: "auto" }}
+											border
+											onClick={() => {
+												activeChat.requestToSend();
+												setRequestToSpeakSent(true);
+											}}
+											disabled={requestToSpeakSent}
+										>
+											{requestToSpeakSent ? "Request Sent" : "Request to Speak"}
+										</Button>
+									)
+								)}
+							</div>
+							{editing && (
+								<div className="edit-tools">
+									<small>editing</small>
+									<Button
 										border
 										onClick={() => {
-											activeChat.requestToSend();
-											setRequestToSpeakSent(true);
+											setEditing(null);
+											inputRef.current?.setText("");
+											clearAttachments();
 										}}
-										disabled={requestToSpeakSent}
 									>
-										{requestToSpeakSent ? "Request Sent" : "Request to Speak"}
+										Cancel
 									</Button>
-								)
+									<Button
+										border
+										onClick={handleSend}
+										disabled={inputEmpty && attachments.length < 1}
+									>
+										Save
+									</Button>
+								</div>
 							)}
 						</div>
-						{editing && (
-							<div className="edit-tools">
-								<small>editing</small>
-								<Button
-									border
-									onClick={() => {
-										setEditing(null);
-										inputRef.current?.setText("");
-										clearAttachments();
-									}}
-								>
-									Cancel
-								</Button>
-								<Button
-									border
-									onClick={handleSend}
-									disabled={inputEmpty && attachments.length < 1}
-								>
-									Save
-								</Button>
-							</div>
-						)}
 					</div>
 				)}
 			</ChatContainer>

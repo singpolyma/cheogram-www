@@ -1,6 +1,12 @@
+import {
+	applyTheme,
+	defaultCustomPalette,
+	defaultTheme,
+	type Theme,
+} from "./theme";
 import { assertNever } from "./assert-never";
 import "./App.scss";
-import { CircularProgress } from "@mui/material";
+import { CircularProgress, useColorScheme } from "@mui/material";
 import { newAccount } from "./components/Login";
 import { Suspense, useEffect, useState } from "react";
 import * as borogove from "borogove";
@@ -83,6 +89,13 @@ const AppInner = () => {
 		};
 	const [accounts, setAccounts] = useState(initialAccounts);
 	const [settings, setSettings] = useState<SettingsData>(initialSettings);
+	const { setMode } = useColorScheme();
+	useEffect(() => {
+		setMode(settings.appearance);
+	}, [setMode, settings.appearance]);
+	useEffect(() => {
+		applyTheme(settings.theme, settings.customPalette);
+	}, [settings.theme, settings.customPalette]);
 	const params = useParams();
 	const { showNotification, onNotificationClick, onNotificationClose } =
 		useNotifications();
@@ -242,12 +255,23 @@ const initialP = (async () => {
 	const accountIds = await persistence.listAccounts();
 	const initialSelectedAccount =
 		(await persistence.get("ui#selectedAccount")) || accountIds[0];
+	const appearance = await persistence.get("config#appearance");
+	const savedTheme = (await persistence.get(
+		"config#themePreset",
+	)) as Theme | null;
+	const savedCustomPalette = await persistence.get("config#customPalette");
 	return {
 		initialAccounts: Object.fromEntries(
 			accountIds.map((id: string) => [id, newAccount(id, idbp, persistence)]),
 		),
 		initialSelectedAccount,
 		initialSettings: {
+			theme: savedTheme ?? defaultTheme,
+			customPalette: savedCustomPalette
+				? JSON.parse(savedCustomPalette)
+				: defaultCustomPalette,
+			appearance:
+				appearance === "light" || appearance === "dark" ? appearance : "system",
 			enterIsSend:
 				"" + (await persistence.get("config#enterIsSend")) !== "false",
 			richTextToolbar:

@@ -8,7 +8,7 @@ import {
 	useParams,
 	useNavigate,
 } from "react-router";
-import { Fragment, useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Context } from "../App";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
@@ -231,8 +231,14 @@ export const Accounts = () => {
 					const client = accounts[accountId].client;
 					const selfChat = client.getChat(accountId);
 					return (
-						<Fragment key={`account-${accountId}`}>
-							<NavLink to={href("/accounts/:accountId", { accountId })}>
+						<div
+							key={`account-${accountId}`}
+							className={
+								"account-nav-group" +
+								(params.accountId === accountId ? " active-account" : "")
+							}
+						>
+							<NavLink end to={href("/accounts/:accountId", { accountId })}>
 								<AvatarWithPlaceholder
 									displayName={`Account: ${accountId}`}
 									placeholderUri={selfChat?.getPlaceholder()}
@@ -279,7 +285,7 @@ export const Accounts = () => {
 									<div className="label">Requests</div>
 								</NavLink>
 							)}
-						</Fragment>
+						</div>
 					);
 				})}
 				<NavLink to="/login" title="Add Account">

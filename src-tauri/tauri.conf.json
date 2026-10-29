@@ -14,7 +14,7 @@
 			{
 				"create": false,
 				"title": "Cheogram",
-				"titleBarStyle": "Transparent",
+				"titleBarStyle": "Overlay",
 				"backgroundColor": "#7401cf",
 				"width": 1200,
 				"height": 800,

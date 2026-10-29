@@ -1,5 +1,6 @@
 import * as borogove from "borogove";
 import { MessageDebugger } from "./MessageDebugger";
+import { MessageHeading } from "./MessageHeading";
 import DOMPurify from "dompurify";
 import { Button, Message } from "@chatscope/chat-ui-kit-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -8,6 +9,7 @@ import { useNavigate } from "react-router";
 import { MessageAttachments } from "./MessageAttachments";
 import { ReactNode, useRef, useLayoutEffect, useState } from "react";
 import hljs from "highlight.js";
+import { createPortal } from "react-dom";
 import { shortDateTimeOnlyToday } from "../util";
 import {
 	Dialog,
@@ -25,6 +27,29 @@ import {
 	faPencil,
 	faReply,
 } from "@fortawesome/free-solid-svg-icons";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+
+const deliveryByStatus = {
+	[borogove.MessageStatus.MessagePending]: {
+		icon: faClock,
+		text: "Sending...",
+	},
+	[borogove.MessageStatus.MessageFailedToSend]: {
+		icon: faCircleExclamation,
+		text: "Error",
+	},
+	[borogove.MessageStatus.MessageDeliveredToServer]: {
+		icon: faCheck,
+		text: "Sent",
+	},
+	[borogove.MessageStatus.MessageDeliveredToDevice]: {
+		icon: faCheckDouble,
+		text: "Received",
+	},
+} satisfies Record<
+	borogove.ChatMessage["status"],
+	{ icon: IconDefinition; text: string }
+>;
 
 const renderReaction = (reaction: borogove.Reaction) => {
 	return reaction.render<JSX.Element | string>(
@@ -97,14 +122,25 @@ const MessageContent = ({
 	selfName,
 	sender,
 	hook,
+	timestamp,
+	metadata,
+	statusCount = 0,
 }: {
 	m: borogove.ChatMessage;
 	selfName: string;
 	sender: borogove.Member | undefined;
 	hook?: (frag: DocumentFragment) => DocumentFragment;
+	timestamp?: string;
+	metadata?: ReactNode;
+	statusCount?: number;
 }) => {
 	const contentRef = useRef<HTMLDivElement | null>(null);
 	const senderRef = useRef(sender);
+	const [metadataHost] = useState(() => {
+		const host = document.createElement("span");
+		host.className = "message-time";
+		return host;
+	});
 
 	useLayoutEffect(() => {
 		if (!contentRef.current) return;
@@ -113,6 +149,8 @@ const MessageContent = ({
 		DOMPurify.sanitize(formatMention(html, selfName));
 		const toInsert = hook ? hook(html) : html;
 
+		contentRef.current.classList.remove("message-timed-text");
+		delete contentRef.current.dataset.time;
 		contentRef.current.replaceChildren(toInsert);
 		for (const el of contentRef.current.querySelectorAll<HTMLElement>(
 			"pre > code",
@@ -121,10 +159,21 @@ const MessageContent = ({
 			if (!el.className) el.className = "language-plaintext";
 			hljs.highlightElement(el);
 		}
-	}, [m, selfName, hook]);
+		if (timestamp || statusCount) {
+			let target = contentRef.current;
+			while (target.lastElementChild?.matches("div, p, blockquote")) {
+				target = target.lastElementChild as HTMLDivElement;
+			}
+			target.classList.add("message-timed-text");
+			target.dataset.time = timestamp ?? "";
+			target.style.setProperty("--message-status-count", String(statusCount));
+			target.append(metadataHost);
+		}
+	}, [m, selfName, hook, timestamp, statusCount, metadataHost]);
 
 	return (
 		<>
+			{createPortal(metadata, metadataHost)}
 			{!m.moderationReason() &&
 				m.encryption?.status !==
 					borogove.EncryptionStatus.DecryptionFailure && (
@@ -250,12 +299,6 @@ export const MessageBubble = ({
 	};
 
 	const [showEdits, setShowEdits] = useState(false);
-	const bodyLength = m
-		.body()
-		.reduce((txt, isTag, _, kids: number[] | null) =>
-			isTag ? (kids ?? []).reduce((x, y) => x + y, 0) : txt.length,
-		)
-		.reduce((x, y) => x + y, 0);
 	const parentMessage = m.replyToMessage;
 	const reactionEntries = [...(m.reactions.entries() || [])];
 	const shortDateTimeHuman = shortDateTimeOnlyToday(new Date(m.timeSent));
@@ -266,13 +309,72 @@ export const MessageBubble = ({
 		})
 		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
 
+	const delivery = m.isIncoming() ? undefined : deliveryByStatus[m.status];
+
+	const timestamp = ["last", "single"].includes(position)
+		? shortDateTimeHuman
+		: undefined;
+	const inlineTime =
+		!m.attachments.length &&
+		!m.linkMetadata.length &&
+		!m.moderationReason() &&
+		m.encryption?.status !== borogove.EncryptionStatus.DecryptionFailure;
 	const sender = members.get(m.senderId);
+	const subject = m.subject();
 	const showSender =
 		m.senderId !== chat.chatId &&
-		["last", "single"].includes(position) &&
+		["first", "single"].includes(position) &&
 		!m.moderationReason() &&
 		m.isIncoming();
 	const mention = sender && onMention ? () => onMention(sender) : undefined;
+
+	const encrypted =
+		m.encryption?.status === borogove.EncryptionStatus.EncryptionInfoSuccess;
+	const statusCount =
+		Number(m.versions.length > 0) +
+		Number(!!delivery) +
+		Number(!!m.threadId) +
+		Number(encrypted);
+	const metadata = (timestamp || statusCount > 0) && (
+		<>
+			{timestamp && <time dateTime={m.timeSent}>{timestamp}</time>}
+			{m.versions.length > 0 && (
+				<button
+					type="button"
+					className="message-badge"
+					title={"Edited " + (m.versions.length - 1) + " times"}
+					onClick={() => setShowEdits(true)}
+				>
+					<FontAwesomeIcon icon={faPencil} />
+				</button>
+			)}
+			{delivery && (
+				<span className="message-badge">
+					<FontAwesomeIcon
+						icon={delivery.icon}
+						title={m.statusText ?? delivery.text}
+					/>
+				</span>
+			)}
+			{m.threadId && (
+				<span className="message-badge">
+					<img
+						src={m.threadIcon() ?? undefined}
+						alt={"thread " + m.threadId.substring(0, 5)}
+						className="thread"
+					/>
+				</span>
+			)}
+			{encrypted && (
+				<span className="message-badge">
+					<FontAwesomeIcon
+						icon={faLock}
+						title={m.encryption!.methodName ?? m.encryption!.method}
+					/>
+				</span>
+			)}
+		</>
+	);
 
 	return (
 		<Message
@@ -285,17 +387,20 @@ export const MessageBubble = ({
 			data-server-id={m.serverId}
 			data-local-id={m.localId}
 			className={
-				(bodyLength < 25 && !m.replyToMessage ? "small " : "") +
-				(m.type === borogove.MessageType.MessageChannelPrivate
-					? "invite"
-					: "") +
-				" " +
-				className
+				m.type === borogove.MessageType.MessageChannelPrivate
+					? `invite ${className ?? ""}`
+					: className
 			}
 		>
 			{children}
 			<Message.CustomContent>
 				<div title={fullDateTimeHuman}>
+					<MessageHeading
+						sender={sender}
+						showSender={showSender}
+						subject={subject}
+						mention={mention}
+					/>
 					<MessageDebugger m={m} />
 					{parentMessage && (
 						<>
@@ -327,88 +432,19 @@ export const MessageBubble = ({
 						m={m}
 						selfName={client.displayName()}
 						sender={sender}
+						timestamp={inlineTime ? timestamp : undefined}
+						statusCount={inlineTime ? statusCount : 0}
+						metadata={metadata}
 					/>
 					{m.attachments.length > 0 && (
 						<MessageAttachments client={client} chat={chat} message={m} />
 					)}
 					{m.linkMetadata.map((meta) => linkMeta(meta))}
-					<div className="meta">
-						<div
-							className={
-								(showSender ? "" : "sr-only") +
-								" h-card sender " +
-								(mention ? "clickable" : "")
-							}
-							onClick={mention}
-						>
-							{sender?.displayName}
+					{!inlineTime && metadata && (
+						<div className="message-time-row">
+							<span className="message-time">{metadata}</span>
 						</div>
-
-						<div>
-							{m.subject() && (
-								<>
-									<strong>{m.subject()}</strong>{" "}
-								</>
-							)}
-							{m.timeSent && ["last", "single"].includes(position) && (
-								<time dateTime={m.timeSent} title={fullDateTimeHuman}>
-									{shortDateTimeHuman}
-								</time>
-							)}
-							{m.versions.length > 0 && (
-								<FontAwesomeIcon
-									icon={faPencil}
-									title={"Edited " + (m.versions.length - 1) + " times"}
-									onClick={() => setShowEdits(true)}
-								/>
-							)}
-							{m.threadId && (
-								<img
-									src={m.threadIcon() ?? undefined}
-									alt={"thread " + m.threadId.substring(0, 5)}
-									className="thread"
-								/>
-							)}
-							{m.encryption &&
-								m.encryption?.status ===
-									borogove.EncryptionStatus.EncryptionInfoSuccess && (
-									<FontAwesomeIcon
-										icon={faLock}
-										title={m.encryption.methodName ?? m.encryption.method}
-									/>
-								)}
-							{!m.isIncoming() &&
-								m.status === borogove.MessageStatus.MessagePending && (
-									<FontAwesomeIcon
-										icon={faClock}
-										title={m.statusText ?? "Sending..."}
-									/>
-								)}
-							{!m.isIncoming() &&
-								m.status === borogove.MessageStatus.MessageFailedToSend && (
-									<FontAwesomeIcon
-										icon={faCircleExclamation}
-										title={m.statusText ?? "Error"}
-									/>
-								)}
-							{!m.isIncoming() &&
-								m.status ===
-									borogove.MessageStatus.MessageDeliveredToServer && (
-									<FontAwesomeIcon
-										icon={faCheck}
-										title={m.statusText ?? "Sent"}
-									/>
-								)}
-							{!m.isIncoming() &&
-								m.status ===
-									borogove.MessageStatus.MessageDeliveredToDevice && (
-									<FontAwesomeIcon
-										icon={faCheckDouble}
-										title={m.statusText ?? "Received"}
-									/>
-								)}
-						</div>
-					</div>
+					)}
 				</div>
 				<EditHistory
 					open={showEdits}
@@ -422,7 +458,6 @@ export const MessageBubble = ({
 				<Message.Footer className="reactions">
 					{reactionEntries.map(([key, reactions]) => (
 						<Button
-							border
 							onClick={() =>
 								toggleReaction(
 									m,
@@ -445,7 +480,8 @@ export const MessageBubble = ({
 								)
 								.join("\n")}
 						>
-							{renderReaction(reactions[0])} {" " + reactions.length}
+							<span>{renderReaction(reactions[0])}</span>
+							{reactions.length > 1 && " " + reactions.length}
 						</Button>
 					))}
 				</Message.Footer>

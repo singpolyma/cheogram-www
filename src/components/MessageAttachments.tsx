@@ -133,7 +133,7 @@ const AttachmentContent = ({
 					alt={attachment.name || "attachment"}
 					crossOrigin="anonymous"
 					src={uri}
-					style={{ height: "15em", objectFit: "scale-down" }}
+					className="message-attachment-media"
 				/>
 			</a>
 		);
@@ -144,7 +144,7 @@ const AttachmentContent = ({
 			<video
 				crossOrigin="anonymous"
 				src={uri}
-				style={{ height: "15em", objectFit: "scale-down" }}
+				className="message-attachment-media"
 				controls
 			></video>
 		);
