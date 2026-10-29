@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import { readyServiceWorker, serviceWorker } from "./util";
 import ReactDOM from "react-dom/client";
 import { About } from "./components/About";
 import { Account } from "./components/Account";
@@ -92,14 +93,15 @@ root.render(
 	</StrictMode>,
 );
 
-if (navigator.serviceWorker) {
+if (serviceWorker) {
+	if (import.meta.env.PROD) serviceWorker.register("/sw.js", { scope: "/" });
 	(async () => {
-		const reg = await navigator.serviceWorker.ready;
-		if (!navigator.serviceWorker.controller) {
+		const reg = await readyServiceWorker;
+		if (!serviceWorker.controller) {
 			// There is a service worker but it's not attached
 			// Force attach
 			// Needed at least in Firefox for hard-reload
-			reg.active?.postMessage("clientsClaim");
+			reg?.active?.postMessage("clientsClaim");
 		}
 	})();
 }

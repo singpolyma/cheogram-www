@@ -78,6 +78,7 @@ import {
 	Attachment,
 	ChatExtras,
 	href,
+	readyServiceWorker,
 } from "../util";
 
 borogove.Config.relativeHashUri = true;
@@ -967,14 +968,12 @@ export const ChatInner = () => {
 		setTimeout(async () => {
 			activeChat.markReadUpTo(mostRecentMessage);
 			const tag = client.accountId() + ">" + activeChat.chatId;
-			if (navigator.serviceWorker) {
-				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-				if (serviceWorkerRegistration.getNotifications) {
-					const notifs = await serviceWorkerRegistration.getNotifications({
-						tag,
-					});
-					notifs.forEach((notif) => notif.close());
-				}
+			const serviceWorker = await readyServiceWorker;
+			if (serviceWorker?.getNotifications) {
+				const notifs = await serviceWorker.getNotifications({
+					tag,
+				});
+				notifs.forEach((notif) => notif.close());
 			}
 		}, 0);
 	}, [activeChat, client]);

@@ -3,6 +3,9 @@ import Delta from "quill-delta";
 import { href as rhref } from "react-router";
 import { useRef, useCallback, useEffect, useSyncExternalStore } from "react";
 
+export const serviceWorker = navigator.serviceWorker;
+export const readyServiceWorker = serviceWorker?.ready ?? Promise.resolve(null);
+
 export const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
 export const webkit =
 	navigator.userAgent.match(/AppleWebKit/) &&
@@ -88,11 +91,11 @@ export const showNotification = async (
 ) => {
 	if (!Notification?.permission) return;
 
+	const serviceWorker = await readyServiceWorker;
 	const tag = accountId + ">" + message.chatId();
-	if (navigator.serviceWorker) {
+	if (serviceWorker) {
 		// Check if we already notified this message
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		const notifs = await serviceWorkerRegistration.getNotifications({
+		const notifs = await serviceWorker.getNotifications({
 			tag: tag,
 		});
 		for (const notif of notifs) {
@@ -127,9 +130,8 @@ export const showNotification = async (
 			timestamp: message.timeSent,
 		},
 	};
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		await serviceWorkerRegistration.showNotification(title, options);
+	if (serviceWorker) {
+		await serviceWorker.showNotification(title, options);
 	} else {
 		const notif = new Notification(title, options);
 		notif.addEventListener("click", () => {

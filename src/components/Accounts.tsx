@@ -33,7 +33,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import { SettingsContext } from "./Settings";
-import { useChats } from "../util";
+import { useChats, readyServiceWorker } from "../util";
 
 export const Accounts = () => {
 	const { accounts, setAccounts, persistence, setSettings } =
@@ -144,9 +144,9 @@ export const Accounts = () => {
 
 		accounts[params.accountId].client.logout(completely);
 
-		if (navigator.serviceWorker) {
-			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-			const sub = await serviceWorkerRegistration.pushManager.getSubscription();
+		const serviceWorker = await readyServiceWorker;
+		if (serviceWorker) {
+			const sub = await serviceWorker.pushManager.getSubscription();
 			if (!sub) return;
 			await sub.unsubscribe(); // TODO: this isn't per account...
 		}

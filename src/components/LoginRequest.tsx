@@ -1,3 +1,4 @@
+import { readyServiceWorker } from "../util";
 import * as borogove from "borogove";
 import { Paper } from "@mui/material";
 import Draggable from "react-draggable";
@@ -15,9 +16,9 @@ const showNotification = async (req: borogove.LoginRequest) => {
 		tag: req.id,
 	};
 
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		await serviceWorkerRegistration.showNotification(title, options);
+	const serviceWorker = await readyServiceWorker;
+	if (serviceWorker) {
+		await serviceWorker.showNotification(title, options);
 	} else {
 		new Notification(title, options);
 	}

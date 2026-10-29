@@ -13,7 +13,14 @@ import {
 	useNavigate,
 	useParams,
 } from "react-router";
-import { ios, webkit, href, useEffectEvent, showNotification } from "./util";
+import {
+	ios,
+	webkit,
+	href,
+	useEffectEvent,
+	showNotification,
+	serviceWorker,
+} from "./util";
 import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 import { LoginRequest } from "./components/LoginRequest";
@@ -155,7 +162,7 @@ const AppInner = () => {
 	}, [accounts]);
 
 	useEffect(() => {
-		if (!navigator.serviceWorker) return;
+		if (!serviceWorker) return;
 		const handler = (event: MessageEvent) => {
 			const accountId = event.data?.data?.accountId;
 			const chatId = event.data?.data?.chatId;
@@ -187,10 +194,9 @@ const AppInner = () => {
 				}
 			}
 		};
-		navigator.serviceWorker.addEventListener("message", handler);
+		serviceWorker.addEventListener("message", handler);
 
-		return () =>
-			navigator.serviceWorker.removeEventListener("message", handler);
+		return () => serviceWorker.removeEventListener("message", handler);
 	}, [accounts, navigate]);
 
 	return (

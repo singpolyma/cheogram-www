@@ -27,7 +27,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
-import { href, useEffectEvent } from "../util";
+import { href, useEffectEvent, readyServiceWorker } from "../util";
 
 const playTone = (frequency1: number, frequency2: number, duration: number) => {
 	const audioContext = new AudioContext();
@@ -129,10 +129,10 @@ const showCallNotification = async (
 ) => {
 	if (!Notification?.permission) return null;
 
+	const serviceWorker = await readyServiceWorker;
 	const tag = accountId + ">" + session.get_chatId() + ">call";
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		const notifs = await serviceWorkerRegistration.getNotifications({
+	if (serviceWorker) {
+		const notifs = await serviceWorker.getNotifications({
 			tag: tag,
 		});
 		if (notifs.length > 0) return null; // Already notified, probably from push
@@ -152,9 +152,8 @@ const showCallNotification = async (
 	};
 
 	let notification = null;
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		await serviceWorkerRegistration.showNotification(title, options);
+	if (serviceWorker) {
+		await serviceWorker.showNotification(title, options);
 	} else {
 		notification = new Notification(title, options);
 
@@ -322,20 +321,16 @@ export const Call = ({
 		})();
 	});
 
-	const callStatusCleanup = useEffectEvent(() => {
+	const callStatusCleanup = useEffectEvent(async () => {
 		playingCancelledRef.current = true;
 		stopNowRef.current();
-
 		notificationRef.current?.close();
-		if (navigator.serviceWorker) {
-			(async () => {
-				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-				const notifs = await serviceWorkerRegistration.getNotifications({
-					tag: callAccountId + ">" + call?.get_chatId() + ">call",
-				});
-				notifs.forEach((notif) => notif.close());
-			})();
-		}
+		const serviceWorker = await readyServiceWorker;
+		if (!serviceWorker) return;
+		const notifs = await serviceWorker.getNotifications({
+			tag: callAccountId + ">" + call?.get_chatId() + ">call",
+		});
+		notifs.forEach((notif) => notif.close());
 	});
 
 	useEffect(() => {
