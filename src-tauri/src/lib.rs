@@ -1,18 +1,25 @@
 mod media;
+mod xmpp;
 
 use tauri::Manager;
+use xmpp::{XmppState, xmpp_disconnect, xmpp_open, xmpp_write};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+	xmpp_proxy::install_default_rustls_provider().expect("invalid crypto provider");
 	tauri::Builder::default()
 		.plugin(tauri_plugin_opener::init())
 		.plugin(tauri_plugin_notification::init())
+		.manage(XmppState::default())
 		.invoke_handler(tauri::generate_handler![
 			media::begin_media,
 			media::write_media,
 			media::finish_media,
 			media::has_media,
-			media::remove_media
+			media::remove_media,
+			xmpp_open,
+			xmpp_write,
+			xmpp_disconnect,
 		])
 		.register_asynchronous_uri_scheme_protocol("tauri", media::protocol)
 		.setup(|app| {

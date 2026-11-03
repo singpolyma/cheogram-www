@@ -4,6 +4,8 @@ import { Link, Navigate, useOutletContext } from "react-router";
 import { Context } from "../App";
 import { useEffect, useRef, useState } from "react";
 import { Alert, CircularProgress } from "@mui/material";
+import { isTauri } from "@tauri-apps/api/core";
+import { installTauriXmppTransport } from "../tauri-xmpp";
 
 const registerPush = (
 	client: borogove.Client,
@@ -83,6 +85,7 @@ export const newAccount = (
 	persistence: borogove.Persistence,
 ) => {
 	const client = new borogove.Client(accountId, persistence);
+	if (isTauri()) installTauriXmppTransport(client);
 	registerPush(client, idbp);
 	setTimeout(() => client.start(), 0);
 

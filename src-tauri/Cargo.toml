@@ -26,7 +26,7 @@ tauri-plugin-opener = { git = "https://github.com/tauri-apps/plugins-workspace",
 base64 = "0.22"
 hex = "0.4.3"
 mime2ext = "0.1.54"
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "io-util", "rt", "sync"] }
 sha1 = "0.10"
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
@@ -35,6 +35,9 @@ infer = "0.22.0"
 tempfile = "3.27.0"
 
 sanitize-filename = "0.6"
+
+anyhow = "1"
+xmpp-proxy = { git = "https://github.com/moparisthebest/xmpp-proxy.git", branch = "master", default-features = false, features = ["c2s-outgoing", "tls", "webtransport", "tls-ca-roots-native", "tls-ring"] }
 
 [patch.crates-io]
 notify-rust = { git = "https://github.com/hoodie/notify-rust", branch = "main" }
