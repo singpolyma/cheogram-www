@@ -1,7 +1,11 @@
 import * as borogove from "borogove";
+import { isTauri } from "@tauri-apps/api/core";
 import Delta from "quill-delta";
 import { href as rhref } from "react-router";
 import { useRef, useCallback, useEffect, useSyncExternalStore } from "react";
+
+export const serviceWorker = isTauri() ? undefined : navigator.serviceWorker;
+export const readyServiceWorker = serviceWorker?.ready ?? Promise.resolve(null);
 
 export const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
 export const webkit =
@@ -79,72 +83,6 @@ export const useChatExtras = (accountId: string) => {
 			}
 		},
 	};
-};
-
-export const showNotification = async (
-	accountId: string,
-	sender: borogove.Member,
-	message: borogove.ChatMessage,
-) => {
-	if (!Notification?.permission) return;
-
-	const tag = accountId + ">" + message.chatId();
-	if (navigator.serviceWorker) {
-		// Check if we already notified this message
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		const notifs = await serviceWorkerRegistration.getNotifications({
-			tag: tag,
-		});
-		for (const notif of notifs) {
-			if (notif.data.messageId === (message.serverId || message.localId))
-				return;
-		}
-	}
-
-	const title = "Message from " + (sender?.displayName ?? message.chatId());
-	let icon = sender.photoUri ?? sender.placeholderUri;
-	if (!icon.startsWith("data:")) {
-		const response = await fetch(icon);
-		const mime = response.headers.get("Content-Type");
-		if (response.ok && mime) {
-			const buffer = await response.arrayBuffer();
-			const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
-			icon = `data:${mime};base64,${base64}`;
-		}
-	}
-	const body = message.body().toPlainText();
-	const options = {
-		body: !body && message.attachments.length > 0 ? "Media" : body,
-		icon,
-		tag,
-		renotify: true,
-		timestamp: new Date(message.timeSent).getTime(),
-		vibrate: [50, 50, 50],
-		data: {
-			accountId,
-			chatId: message.chatId(),
-			messageId: message.serverId || message.localId,
-			timestamp: message.timeSent,
-		},
-	};
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		await serviceWorkerRegistration.showNotification(title, options);
-	} else {
-		const notif = new Notification(title, options);
-		notif.addEventListener("click", () => {
-			history.pushState(
-				null,
-				"",
-				href("/accounts/:accountId/chats/:chatId", {
-					accountId: accountId,
-					chatId: message.chatId(),
-				}) + `#message:${message.serverId || message.localId}`,
-			);
-			window.dispatchEvent(new PopStateEvent("popstate")); // Notify React Router
-		});
-		return notif;
-	}
 };
 
 const negatedScriptRegex = {

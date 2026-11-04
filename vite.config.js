@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => {
 			svgr(),
 			!isTest && eslint({ failOnError: false }),
 			VitePWA({
+				injectRegister: false,
 				srcDir: "src",
 				strategies: "injectManifest",
 				manifestFilename: "manifest.json",

@@ -1,0 +1,40 @@
+[package]
+name = "cheogram-www"
+version = "0.0.1"
+license = "AGPL-3.0-only"
+repository = "https://git.sr.ht/~singpolyma/cheogram-www"
+publish = false
+edition = "2024"
+rust-version = "1.90"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.3", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.12.4", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-opener = { git = "https://github.com/tauri-apps/plugins-workspace", branch = "v2" }
+base64 = "0.22"
+hex = "0.4.3"
+mime2ext = "0.1.54"
+tokio = { version = "1", features = ["time"] }
+sha1 = "0.10"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+tauri-plugin-notification = "2.8"
+infer = "0.22.0"
+tempfile = "3.27.0"
+
+sanitize-filename = "0.6"
+
+[patch.crates-io]
+notify-rust = { git = "https://github.com/hoodie/notify-rust", branch = "main" }

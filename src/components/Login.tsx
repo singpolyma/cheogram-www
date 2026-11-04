@@ -1,4 +1,5 @@
 import * as borogove from "borogove";
+import { readyServiceWorker } from "../util";
 import { Link, Navigate, useOutletContext } from "react-router";
 import { Context } from "../App";
 import { useEffect, useRef, useState } from "react";
@@ -15,9 +16,8 @@ const registerPush = (
 
 	client.addStatusOnlineListener(() => {
 		(async () => {
-			if (!navigator.serviceWorker || !Notification?.permission) return; // If no service worker support, don't bother with push
-
-			const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+			const serviceWorker = await readyServiceWorker;
+			if (!serviceWorker || !Notification?.permission) return;
 			// public key can be computed from private key, but then we need code to do that, so we store both
 			let key = (await idbp.get("vapid_key")) as {
 				publicKey: ArrayBuffer;
@@ -68,7 +68,7 @@ const registerPush = (
 				await idbp.set("vapid_key", key);
 			}
 			client.subscribePush(
-				serviceWorkerRegistration,
+				serviceWorker,
 				import.meta.env.VITE_PUSH_SERVICE,
 				keyPair,
 				144,

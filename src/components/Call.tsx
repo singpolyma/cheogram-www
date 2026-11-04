@@ -27,7 +27,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
-import { href, useEffectEvent } from "../util";
+import { href, useEffectEvent, readyServiceWorker } from "../util";
+import { showCallNotification, useNotifications } from "../notifications";
 
 const playTone = (frequency1: number, frequency2: number, duration: number) => {
 	const audioContext = new AudioContext();
@@ -122,61 +123,13 @@ const playRingtone = () => {
 	};
 };
 
-const showCallNotification = async (
-	accountId: string,
-	session: borogove.calls.Session,
-	callerDisplayName: string,
-) => {
-	if (!Notification?.permission) return null;
-
-	const tag = accountId + ">" + session.get_chatId() + ">call";
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		const notifs = await serviceWorkerRegistration.getNotifications({
-			tag: tag,
-		});
-		if (notifs.length > 0) return null; // Already notified, probably from push
-		// We could check session id here, but we only do one call at a time in UI anyway
-	}
-	const title = "Incoming Call";
-	const options = {
-		body: "From " + callerDisplayName,
-		tag: tag,
-		vibrate: [50, 100, 50, 100],
-		data: {
-			accountId: accountId,
-			chatId: session.get_chatId(),
-			type: borogove.MessageType.MessageCall,
-			callStatus: "propose",
-		},
-	};
-
-	let notification = null;
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		await serviceWorkerRegistration.showNotification(title, options);
-	} else {
-		notification = new Notification(title, options);
-
-		let clicked = false;
-		notification.addEventListener("click", () => {
-			clicked = true;
-			session.accept();
-		});
-		notification.addEventListener("close", () => {
-			if (!clicked) session.hangup();
-		});
-	}
-
-	return notification;
-};
-
 export const Call = ({
 	accounts,
 }: {
 	accounts: Record<string, { client: borogove.Client }>;
 }) => {
 	const navigate = useNavigate();
+	const { showNotification } = useNotifications();
 	const [searchParams] = useSearchParams();
 
 	const [showDtmf, setShowDtmf] = useState(false);
@@ -281,7 +234,7 @@ export const Call = ({
 		};
 	}, [accounts]);
 
-	const notificationRef = useRef<Notification | null>(null);
+	const notificationRef = useRef<Pick<Notification, "close"> | null>(null);
 	const stopNowRef = useRef(() => {});
 	const playingCancelledRef = useRef(false);
 	const callStatusEvent = useEffectEvent(() => {
@@ -293,15 +246,15 @@ export const Call = ({
 		if (
 			callStatus === borogove.calls.CallStatus.Incoming &&
 			callAccountId &&
-			call
+			callChat
 		) {
 			playingCancelledRef.current = false;
 			play = playRingtone;
 			(async () => {
 				notificationRef.current = await showCallNotification(
 					callAccountId,
-					call,
-					callChat?.getDisplayName() ?? call.get_chatId(),
+					callChat,
+					showNotification,
 				);
 			})();
 		}
@@ -322,20 +275,16 @@ export const Call = ({
 		})();
 	});
 
-	const callStatusCleanup = useEffectEvent(() => {
+	const callStatusCleanup = useEffectEvent(async () => {
 		playingCancelledRef.current = true;
 		stopNowRef.current();
-
 		notificationRef.current?.close();
-		if (navigator.serviceWorker) {
-			(async () => {
-				const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-				const notifs = await serviceWorkerRegistration.getNotifications({
-					tag: callAccountId + ">" + call?.get_chatId() + ">call",
-				});
-				notifs.forEach((notif) => notif.close());
-			})();
-		}
+		const serviceWorker = await readyServiceWorker;
+		if (!serviceWorker) return;
+		const notifs = await serviceWorker.getNotifications({
+			tag: callAccountId + ">" + call?.get_chatId() + ">call",
+		});
+		notifs.forEach((notif) => notif.close());
 	});
 
 	useEffect(() => {

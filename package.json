@@ -20,6 +20,8 @@
 		"@privacyresearch/libsignal-protocol-typescript": "^0.0.16",
 		"@sentry/browser": "^10.52.0",
 		"@sqlite.org/sqlite-wasm": "^3.54.1-build1",
+		"@tauri-apps/api": "^2.12.4",
+		"@tauri-apps/plugin-notification": "^2.8.0",
 		"@types/react": "<= 18.2.0",
 		"@types/react-dom": "<= 18.2.0",
 		"borogove": "^0.0.1",
@@ -63,7 +65,8 @@
 		"test:e2e:debug": "node scripts/e2e.mjs --debug",
 		"test:e2e:headless": "node scripts/e2e.mjs",
 		"format": "oxfmt src",
-		"format:check": "oxfmt --check src"
+		"format:check": "oxfmt --check src",
+		"tauri": "tauri"
 	},
 	"browserslist": {
 		"production": [
@@ -81,6 +84,7 @@
 		"@eslint/js": "^9.37.0",
 		"@playwright/test": "^1.63.0",
 		"@sentry/cli": "^3.4.2",
+		"@tauri-apps/cli": "^2.12.3",
 		"@testing-library/react": "16.3.0",
 		"@vitejs/plugin-react": "^6.1.1",
 		"babel-plugin-react-compiler": "^1.0.0",

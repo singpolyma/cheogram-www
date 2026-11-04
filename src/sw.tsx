@@ -10,6 +10,7 @@
 // You can also remove this file if you'd prefer not to use a
 // service worker, and the Workbox build step will be skipped.
 
+import type { NotificationData } from "./notifications";
 import { precacheAndRoute, createHandlerBoundToURL } from "workbox-precaching";
 import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -166,7 +167,7 @@ self.addEventListener("push", (event: PushEvent) => {
 					notif.type === borogove.MessageType.MessageCall
 						? [50, 100, 50, 100]
 						: [50, 50, 50],
-				data: { ...notif, raw: raw },
+				data: { ...notif, raw } satisfies NotificationData & { raw: string },
 			});
 		})(),
 	);

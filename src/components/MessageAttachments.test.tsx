@@ -70,6 +70,31 @@ function setup(
 afterEach(cleanup);
 
 describe("MessageAttachments", () => {
+	it.each(["image/png", "application/pdf"])(
+		"passes the original filename on cached %s links",
+		(mime) => {
+			const uri = "/.well-known/ni/sha-256/abc";
+			const name = "résumé + notes & stuff #1.pdf";
+			const view = setup([
+				{ attachment: { ...attachment(name, uri), mime }, outcomes: [] },
+			]);
+			const url = new URL(
+				view.getByRole("link").getAttribute("href")!,
+				location.href,
+			);
+			expect(url.pathname).toBe(uri);
+			expect(url.searchParams.get("name")).toBe(name);
+			if (mime === "image/png")
+				expect(view.getByRole("img").getAttribute("src")).toBe(uri);
+		},
+	);
+
+	it("keeps unnamed cached links unchanged", () => {
+		const uri = "/.well-known/ni/sha-256/abc";
+		const view = setup([{ attachment: attachment("", uri), outcomes: [] }]);
+		expect(view.getByRole("link").getAttribute("href")).toBe(uri);
+	});
+
 	it("fetches a whole batch, hides controls during fetching, and reveals content together", async () => {
 		const first = attachment("first", null);
 		const second = attachment("second", null);

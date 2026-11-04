@@ -120,11 +120,15 @@ const AttachmentContent = ({
 	fetchedAttachment: FetchedAttachment;
 }) => {
 	const { uri, embeddable } = fetchedAttachment;
-	if (!embeddable) return <a href={uri}>{attachment.name || "attachment"}</a>;
+	const href =
+		attachment.name && uri.startsWith("/.well-known/ni/")
+			? `${uri}?name=${encodeURIComponent(attachment.name)}`
+			: uri;
+	if (!embeddable) return <a href={href}>{attachment.name || "attachment"}</a>;
 
 	if (attachment.mime?.indexOf("image/") === 0) {
 		return (
-			<a href={uri}>
+			<a href={href}>
 				<img
 					alt={attachment.name || "attachment"}
 					crossOrigin="anonymous"
@@ -145,7 +149,7 @@ const AttachmentContent = ({
 			></video>
 		);
 	} else {
-		return <a href={uri}>{attachment.name || "attachment"}</a>;
+		return <a href={href}>{attachment.name || "attachment"}</a>;
 	}
 };
 

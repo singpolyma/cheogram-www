@@ -1,22 +1,26 @@
+import { assertNever } from "./assert-never";
 import "./App.scss";
 import { CircularProgress } from "@mui/material";
 import { newAccount } from "./components/Login";
 import { Suspense, useEffect, useState } from "react";
 import * as borogove from "borogove";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { onAction } from "@tauri-apps/plugin-notification";
 import { borogove_persistence_Sqlite as borogoveSqlite } from "borogove/sqlite-wasm";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
+import { Await, useAsyncValue, Outlet, useParams } from "react-router";
+import { ios, webkit, useEffectEvent, serviceWorker } from "./util";
 import {
-	Await,
-	useAsyncValue,
-	Outlet,
-	useNavigate,
-	useParams,
-} from "react-router";
-import { ios, webkit, href, useEffectEvent, showNotification } from "./util";
+	showMessageNotification,
+	useNotifications,
+	NotificationData,
+} from "./notifications";
 import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 import { LoginRequest } from "./components/LoginRequest";
+import { mediaStore } from "./media-store";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -33,7 +37,6 @@ Sentry.init({
 	replaysOnErrorSampleRate: 1.0,
 });
 
-const mediaStore = await borogove.persistence.MediaStoreCache("snikket");
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
 if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
@@ -44,6 +47,11 @@ if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
 }
 
 export type Accounts = Record<string, ReturnType<typeof newAccount>>;
+
+const chatForNotification = (data: NotificationData, accounts: Accounts) => {
+	if (data.type === "loginRequest") return null;
+	return accounts[data.accountId]?.client.getChat(data.chatId) ?? null;
+};
 
 export type Context = {
 	accounts: Accounts;
@@ -66,7 +74,8 @@ const AppInner = () => {
 	const [accounts, setAccounts] = useState(initialAccounts);
 	const [settings, setSettings] = useState<SettingsData>(initialSettings);
 	const params = useParams();
-	const navigate = useNavigate();
+	const { showNotification, onNotificationClick, onNotificationClose } =
+		useNotifications();
 
 	const notificationEvent = useEffectEvent(
 		(
@@ -101,10 +110,12 @@ const AppInner = () => {
 					(chat.notifyReply() && message.replyToMessage && members[1]?.isSelf)
 				) {
 					if (settings.audibleNotifications) new Audio("/message.opus").play();
-					await showNotification(
+					await showMessageNotification(
 						client.accountId(),
 						members[0] ?? message.senderMemberStub(),
 						message,
+						chat,
+						showNotification,
 					);
 				}
 			})();
@@ -155,43 +166,49 @@ const AppInner = () => {
 	}, [accounts]);
 
 	useEffect(() => {
-		if (!navigator.serviceWorker) return;
-		const handler = (event: MessageEvent) => {
-			const accountId = event.data?.data?.accountId;
-			const chatId = event.data?.data?.chatId;
-			if (event.data.event === "notificationclick") {
-				navigate(
-					href("/accounts/:accountId/chats/:chatId", { accountId, chatId }) +
-						`#message:${event.data.data.messageId}`,
-				);
-				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					if (event.data.data.callStatus === "propose") {
-						setTimeout(
-							() => accounts[accountId]?.client?.getChat(chatId)?.acceptCall(),
-							100,
-						);
-					}
-				}
-			}
-			if (event.data.event === "notificationclose") {
-				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					setTimeout(() => {
-						const chat = accounts[accountId]?.client?.getChat(chatId);
-						if (
-							chat &&
-							chat.callStatus() === borogove.calls.CallStatus.Incoming
-						) {
-							chat.hangup();
-						}
-					}, 100);
-				}
+		if (!serviceWorker) return;
+		const handler = (
+			event: MessageEvent<{
+				event: "notificationclick" | "notificationclose";
+				data: NotificationData;
+			}>,
+		) => {
+			const { event: action, data } = event.data;
+			const chat = chatForNotification(data, accounts);
+			switch (action) {
+				case "notificationclick":
+					onNotificationClick(data, chat);
+					break;
+				case "notificationclose":
+					onNotificationClose(data, chat);
+					break;
+				default:
+					return assertNever(action);
 			}
 		};
-		navigator.serviceWorker.addEventListener("message", handler);
+		serviceWorker.addEventListener("message", handler);
 
-		return () =>
-			navigator.serviceWorker.removeEventListener("message", handler);
-	}, [accounts, navigate]);
+		return () => serviceWorker?.removeEventListener("message", handler);
+	}, [accounts, onNotificationClick, onNotificationClose]);
+
+	useEffect(() => {
+		if (!isTauri()) return;
+
+		const handler = onAction(async ({ actionId, notification }) => {
+			if (actionId !== "tap" || !notification) return;
+
+			const data = notification.extra as NotificationData;
+			const chat = chatForNotification(data, accounts);
+
+			onNotificationClick(data, chat);
+			const appWindow = getCurrentWindow();
+			await appWindow.show();
+			await appWindow.unminimize();
+			await appWindow.setFocus();
+		});
+
+		return () => void handler.then((handler) => handler.unregister());
+	}, [accounts, onNotificationClick]);
 
 	return (
 		<SettingsContext.Provider value={settings}>

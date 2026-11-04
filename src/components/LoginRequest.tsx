@@ -1,3 +1,7 @@
+import {
+	showLoginRequestNotification,
+	useNotifications,
+} from "../notifications";
 import * as borogove from "borogove";
 import { Paper } from "@mui/material";
 import Draggable from "react-draggable";
@@ -6,28 +10,12 @@ import { Button } from "@chatscope/chat-ui-kit-react";
 import { faGripHorizontal } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
-const showNotification = async (req: borogove.LoginRequest) => {
-	if (!Notification?.permission) return null;
-
-	const title = "Login Request";
-	const options = {
-		body: req.method + " " + req.url,
-		tag: req.id,
-	};
-
-	if (navigator.serviceWorker) {
-		const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-		await serviceWorkerRegistration.showNotification(title, options);
-	} else {
-		new Notification(title, options);
-	}
-};
-
 export const LoginRequest = ({
 	accounts,
 }: {
 	accounts: Record<string, { client: borogove.Client }>;
 }) => {
+	const { showNotification } = useNotifications();
 	const [loginRequest, setLoginRequest] =
 		useState<borogove.LoginRequest | null>(null);
 	const [reqAccountId, setReqAccountId] = useState<string | null>(null);
@@ -41,7 +29,7 @@ export const LoginRequest = ({
 					client.addLoginRequestListener((req) => {
 						setLoginRequest(req);
 						setReqAccountId(accountId);
-						showNotification(req);
+						showLoginRequestNotification(req, showNotification);
 					}),
 				];
 			}),
@@ -52,7 +40,7 @@ export const LoginRequest = ({
 				accounts[accountId].client.removeEventListener(t);
 			}
 		};
-	}, [accounts, setLoginRequest, setReqAccountId]);
+	}, [accounts, setLoginRequest, setReqAccountId, showNotification]);
 
 	return (
 		<>
