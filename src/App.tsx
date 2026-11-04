@@ -1,3 +1,4 @@
+import { assertNever } from "./assert-never";
 import "./App.scss";
 import { CircularProgress } from "@mui/material";
 import { newAccount } from "./components/Login";
@@ -6,15 +7,13 @@ import * as borogove from "borogove";
 import { borogove_persistence_Sqlite as borogoveSqlite } from "borogove/sqlite-wasm";
 import * as Sentry from "@sentry/browser";
 import { stem } from "porter2";
+import { Await, useAsyncValue, Outlet, useParams } from "react-router";
+import { ios, webkit, useEffectEvent, serviceWorker } from "./util";
 import {
-	Await,
-	useAsyncValue,
-	Outlet,
-	useNavigate,
-	useParams,
-} from "react-router";
-import { ios, webkit, href, useEffectEvent, serviceWorker } from "./util";
-import { showMessageNotification } from "./notifications";
+	showMessageNotification,
+	useNotifications,
+	NotificationData,
+} from "./notifications";
 import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 import { LoginRequest } from "./components/LoginRequest";
@@ -67,7 +66,8 @@ const AppInner = () => {
 	const [accounts, setAccounts] = useState(initialAccounts);
 	const [settings, setSettings] = useState<SettingsData>(initialSettings);
 	const params = useParams();
-	const navigate = useNavigate();
+	const { showNotification, onNotificationClick, onNotificationClose } =
+		useNotifications();
 
 	const notificationEvent = useEffectEvent(
 		(
@@ -106,6 +106,8 @@ const AppInner = () => {
 						client.accountId(),
 						members[0] ?? message.senderMemberStub(),
 						message,
+						chat,
+						showNotification,
 					);
 				}
 			})();
@@ -157,41 +159,32 @@ const AppInner = () => {
 
 	useEffect(() => {
 		if (!serviceWorker) return;
-		const handler = (event: MessageEvent) => {
-			const accountId = event.data?.data?.accountId;
-			const chatId = event.data?.data?.chatId;
-			if (event.data.event === "notificationclick") {
-				navigate(
-					href("/accounts/:accountId/chats/:chatId", { accountId, chatId }) +
-						`#message:${event.data.data.messageId}`,
-				);
-				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					if (event.data.data.callStatus === "propose") {
-						setTimeout(
-							() => accounts[accountId]?.client?.getChat(chatId)?.acceptCall(),
-							100,
-						);
-					}
-				}
-			}
-			if (event.data.event === "notificationclose") {
-				if (event.data.data.type === borogove.MessageType.MessageCall) {
-					setTimeout(() => {
-						const chat = accounts[accountId]?.client?.getChat(chatId);
-						if (
-							chat &&
-							chat.callStatus() === borogove.calls.CallStatus.Incoming
-						) {
-							chat.hangup();
-						}
-					}, 100);
-				}
+		const handler = (
+			event: MessageEvent<{
+				event: "notificationclick" | "notificationclose";
+				data: NotificationData;
+			}>,
+		) => {
+			const { event: action, data } = event.data;
+			const chat =
+				data.type === "loginRequest"
+					? null
+					: (accounts[data.accountId]?.client.getChat(data.chatId) ?? null);
+			switch (action) {
+				case "notificationclick":
+					onNotificationClick(data, chat);
+					break;
+				case "notificationclose":
+					onNotificationClose(data, chat);
+					break;
+				default:
+					return assertNever(action);
 			}
 		};
 		serviceWorker.addEventListener("message", handler);
 
 		return () => serviceWorker.removeEventListener("message", handler);
-	}, [accounts, navigate]);
+	}, [accounts, onNotificationClick, onNotificationClose]);
 
 	return (
 		<SettingsContext.Provider value={settings}>

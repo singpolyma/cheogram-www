@@ -1,10 +1,106 @@
+import { useCallback } from "react";
+import { useNavigate } from "react-router";
+import { assertNever } from "./assert-never";
 import * as borogove from "borogove";
 import { href, readyServiceWorker } from "./util";
+
+type ChatNotificationData = {
+	accountId: string;
+	chatId: string;
+	messageId?: string | null;
+};
+
+export type NotificationData =
+	| ({ type: borogove.MessageType } & ChatNotificationData)
+	| { type: "loginRequest" };
+
+const chatUrl = ({ accountId, chatId, messageId }: ChatNotificationData) =>
+	href("/accounts/:accountId/chats/:chatId", { accountId, chatId }) +
+	(messageId ? `#message:${messageId}` : "");
+
+const onNotificationClose = (
+	data: NotificationData,
+	chat: borogove.Chat | null,
+) => {
+	switch (data.type) {
+		case "loginRequest":
+		case borogove.MessageType.MessageChat:
+		case borogove.MessageType.MessageChannel:
+		case borogove.MessageType.MessageChannelPrivate:
+			return;
+		case borogove.MessageType.MessageCall:
+			if (chat?.callStatus() === borogove.calls.CallStatus.Incoming)
+				chat.hangup();
+			return;
+		default:
+			return assertNever(data);
+	}
+};
+
+export const useNotifications = () => {
+	const navigate = useNavigate();
+
+	const onNotificationClick = useCallback(
+		(data: NotificationData, chat: borogove.Chat | null) => {
+			switch (data.type) {
+				case "loginRequest":
+					return;
+				case borogove.MessageType.MessageChat:
+				case borogove.MessageType.MessageChannel:
+				case borogove.MessageType.MessageChannelPrivate:
+					navigate(chatUrl(data));
+					return;
+				case borogove.MessageType.MessageCall:
+					navigate(chatUrl(data));
+					if (chat?.callStatus() === borogove.calls.CallStatus.Incoming)
+						chat.acceptCall();
+					return;
+				default:
+					return assertNever(data);
+			}
+		},
+		[navigate],
+	);
+
+	const showNotification = useCallback<ShowNotification>(
+		async (title, options, chat) => {
+			const worker = await readyServiceWorker;
+			if (worker) {
+				await worker.showNotification(title, options);
+				return null;
+			} else {
+				const notification = new Notification(title, options);
+				let clicked = false;
+				notification.addEventListener("click", () => {
+					clicked = true;
+					onNotificationClick(options.data, chat);
+				});
+
+				notification.addEventListener("close", () => {
+					if (!clicked) onNotificationClose(options.data, chat);
+				});
+
+				return notification;
+			}
+		},
+		[onNotificationClick],
+	);
+
+	return { showNotification, onNotificationClick, onNotificationClose };
+};
+
+export type ShowNotification = (
+	title: string,
+	options: NotificationOptions & { data: NotificationData },
+	chat: borogove.Chat | null,
+) => Promise<Notification | null>;
 
 export const showMessageNotification = async (
 	accountId: string,
 	sender: borogove.Member,
 	message: borogove.ChatMessage,
+	chat: borogove.Chat,
+	showNotification: ShowNotification,
 ) => {
 	if (!Notification?.permission) return;
 
@@ -41,40 +137,24 @@ export const showMessageNotification = async (
 		timestamp: new Date(message.timeSent).getTime(),
 		vibrate: [50, 50, 50],
 		data: {
+			type: message.type,
 			accountId,
 			chatId: message.chatId(),
 			messageId: message.serverId || message.localId,
-			timestamp: message.timeSent,
 		},
 	};
-	if (serviceWorker) {
-		await serviceWorker.showNotification(title, options);
-	} else {
-		const notif = new Notification(title, options);
-		notif.addEventListener("click", () => {
-			history.pushState(
-				null,
-				"",
-				href("/accounts/:accountId/chats/:chatId", {
-					accountId: accountId,
-					chatId: message.chatId(),
-				}) + `#message:${message.serverId || message.localId}`,
-			);
-			window.dispatchEvent(new PopStateEvent("popstate")); // Notify React Router
-		});
-		return notif;
-	}
+	return showNotification(title, options, chat);
 };
 
 export const showCallNotification = async (
 	accountId: string,
-	session: borogove.calls.Session,
-	callerDisplayName: string,
+	chat: borogove.Chat,
+	showNotification: ShowNotification,
 ) => {
 	if (!Notification?.permission) return null;
 
 	const serviceWorker = await readyServiceWorker;
-	const tag = accountId + ">" + session.get_chatId() + ">call";
+	const tag = accountId + ">" + chat.chatId + ">call";
 	if (serviceWorker) {
 		const notifs = await serviceWorker.getNotifications({
 			tag: tag,
@@ -84,38 +164,22 @@ export const showCallNotification = async (
 	}
 	const title = "Incoming Call";
 	const options = {
-		body: "From " + callerDisplayName,
+		body: "From " + chat.getDisplayName(),
 		tag: tag,
 		vibrate: [50, 100, 50, 100],
 		data: {
 			accountId: accountId,
-			chatId: session.get_chatId(),
-			type: borogove.MessageType.MessageCall,
-			callStatus: "propose",
+			chatId: chat.chatId,
+			type: borogove.MessageType.MessageCall as const,
 		},
 	};
 
-	let notification = null;
-	if (serviceWorker) {
-		await serviceWorker.showNotification(title, options);
-	} else {
-		notification = new Notification(title, options);
-
-		let clicked = false;
-		notification.addEventListener("click", () => {
-			clicked = true;
-			session.accept();
-		});
-		notification.addEventListener("close", () => {
-			if (!clicked) session.hangup();
-		});
-	}
-
-	return notification;
+	return showNotification(title, options, chat);
 };
 
 export const showLoginRequestNotification = async (
 	req: borogove.LoginRequest,
+	showNotification: ShowNotification,
 ) => {
 	if (!Notification?.permission) return null;
 
@@ -123,12 +187,8 @@ export const showLoginRequestNotification = async (
 	const options = {
 		body: req.method + " " + req.url,
 		tag: req.id,
+		data: { type: "loginRequest" as const },
 	};
 
-	const serviceWorker = await readyServiceWorker;
-	if (serviceWorker) {
-		await serviceWorker.showNotification(title, options);
-	} else {
-		new Notification(title, options);
-	}
+	return showNotification(title, options, null);
 };

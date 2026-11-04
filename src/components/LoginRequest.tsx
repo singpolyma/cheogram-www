@@ -1,4 +1,7 @@
-import { showLoginRequestNotification } from "../notifications";
+import {
+	showLoginRequestNotification,
+	useNotifications,
+} from "../notifications";
 import * as borogove from "borogove";
 import { Paper } from "@mui/material";
 import Draggable from "react-draggable";
@@ -12,6 +15,7 @@ export const LoginRequest = ({
 }: {
 	accounts: Record<string, { client: borogove.Client }>;
 }) => {
+	const { showNotification } = useNotifications();
 	const [loginRequest, setLoginRequest] =
 		useState<borogove.LoginRequest | null>(null);
 	const [reqAccountId, setReqAccountId] = useState<string | null>(null);
@@ -25,7 +29,7 @@ export const LoginRequest = ({
 					client.addLoginRequestListener((req) => {
 						setLoginRequest(req);
 						setReqAccountId(accountId);
-						showLoginRequestNotification(req);
+						showLoginRequestNotification(req, showNotification);
 					}),
 				];
 			}),
@@ -36,7 +40,7 @@ export const LoginRequest = ({
 				accounts[accountId].client.removeEventListener(t);
 			}
 		};
-	}, [accounts, setLoginRequest, setReqAccountId]);
+	}, [accounts, setLoginRequest, setReqAccountId, showNotification]);
 
 	return (
 		<>

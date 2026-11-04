@@ -28,7 +28,7 @@ import {
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { href, useEffectEvent, readyServiceWorker } from "../util";
-import { showCallNotification } from "../notifications";
+import { showCallNotification, useNotifications } from "../notifications";
 
 const playTone = (frequency1: number, frequency2: number, duration: number) => {
 	const audioContext = new AudioContext();
@@ -129,6 +129,7 @@ export const Call = ({
 	accounts: Record<string, { client: borogove.Client }>;
 }) => {
 	const navigate = useNavigate();
+	const { showNotification } = useNotifications();
 	const [searchParams] = useSearchParams();
 
 	const [showDtmf, setShowDtmf] = useState(false);
@@ -245,15 +246,15 @@ export const Call = ({
 		if (
 			callStatus === borogove.calls.CallStatus.Incoming &&
 			callAccountId &&
-			call
+			callChat
 		) {
 			playingCancelledRef.current = false;
 			play = playRingtone;
 			(async () => {
 				notificationRef.current = await showCallNotification(
 					callAccountId,
-					call,
-					callChat?.getDisplayName() ?? call.get_chatId(),
+					callChat,
+					showNotification,
 				);
 			})();
 		}
