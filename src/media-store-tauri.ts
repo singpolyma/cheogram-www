@@ -37,7 +37,10 @@ export class MediaStoreTauri implements persistence.MediaStore {
 	async removeMedia(algorithm: string, bytes: ArrayBuffer) {
 		await invoke("remove_media", {
 			algorithm,
-			hex: new Hash(algorithm, bytes).toHex(),
+			// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array/toHex
+			hex: Array.from(new Uint8Array(bytes), (b) =>
+				b.toString(16).padStart(2, "0"),
+			).join(""),
 		});
 		return true;
 	}
