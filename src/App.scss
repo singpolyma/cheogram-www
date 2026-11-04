@@ -983,7 +983,7 @@ div.cs-message__content {
 
 #tag-nav {
 	width: fit-content;
-	margin: 0 0.5rem;
+	margin: 0 0.5rem 0.5rem;
 	padding: 0.3rem 0.9rem;
 	border: none;
 	border-radius: 2em;
@@ -1734,6 +1734,7 @@ button.MuiFab-root {
 
 	a.active {
 		background: $color-primary-light;
+		color: $color-primary-dark;
 	}
 }
 
