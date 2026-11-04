@@ -28,6 +28,7 @@ import {
 
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { href, useEffectEvent, readyServiceWorker } from "../util";
+import { showCallNotification } from "../notifications";
 
 const playTone = (frequency1: number, frequency2: number, duration: number) => {
 	const audioContext = new AudioContext();
@@ -120,54 +121,6 @@ const playRingtone = () => {
 		),
 		stop: () => audio.pause(),
 	};
-};
-
-const showCallNotification = async (
-	accountId: string,
-	session: borogove.calls.Session,
-	callerDisplayName: string,
-) => {
-	if (!Notification?.permission) return null;
-
-	const serviceWorker = await readyServiceWorker;
-	const tag = accountId + ">" + session.get_chatId() + ">call";
-	if (serviceWorker) {
-		const notifs = await serviceWorker.getNotifications({
-			tag: tag,
-		});
-		if (notifs.length > 0) return null; // Already notified, probably from push
-		// We could check session id here, but we only do one call at a time in UI anyway
-	}
-	const title = "Incoming Call";
-	const options = {
-		body: "From " + callerDisplayName,
-		tag: tag,
-		vibrate: [50, 100, 50, 100],
-		data: {
-			accountId: accountId,
-			chatId: session.get_chatId(),
-			type: borogove.MessageType.MessageCall,
-			callStatus: "propose",
-		},
-	};
-
-	let notification = null;
-	if (serviceWorker) {
-		await serviceWorker.showNotification(title, options);
-	} else {
-		notification = new Notification(title, options);
-
-		let clicked = false;
-		notification.addEventListener("click", () => {
-			clicked = true;
-			session.accept();
-		});
-		notification.addEventListener("close", () => {
-			if (!clicked) session.hangup();
-		});
-	}
-
-	return notification;
 };
 
 export const Call = ({

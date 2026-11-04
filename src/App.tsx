@@ -13,14 +13,8 @@ import {
 	useNavigate,
 	useParams,
 } from "react-router";
-import {
-	ios,
-	webkit,
-	href,
-	useEffectEvent,
-	showNotification,
-	serviceWorker,
-} from "./util";
+import { ios, webkit, href, useEffectEvent, serviceWorker } from "./util";
+import { showMessageNotification } from "./notifications";
 import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 import { LoginRequest } from "./components/LoginRequest";
@@ -108,7 +102,7 @@ const AppInner = () => {
 					(chat.notifyReply() && message.replyToMessage && members[1]?.isSelf)
 				) {
 					if (settings.audibleNotifications) new Audio("/message.opus").play();
-					await showNotification(
+					await showMessageNotification(
 						client.accountId(),
 						members[0] ?? message.senderMemberStub(),
 						message,

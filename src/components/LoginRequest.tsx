@@ -1,4 +1,4 @@
-import { readyServiceWorker } from "../util";
+import { showLoginRequestNotification } from "../notifications";
 import * as borogove from "borogove";
 import { Paper } from "@mui/material";
 import Draggable from "react-draggable";
@@ -6,23 +6,6 @@ import { useState, useEffect } from "react";
 import { Button } from "@chatscope/chat-ui-kit-react";
 import { faGripHorizontal } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-
-const showNotification = async (req: borogove.LoginRequest) => {
-	if (!Notification?.permission) return null;
-
-	const title = "Login Request";
-	const options = {
-		body: req.method + " " + req.url,
-		tag: req.id,
-	};
-
-	const serviceWorker = await readyServiceWorker;
-	if (serviceWorker) {
-		await serviceWorker.showNotification(title, options);
-	} else {
-		new Notification(title, options);
-	}
-};
 
 export const LoginRequest = ({
 	accounts,
@@ -42,7 +25,7 @@ export const LoginRequest = ({
 					client.addLoginRequestListener((req) => {
 						setLoginRequest(req);
 						setReqAccountId(accountId);
-						showNotification(req);
+						showLoginRequestNotification(req);
 					}),
 				];
 			}),
