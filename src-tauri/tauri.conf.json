@@ -24,6 +24,13 @@
 		],
 		"security": {
 			"csp": null
+		},
+		"appDirectoriesOverride": {
+			"data": "$DATA/cheogram",
+			"localData": "$LOCALDATA/cheogram",
+			"config": "$CONFIG/cheogram",
+			"cache": "$CACHE/cheogram",
+			"log": "$DATA/cheogram/logs"
 		}
 	},
 	"bundle": {
