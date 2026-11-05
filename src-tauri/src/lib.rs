@@ -10,6 +10,7 @@ pub fn run() {
 	tauri::Builder::default()
 		.plugin(tauri_plugin_opener::init())
 		.plugin(tauri_plugin_notification::init())
+		.plugin(tauri_plugin_sql::Builder::default().build())
 		.manage(XmppState::default())
 		.invoke_handler(tauri::generate_handler![
 			media::begin_media,
@@ -23,6 +24,7 @@ pub fn run() {
 		])
 		.register_asynchronous_uri_scheme_protocol("tauri", media::protocol)
 		.setup(|app| {
+			std::fs::create_dir_all(app.path().app_data_dir()?)?;
 			app.manage(media::MediaCache::new(
 				app.path().app_cache_dir()?.join("media"),
 			)?);

@@ -21,6 +21,7 @@ import { SettingsContext, SettingsData } from "./components/Settings";
 import { Call } from "./components/Call";
 import { LoginRequest } from "./components/LoginRequest";
 import { mediaStore } from "./media-store";
+import { SqliteDriverTauri } from "./sqlite-driver-tauri";
 
 Sentry.init({
 	dsn: "https://ec9ae5aef68e4035937d4c5943c4156c@app.glitchtip.com/7125",
@@ -39,7 +40,16 @@ Sentry.init({
 
 const idbp = await borogove.persistence.IDB("snikket", mediaStore, null, stem);
 let persistence = null;
-if (typeof navigator.storage?.getDirectory === "function" && (webkit || ios)) {
+if (isTauri()) {
+	persistence = new borogoveSqlite(
+		"db.sqlite3",
+		mediaStore,
+		(file, migrate) => new SqliteDriverTauri(file, migrate),
+	);
+} else if (
+	typeof navigator.storage?.getDirectory === "function" &&
+	(webkit || ios)
+) {
 	persistence = new borogoveSqlite("snikket.sqlite3", mediaStore);
 	mediaStore.setKV(idbp); // Use IDB for media KV for now because we can't use opfs-sahpool from service worker
 } else {
