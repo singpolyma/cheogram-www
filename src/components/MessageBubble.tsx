@@ -8,6 +8,7 @@ import { useNavigate } from "react-router";
 import { MessageAttachments } from "./MessageAttachments";
 import { ReactNode, useRef, useLayoutEffect, useState } from "react";
 import hljs from "highlight.js";
+import { shortDateTimeOnlyToday } from "../util";
 import {
 	Dialog,
 	DialogContent,
@@ -24,16 +25,6 @@ import {
 	faPencil,
 	faReply,
 } from "@fortawesome/free-solid-svg-icons";
-
-function shortDateTimeOnlyToday(date: Date) {
-	const today =
-		new Date().toLocaleString([], { dateStyle: "short" }) ===
-		date.toLocaleString([], { dateStyle: "short" });
-	return date.toLocaleString([], {
-		dateStyle: today ? undefined : "short",
-		timeStyle: "short",
-	});
-}
 
 const renderReaction = (reaction: borogove.Reaction) => {
 	return reaction.render<JSX.Element | string>(

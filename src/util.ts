@@ -208,3 +208,13 @@ export const membersForMessages = async (
 
 	return result;
 };
+
+export function shortDateTimeOnlyToday(date: Date) {
+	const today =
+		new Date().toLocaleString([], { dateStyle: "short" }) ===
+		date.toLocaleString([], { dateStyle: "short" });
+	return date.toLocaleString([], {
+		dateStyle: today ? undefined : "short",
+		timeStyle: "short",
+	});
+}

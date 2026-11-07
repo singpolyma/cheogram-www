@@ -3,6 +3,7 @@ import { MessageDebugger } from "./MessageDebugger";
 import CallMissed from "@mui/icons-material/CallMissed";
 import CallMade from "@mui/icons-material/CallMade";
 import CallReceived from "@mui/icons-material/CallReceived";
+import { shortDateTimeOnlyToday } from "../util";
 
 export const CallMessage = ({ m }: { m: borogove.ChatMessage }) => {
 	const missedCall = m.callStatus() === "retract";
@@ -24,7 +25,7 @@ export const CallMessage = ({ m }: { m: borogove.ChatMessage }) => {
 				") · ",
 			]}
 			<time dateTime={m.timeSent}>
-				{new Date(m.timeSent).toLocaleString([], { timeStyle: "short" })}
+				{shortDateTimeOnlyToday(new Date(m.timeSent))}
 			</time>
 		</div>
 	);
