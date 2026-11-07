@@ -143,6 +143,8 @@ export const Quill = forwardRef(
 				quill.setSelection(range.index + 1, QuillInner.sources.SILENT);
 			};
 
+			const mentionDenotationChars = ["@", ":"];
+
 			const quill = new QuillInner(editorContainer, {
 				modules: {
 					clipboard: true,
@@ -324,10 +326,34 @@ export const Quill = forwardRef(
 									return false;
 								},
 							},
+							"tab complete": {
+								key: "Tab",
+								collapsed: true,
+								shiftKey: false,
+								handler: (range: { index: number }) => {
+									const start = Math.max(0, range.index - 30);
+									const before = quill.getText(start, range.index - start);
+									const match = before.match(/[a-zA-Z0-9_]+$/);
+									if (!match) return true;
+
+									const prefixStart = range.index - match[0].length;
+									const preceding =
+										prefixStart > 0 ? quill.getText(prefixStart - 1, 1) : "";
+									if (preceding !== "" && !/\b/.test(preceding)) return true;
+
+									quill.insertText(prefixStart, "@", QuillInner.sources.USER);
+									quill.setSelection(
+										prefixStart + 1 + match[0].length,
+										0,
+										QuillInner.sources.SILENT,
+									);
+									return false;
+								},
+							},
 						},
 					},
 					mention: {
-						mentionDenotationChars: ["@", ":"],
+						mentionDenotationChars,
 						isolateCharacter: true,
 						allowedChars: (mentionChar: string) => {
 							if (mentionChar === ":") return /^[a-zA-Z0-9_)(/$*-]*$/;
@@ -371,6 +397,11 @@ export const Quill = forwardRef(
 				placeholder,
 				theme: "snow",
 			});
+
+			// Put our tab handler after the quill-mention one
+			const tabBindings = quill.keyboard.bindings["Tab"];
+			const tabMentionBinding = tabBindings.pop();
+			if (tabMentionBinding) tabBindings.splice(1, 0, tabMentionBinding);
 
 			ref.current = quill;
 			if (typeof fwdRef === "function") {
