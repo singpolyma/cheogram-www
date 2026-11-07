@@ -1406,6 +1406,7 @@ export const ChatInner = () => {
 															client={client}
 															members={members}
 															setSelectedThread={setSelectedThread}
+															onMention={addMention}
 															m={m}
 														>
 															{m.type !==

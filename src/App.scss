@@ -785,6 +785,14 @@ div.cs-message__content {
 	border: 0.125em solid lightcoral;
 }
 
+.clickable {
+	cursor: pointer;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
 .cs-conversation-header__back {
 	button {
 		font-size: inherit;

@@ -230,6 +230,7 @@ export const MessageBubble = ({
 	setSelectedThread,
 	className,
 	children,
+	onMention,
 }: {
 	chat: borogove.Chat;
 	client: borogove.Client;
@@ -239,6 +240,7 @@ export const MessageBubble = ({
 	setSelectedThread: (id: string | null) => void;
 	className?: string;
 	children: ReactNode;
+	onMention?: (member: borogove.Member) => void;
 }) => {
 	const navigate = useNavigate();
 
@@ -274,6 +276,12 @@ export const MessageBubble = ({
 		.replace(/\s*\b[A-Z]{2,4}$/, ""); // remove trailing TZ abbrev
 
 	const sender = members.get(m.senderId);
+	const showSender =
+		m.senderId !== chat.chatId &&
+		["last", "single"].includes(position) &&
+		!m.moderationReason() &&
+		m.isIncoming();
+	const mention = sender && onMention ? () => onMention(sender) : undefined;
 
 	return (
 		<Message
@@ -336,13 +344,11 @@ export const MessageBubble = ({
 					<div className="meta">
 						<div
 							className={
-								(m.senderId !== chat.chatId &&
-								["last", "single"].includes(position) &&
-								!m.moderationReason() &&
-								m.isIncoming()
-									? ""
-									: "sr-only") + " h-card sender"
+								(showSender ? "" : "sr-only") +
+								" h-card sender " +
+								(mention ? "clickable" : "")
 							}
+							onClick={mention}
 						>
 							{sender?.displayName}
 						</div>
