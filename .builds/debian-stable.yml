@@ -1,11 +1,13 @@
 image: debian/stable
 packages:
+- cargo
 - npm
 - plzip
 sources:
 - https://git.sr.ht/~singpolyma/cheogram-www
 artifacts:
 - cheogram-www.tar.lz
+- CheogramTauri.AppImage
 tasks:
 - dependencies: |
     npm config set maxsockets 2
@@ -24,3 +26,7 @@ tasks:
     mv cheogram-www.tar ../
     cd ../
     plzip cheogram-www.tar
+- tauri: |
+    cd cheogram-www
+    npm run tauri build
+    mv src-tauri/target/release/bundle/appimage/Cheogram_*.AppImage ../CheogramTauri.AppImage
