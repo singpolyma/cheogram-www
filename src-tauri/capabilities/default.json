@@ -3,5 +3,13 @@
 	"identifier": "default",
 	"description": "enables the default permissions",
 	"windows": ["main"],
-	"permissions": ["core:default", "opener:default", "notification:default", "core:window:allow-show", "core:window:allow-unminimize", "core:window:allow-set-focus"]
+	"permissions": [
+		"core:default",
+		"opener:default",
+		"notification:default",
+		"sql:default",
+		"core:window:allow-show",
+		"core:window:allow-unminimize",
+		"core:window:allow-set-focus"
+	]
 }
