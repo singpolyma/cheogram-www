@@ -55,6 +55,7 @@ import {
 	faPlus,
 	faXmark,
 	faComment,
+	faUserGroup,
 	faMagnifyingGlassArrowRight,
 	faThumbtack,
 } from "@fortawesome/free-solid-svg-icons";
@@ -64,6 +65,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
 import { confirmDialog } from "./ConfirmDialog";
+import { CreateChannelDialog } from "./CreateChannelDialog";
 import { Profile } from "./Profile";
 import { SettingsContext } from "./Settings";
 import { href, useEffectEvent, useChatExtras, useChats, Chat } from "../util";
@@ -200,6 +202,7 @@ export const Chats = () => {
 	const [banMember, setBanMember] = useState<borogove.Member | null>(null);
 
 	const [popupMember, setPopupMember] = useState<borogove.Member | undefined>();
+	const [createChannelOpen, setCreateChannelOpen] = useState(false);
 	const [scanQRCode, setScanQRCode] = useState(false);
 	const [qrStatus, setQRStatus] = useState("Loading camera...");
 	const qrDecodeTimeout = useRef<number | null>(null);
@@ -614,6 +617,17 @@ export const Chats = () => {
 									<QrCodeScannerIcon />
 								</ListItemIcon>
 								Scan QR Code
+							</MenuItem>
+							<MenuItem
+								onClick={() => {
+									setCreateChannelOpen(true);
+									setAddContactAnchorEl(null);
+								}}
+							>
+								<ListItemIcon>
+									<FontAwesomeIcon icon={faUserGroup} />
+								</ListItemIcon>
+								New Private Channel
 							</MenuItem>
 						</Menu>
 					</ConversationHeader.Actions>
@@ -1236,6 +1250,16 @@ export const Chats = () => {
 					</AwaitOnce>
 				</Dialog>
 			)}
+
+			<CreateChannelDialog
+				open={createChannelOpen}
+				client={client}
+				onClose={() => setCreateChannelOpen(false)}
+				onCreated={(channel) => {
+					setCreateChannelOpen(false);
+					navigateToChat(channel);
+				}}
+			/>
 
 			{banMember && (
 				<Dialog open onClose={() => setBanMember(null)} id="ban-dialog">
