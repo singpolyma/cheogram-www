@@ -501,6 +501,10 @@ class MentionBlot extends Embed {
 		const node = document.createElement("span");
 		node.className = "h-card";
 		node.innerText = data.mention.value;
+		const dataEl = document.createElement("data");
+		dataEl.className = "u-uid";
+		dataEl.value = "xmpp:" + data.mention.id;
+		node.appendChild(dataEl);
 		return node.outerHTML;
 	}
 }
