@@ -11,6 +11,10 @@ export const loadEmojiData = async () => ({
 	...(await import("@emoji-mart/data")),
 });
 
+export function reauthenticate(client: borogove.Client, password: string) {
+	client.usePassword(password);
+}
+
 export const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
 export const webkit =
 	navigator.userAgent.match(/AppleWebKit/) &&

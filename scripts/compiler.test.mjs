@@ -4,7 +4,6 @@ import { test } from "node:test";
 import { createServer } from "vite";
 
 const compilerSkips = new Set([
-	"components/Accounts.tsx",
 	"components/Chat.tsx",
 	"components/Chats.tsx",
 	"components/Login.tsx",
