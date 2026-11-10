@@ -1,5 +1,5 @@
 import * as borogove from "borogove";
-import { readyServiceWorker } from "../util";
+import { readyServiceWorker, reauthenticate } from "../util";
 import { Link, Navigate, useOutletContext } from "react-router";
 import { Context } from "../App";
 import { useEffect, useRef, useState } from "react";
@@ -151,7 +151,7 @@ export const Login = () => {
 						});
 					} else {
 						setAuthAttempts(authAttempts + 1);
-						account.client.usePassword(e.currentTarget.password.value);
+						reauthenticate(account.client, e.currentTarget.password.value);
 						setStatus("connecting");
 					}
 				}}
