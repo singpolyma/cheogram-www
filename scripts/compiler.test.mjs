@@ -3,10 +3,6 @@ import { glob } from "node:fs/promises";
 import { test } from "node:test";
 import { createServer } from "vite";
 
-const compilerSkips = new Set([
-	"components/Register.tsx",
-]);
-
 test("React Compiler", async (t) => {
 	const server = await createServer({
 		mode: "compiler-test",
@@ -36,13 +32,9 @@ test("React Compiler", async (t) => {
 			cwd: "src",
 			exclude: ["**/*.test.*", "**/*.d.ts"],
 		})) {
-			await t.test(
-				`compiles src/${file}`,
-				{ skip: compilerSkips.has(file) && "Known React Compiler diagnostics" },
-				async () => {
-					assert.ok(await server.transformRequest(`/src/${file}`));
-				},
-			);
+			await t.test(`compiles src/${file}`, async () => {
+				assert.ok(await server.transformRequest(`/src/${file}`));
+			});
 		}
 	} finally {
 		await server.close();

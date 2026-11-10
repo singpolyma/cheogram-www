@@ -13,7 +13,7 @@ import { Suspense, useState, FormEvent } from "react";
 import { Context, Accounts } from "../App";
 import { FormSection } from "./Form";
 import { newAccount } from "./Login";
-import { href } from "../util";
+import { href, reauthenticate } from "../util";
 
 const RegisterInner = () => {
 	const navigate = useNavigate();
@@ -32,7 +32,7 @@ const RegisterInner = () => {
 				const account = newAccount(accountId, idbp, persistence);
 				if (data.has("password")) {
 					const token = account.client.addPasswordNeededListener(() => {
-						account.client.usePassword("" + data.get("password"));
+						reauthenticate(account.client, "" + data.get("password"));
 						account.client.removeEventListener(token);
 					});
 				}
