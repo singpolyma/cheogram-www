@@ -15,7 +15,6 @@ import {
 	Menu,
 	MenuItem,
 	ListItemIcon,
-	ListSubheader,
 	TextField,
 	useMediaQuery,
 } from "@mui/material";
@@ -51,7 +50,7 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
 	faAt,
-	faPencil,
+	faPenToSquare,
 	faPlus,
 	faXmark,
 	faComment,
@@ -66,21 +65,19 @@ import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
 import { confirmDialog } from "./ConfirmDialog";
 import { CreateChannelDialog } from "./CreateChannelDialog";
+import { NewChatDialog } from "./NewChatDialog";
 import { Profile } from "./Profile";
 import { SettingsContext } from "./Settings";
-import { href, useEffectEvent, useChatExtras, useChats, Chat } from "../util";
+import {
+	findAvailableChats,
+	href,
+	useEffectEvent,
+	useChatExtras,
+	useChats,
+	Chat,
+} from "../util";
 
 borogove.Config.relativeHashUri = true;
-
-async function findAvailableChats(
-	client: borogove.Client,
-	search: string,
-	onChat: (chat: borogove.AvailableChat | null | undefined) => void,
-) {
-	for await (const chat of client.findAvailableChats(search)) {
-		onChat(chat);
-	}
-}
 
 export const Chats = () => {
 	const params = useParams();
@@ -203,6 +200,7 @@ export const Chats = () => {
 
 	const [popupMember, setPopupMember] = useState<borogove.Member | undefined>();
 	const [createChannelOpen, setCreateChannelOpen] = useState(false);
+	const [newChatOpen, setNewChatOpen] = useState(false);
 	const [scanQRCode, setScanQRCode] = useState(false);
 	const [qrStatus, setQRStatus] = useState("Loading camera...");
 	const qrDecodeTimeout = useRef<number | null>(null);
@@ -582,7 +580,7 @@ export const Chats = () => {
 						{subnav !== "apps" && subnav !== "requests" && (
 							<Button
 								title="Start a chat"
-								icon={<FontAwesomeIcon icon={faPencil} />}
+								icon={<FontAwesomeIcon icon={faPenToSquare} />}
 								onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
 							/>
 						)}
@@ -591,21 +589,16 @@ export const Chats = () => {
 							anchorEl={addContactAnchorEl}
 							onClose={() => setAddContactAnchorEl(null)}
 						>
-							<ListSubheader>Start a chat</ListSubheader>
-							<MenuItem>
-								<form
-									onSubmit={(e) => {
-										e.preventDefault();
-										const q = e.currentTarget.querySelector("input")?.value;
-										setSearchQ(q || null);
-										setAddContactAnchorEl(null);
-									}}
-								>
-									<Search
-										placeholder="Start by ID or URI"
-										onKeyDown={(e) => e.stopPropagation()}
-									/>
-								</form>
+							<MenuItem
+								onClick={() => {
+									setNewChatOpen(true);
+									setAddContactAnchorEl(null);
+								}}
+							>
+								<ListItemIcon>
+									<FontAwesomeIcon icon={faComment} />
+								</ListItemIcon>
+								New Chat
 							</MenuItem>
 							<MenuItem
 								onClick={() => {
@@ -1258,6 +1251,17 @@ export const Chats = () => {
 				onCreated={(channel) => {
 					setCreateChannelOpen(false);
 					navigateToChat(channel);
+				}}
+			/>
+
+			<NewChatDialog
+				open={newChatOpen}
+				client={client}
+				onClose={() => setNewChatOpen(false)}
+				onStarted={(chat) => {
+					setNewChatOpen(false);
+					chat.bookmark();
+					navigateToChat(chat);
 				}}
 			/>
 
