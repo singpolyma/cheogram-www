@@ -37,6 +37,27 @@ import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
 import { EditableProfile } from "./EditableProfile";
 import { confirmDialog } from "./ConfirmDialog";
+import { loadEmojiData } from "../util";
+
+async function importChunks(
+	data: AsyncIterable<string> | Iterable<string>,
+	importer: borogove.Importer,
+	settings: { readonly current: { archive?: boolean } },
+	wait: { readonly current: { p: Promise<boolean> } },
+): Promise<"completed" | "cancelled"> {
+	for await (const chunk of data) {
+		if (settings.current.archive === undefined) {
+			for (let i = 0; i < chunk.length; i++) {
+				importer.write(chunk.slice(i, i + 1));
+				if (!(await wait.current.p)) return "cancelled";
+			}
+		} else {
+			importer.write(chunk);
+		}
+		if (!(await wait.current.p)) return "cancelled";
+	}
+	return "completed";
+}
 
 const timeInFuture = (seconds: number) => {
 	return new Date(new Date().getTime() + seconds * 1000).toLocaleString([], {
@@ -151,7 +172,7 @@ export const Account = () => {
 							onClose={() => setStatusPopover(null)}
 						>
 							<Picker
-								data={async () => ({ ...(await import("@emoji-mart/data")) })}
+								data={loadEmojiData}
 								categories={[
 									"frequent",
 									"activity",
@@ -308,7 +329,7 @@ export const Account = () => {
 											activeImporter.onMessage = (source, item) => {
 												if (!importSettingsRef.current.archive) return;
 
-												count++;
+												count += 1;
 												if (count % 1000 == 0) {
 													console.log(count);
 													console.timeLog("import");
@@ -353,24 +374,15 @@ export const Account = () => {
 													passwords: [password],
 												});
 
-												for await (const chunk of data) {
-													if (importSettingsRef.current.archive === undefined) {
-														for (let i = 0; i < chunk.length; i++) {
-															activeImporter.write(chunk.slice(i, i + 1));
-															const keepGoing = await importWaitRef.current.p;
-															if (!keepGoing) {
-																setImporter(null);
-																return;
-															}
-														}
-													} else {
-														activeImporter.write(chunk);
-													}
-													const keepGoing = await importWaitRef.current.p;
-													if (!keepGoing) {
-														setImporter(null);
-														return;
-													}
+												const result = await importChunks(
+													data,
+													activeImporter,
+													importSettingsRef,
+													importWaitRef,
+												);
+												if (result === "cancelled") {
+													setImporter(null);
+													return;
 												}
 												// Anything left in the batch to commit
 												await persistence.storeMessages(

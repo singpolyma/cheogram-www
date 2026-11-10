@@ -7,6 +7,10 @@ import { useRef, useCallback, useEffect, useSyncExternalStore } from "react";
 export const serviceWorker = isTauri() ? undefined : navigator.serviceWorker;
 export const readyServiceWorker = serviceWorker?.ready ?? Promise.resolve(null);
 
+export const loadEmojiData = async () => ({
+	...(await import("@emoji-mart/data")),
+});
+
 export const ios = navigator.userAgent.match(/(iPad|iPhone|iPod)/g);
 export const webkit =
 	navigator.userAgent.match(/AppleWebKit/) &&
