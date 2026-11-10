@@ -17,6 +17,7 @@ import { Mention } from "quill-mention";
 import type { ScrollBlot, EmbedBlot } from "parchment";
 import { CodeBlock } from "quill/modules/syntax";
 import { CodeBlockContainer } from "quill/formats/code";
+import { loadEmojiData } from "../util";
 const Embed = QuillInner.import("blots/embed") as typeof EmbedBlot;
 const SyntaxCodeBlockContainer = QuillInner.import(
 	"formats/code-block-container",
@@ -372,7 +373,7 @@ export const Quill = forwardRef(
 						) {
 							if (mentionChar === ":") {
 								emojiMart.init({
-									data: { ...(await import("@emoji-mart/data")) },
+									data: await loadEmojiData(),
 								});
 								const emoticon =
 									(await emojiMart.SearchIndex.search(":" + searchTerm)) ?? [];
