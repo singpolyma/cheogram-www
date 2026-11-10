@@ -33,7 +33,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 
 import { SettingsContext } from "./Settings";
-import { useChats, readyServiceWorker } from "../util";
+import { useChats, readyServiceWorker, reauthenticate } from "../util";
 
 export const Accounts = () => {
 	const { accounts, setAccounts, persistence, setSettings } =
@@ -321,7 +321,8 @@ export const Accounts = () => {
 									id="reauth-form"
 									onSubmit={(e) => {
 										e.preventDefault();
-										reauth?.usePassword(e.currentTarget.password.value);
+										if (reauth)
+											reauthenticate(reauth, e.currentTarget.password.value);
 										setStatus("connecting");
 										setReauth(undefined);
 									}}

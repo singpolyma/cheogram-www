@@ -70,6 +70,16 @@ import { href, useEffectEvent, useChatExtras, useChats, Chat } from "../util";
 
 borogove.Config.relativeHashUri = true;
 
+async function findAvailableChats(
+	client: borogove.Client,
+	search: string,
+	onChat: (chat: borogove.AvailableChat | null | undefined) => void,
+) {
+	for await (const chat of client.findAvailableChats(search)) {
+		onChat(chat);
+	}
+}
+
 export const Chats = () => {
 	const params = useParams();
 	const navigate = useNavigate();
@@ -286,14 +296,13 @@ export const Chats = () => {
 		const search = searchQ;
 		if (search) {
 			setAvailableChats({ q: search, chats: [] });
-			const iterator = client.findAvailableChats(search);
-			for await (const availableChat of iterator) {
+			await findAvailableChats(client, search, (availableChat) => {
 				setAvailableChats((existing) =>
 					availableChat && existing.q === search
 						? { q: search, chats: [...existing.chats, availableChat] }
 						: existing,
 				);
-			}
+			});
 		}
 	});
 	useEffect(() => {
