@@ -24,11 +24,7 @@ export default defineConfig(({ mode }) => {
 						(await git.raw(["describe", "--always"])).trim(),
 				},
 			}),
-			react({
-				babel: {
-					plugins: [["babel-plugin-react-compiler", { target: "18" }]],
-				},
-			}),
+			react({ compiler: { target: "18" } }),
 			svgr(),
 			!isTest && eslint({ failOnError: false }),
 			VitePWA({
