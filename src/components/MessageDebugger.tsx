@@ -25,6 +25,26 @@ function exposeMessage(message: ChatMessage) {
 	console.log(`${name} (window.${name})`, message);
 }
 
+async function lookupAndExposeMessage(
+	persistence: Persistence,
+	m: ChatMessage,
+	serverId: string,
+) {
+	try {
+		const message = await persistence.getMessage(
+			m.account(),
+			m.chatId(),
+			serverId,
+			null,
+		);
+		if (!message)
+			throw new Error(`No stored message for server ID ${serverId}`);
+		exposeMessage(message);
+	} catch (error) {
+		console.error("Message debugger lookup failed", serverId, error);
+	}
+}
+
 export const MessageDebugger = ({ m }: { m: ChatMessage }) =>
 	debugEnabled ? <MessageDebuggerButton m={m} /> : null;
 
@@ -52,19 +72,7 @@ const MessageDebuggerButton = ({ m }: { m: ChatMessage }) => {
 					}
 					clearTimeout(feedbackTimer.current);
 					feedbackTimer.current = setTimeout(() => setFeedback(""), 1000);
-					try {
-						const message = await persistence.getMessage(
-							m.account(),
-							m.chatId(),
-							serverId,
-							null,
-						);
-						if (!message)
-							throw new Error(`No stored message for server ID ${serverId}`);
-						exposeMessage(message);
-					} catch (error) {
-						console.error("Message debugger lookup failed", serverId, error);
-					}
+					await lookupAndExposeMessage(persistence, m, serverId);
 				}}
 			>
 				{serverId}
