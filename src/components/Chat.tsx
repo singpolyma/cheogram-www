@@ -852,25 +852,25 @@ export const ChatInner = () => {
 			activeChat instanceof borogove.Channel && !activeChat.isPrivate();
 		setAttachmentError(null);
 		setAttachmentProgress(true);
-		try {
-			await Promise.all(
-				files.map((file) =>
-					client.prepareAttachment(file, !isPublicChat).then((attachment) => {
-						if (attachment === null) throw new Error("Attachment failed");
+		await Promise.all(
+			files.map((file) =>
+				client.prepareAttachment(file, !isPublicChat).then((attachment) => {
+					if (attachment === null) throw new Error("Attachment failed");
 
-						setAttachments((existing) => [
-							...existing,
-							{ attachment, uri: URL.createObjectURL(file) },
-						]);
-					}),
-				),
-			);
-		} catch (error) {
-			console.error("Attachment upload failed", error);
-			setAttachmentError(attachmentErrorMessage(error));
-		} finally {
-			setAttachmentProgress(false);
-		}
+					setAttachments((existing) => [
+						...existing,
+						{ attachment, uri: URL.createObjectURL(file) },
+					]);
+				}),
+			),
+		)
+			.catch((error) => {
+				console.error("Attachment upload failed", error);
+				setAttachmentError(attachmentErrorMessage(error));
+			})
+			.finally(() => {
+				setAttachmentProgress(false);
+			});
 	};
 
 	const handleAttach = () => {
