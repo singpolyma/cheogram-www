@@ -116,10 +116,14 @@ export const NewChatDialog = ({
 				return existing.filter((c) => c.chatId !== availableChat.chatId);
 			}
 
-			// A multiDM cannot include a channel, and Cheogram contacts can only be
-			// grouped with other Cheogram contacts, so an incompatible selection
-			// replaces any other selections.
+			// MultiDMs are experimental, and cannot include a channel. Cheogram
+			// contacts can only be grouped with other Cheogram contacts, so an
+			// incompatible selection replaces any other selections.
+			const multiDMEnabled =
+				isCheogramChat(availableChat) ||
+				localStorage.getItem("EXPERIMENTAL") !== null;
 			if (
+				!multiDMEnabled ||
 				availableChat.isChannel() ||
 				existing.some((c) => c.isChannel()) ||
 				(existing.length > 0 &&

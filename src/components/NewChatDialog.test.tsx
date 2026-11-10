@@ -8,10 +8,11 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mock } from "vitest-mock-extended";
 import { NewChatDialog } from "./NewChatDialog";
 
+beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 const availableChat = (
@@ -108,7 +109,8 @@ describe("NewChatDialog", () => {
 		expect(startChat).toHaveBeenCalledWith(alice);
 	});
 
-	it("starts a multiDM when more than one result is selected", async () => {
+	it("starts a multiDM when EXPERIMENTAL is set", async () => {
+		localStorage.setItem("EXPERIMENTAL", "1");
 		const alice = availableChat("alice@example.com", "Alice");
 		const bob = availableChat("bob@example.com", "Bob");
 		const { startMultiChat, onStarted, multiChat } = setup([alice, bob]);
@@ -119,6 +121,20 @@ describe("NewChatDialog", () => {
 
 		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(multiChat));
 		expect(startMultiChat).toHaveBeenCalledWith([alice, bob]);
+	});
+
+	it("replaces non-Cheogram selections when EXPERIMENTAL is not set", async () => {
+		const alice = availableChat("alice@example.com", "Alice");
+		const bob = availableChat("bob@example.com", "Bob");
+		const { startChat, startMultiChat, onStarted, chat } = setup([alice, bob]);
+
+		fireEvent.click(await search("example.com", "Alice"));
+		fireEvent.click(screen.getByText("Bob"));
+		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
+		expect(startChat).toHaveBeenCalledWith(bob);
+		expect(startMultiChat).not.toHaveBeenCalled();
 	});
 
 	it("does not offer the current account as a counterpart", async () => {
