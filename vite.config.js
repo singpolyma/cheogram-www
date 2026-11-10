@@ -24,7 +24,12 @@ export default defineConfig(({ mode }) => {
 						(await git.raw(["describe", "--always"])).trim(),
 				},
 			}),
-			react({ compiler: { target: "18" } }),
+			react({
+				compiler: {
+					target: "18",
+					panicThreshold: mode === "compiler-test" ? "all_errors" : "none",
+				},
+			}),
 			svgr(),
 			!isTest && eslint({ failOnError: false }),
 			VitePWA({
