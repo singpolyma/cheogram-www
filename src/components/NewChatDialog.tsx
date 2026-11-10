@@ -20,6 +20,11 @@ import { useDebounce } from "../hooks/use-debounce";
 
 import { findAvailableChats } from "../util";
 
+const CHEOGRAM_DOMAIN = "@cheogram.com";
+
+const isCheogramChat = (availableChat: borogove.AvailableChat) =>
+	availableChat.chatId.endsWith(CHEOGRAM_DOMAIN);
+
 export const NewChatDialog = ({
 	open,
 	client,
@@ -111,15 +116,37 @@ export const NewChatDialog = ({
 				return existing.filter((c) => c.chatId !== availableChat.chatId);
 			}
 
-			// A multiDM cannot include a channel, so a channel selection
+			// A multiDM cannot include a channel, and Cheogram contacts can only be
+			// grouped with other Cheogram contacts, so an incompatible selection
 			// replaces any other selections.
-			if (availableChat.isChannel() || existing.some((c) => c.isChannel())) {
+			if (
+				availableChat.isChannel() ||
+				existing.some((c) => c.isChannel()) ||
+				(existing.length > 0 &&
+					isCheogramChat(availableChat) !== existing.every(isCheogramChat))
+			) {
 				return [availableChat];
 			}
 
 			return [...existing, availableChat];
 		});
 	};
+
+	const allCheogram = selected.length > 1 && selected.every(isCheogramChat);
+	const groupTextTarget = allCheogram
+		? [
+				...new Set(
+					selected.flatMap((c) =>
+						c.chatId
+							.slice(0, -CHEOGRAM_DOMAIN.length)
+							.split(",")
+							.filter((part) => part !== ""),
+					),
+				),
+			]
+				.sort()
+				.join(",") + CHEOGRAM_DOMAIN
+		: null;
 
 	const startChat = (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -132,7 +159,9 @@ export const NewChatDialog = ({
 			const chat =
 				selected.length === 1
 					? client.startChat(selected[0])
-					: client.startMultiChat(selected);
+					: groupTextTarget
+						? client.startMultiChat(selected, groupTextTarget)
+						: client.startMultiChat(selected);
 			reset();
 			onStarted(chat);
 		} catch (e) {
@@ -234,7 +263,11 @@ export const NewChatDialog = ({
 						variant="contained"
 						disabled={starting || selected.length === 0}
 					>
-						{starting ? "Starting..." : "Start Chat"}
+						{starting
+							? "Starting..."
+							: allCheogram
+								? "Start Group Text"
+								: "Start Chat"}
 					</Button>
 				</DialogActions>
 			</form>

@@ -152,6 +152,62 @@ describe("NewChatDialog", () => {
 		expect(startChat).toHaveBeenCalledWith(alice);
 	});
 
+	it("replaces Cheogram selections when mixing with other counterparts", async () => {
+		const sms = availableChat("15551234567@cheogram.com", "SMS");
+		const alice = availableChat("alice@example.com", "Alice");
+		const { startChat, onStarted, chat } = setup([sms, alice]);
+
+		fireEvent.click(await search("example.com", "SMS"));
+		fireEvent.click(screen.getByText("Alice"));
+
+		expect(screen.queryByRole("alert")).toBeNull();
+
+		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
+		expect(startChat).toHaveBeenCalledWith(alice);
+	});
+
+	it("starts a group text with a sorted Cheogram target", async () => {
+		const first = availableChat("789@cheogram.com", "Seven");
+		const second = availableChat("123@cheogram.com", "One");
+		const { startMultiChat, onStarted, multiChat } = setup([first, second]);
+
+		fireEvent.click(await search("cheogram.com", "Seven"));
+		fireEvent.click(screen.getByText("One"));
+
+		fireEvent.click(screen.getByRole("button", { name: "Start Group Text" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(multiChat));
+		expect(startMultiChat).toHaveBeenCalledWith(
+			[first, second],
+			"123,789@cheogram.com",
+		);
+	});
+
+	it("deduplicates comma-separated Cheogram targets", async () => {
+		const first = availableChat("789@cheogram.com", "Seven");
+		const group = availableChat("123,456@cheogram.com", "Group");
+		const duplicate = availableChat("456@cheogram.com", "Four");
+		const { startMultiChat, onStarted, multiChat } = setup([
+			first,
+			group,
+			duplicate,
+		]);
+
+		fireEvent.click(await search("cheogram.com", "Seven"));
+		fireEvent.click(screen.getByText("Group"));
+		fireEvent.click(screen.getByText("Four"));
+
+		fireEvent.click(screen.getByRole("button", { name: "Start Group Text" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(multiChat));
+		expect(startMultiChat).toHaveBeenCalledWith(
+			[first, group, duplicate],
+			"123,456,789@cheogram.com",
+		);
+	});
+
 	it("does not mix channels with other selections", async () => {
 		const alice = availableChat("alice@example.com", "Alice");
 		const channel = availableChat("room@example.com", "Room", true);
