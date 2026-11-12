@@ -1,0 +1,38 @@
+.startup-message {
+	position: fixed;
+	inset: 0;
+	overflow: auto;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 2rem;
+	font-family: system-ui;
+	text-align: center;
+	background:
+		url(/gloop01.svg) top left / min(50vh, 100vw) auto no-repeat,
+		url(/gloop02.svg) bottom right / min(50vh, 100vw) auto no-repeat,
+		#7401cf;
+	color: white;
+
+	> p {
+		max-width: 22rem;
+	}
+
+	> button {
+		border: 0;
+		border-radius: 10em;
+		padding: 1em 2em;
+		margin-top: 1em;
+		font: inherit;
+		color: #1e0038;
+		background: #ffc700;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid white;
+			outline-offset: 4px;
+		}
+	}
+}
