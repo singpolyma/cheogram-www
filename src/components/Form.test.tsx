@@ -7,9 +7,18 @@ import { FormSection, getButtonGridField } from "./Form";
 
 afterEach(cleanup);
 
-const field = (
-	overrides: Partial<borogove.FormField> = {},
-): borogove.FormField => ({
+type TestOption = Omit<borogove.FormOption, "svg"> & {
+	svg?: string | null;
+};
+
+type TestField = Omit<Partial<borogove.FormField>, "options"> & {
+	options?: TestOption[];
+};
+
+const field = ({
+	options = [],
+	...overrides
+}: TestField = {}): borogove.FormField => ({
 	name: "choice",
 	label: "Choice",
 	desc: null,
@@ -17,12 +26,15 @@ const field = (
 	required: false,
 	type: "list-single",
 	datatype: "xs:string",
-	options: [],
 	open: false,
 	rangeMin: null,
 	rangeMax: null,
 	regex: null,
+	mediaSelector: false,
+	prefixLabel: null,
+	suffixLabel: null,
 	...overrides,
+	options: options.map((option) => ({ ...option, svg: option.svg ?? null })),
 });
 
 const section = (fields: borogove.FormField[]): borogove.FormSection => ({
@@ -135,6 +147,50 @@ it("allows an open button-grid field to submit a custom value", () => {
 		(container.querySelector('input[name="choice"]') as HTMLInputElement).value,
 	).toBe("custom");
 	expect(onSubmit).toHaveBeenCalledOnce();
+});
+
+it("renders SVG option icons and scales them for media selectors", () => {
+	const svg =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
+	const mediaChoice = field({
+		mediaSelector: true,
+		options: [
+			{ label: "One", value: "one", svg },
+			{ label: "Two", value: "two", svg },
+		],
+	});
+	const { container } = render(
+		<form>
+			<FormSection
+				section={section([mediaChoice])}
+				buttonGridField={mediaChoice.name}
+			/>
+		</form>,
+	);
+
+	const icons = container.querySelectorAll("svg");
+	expect(icons).toHaveLength(2);
+	expect(icons[0].querySelector("circle")).not.toBeNull();
+});
+
+it("keeps external images inside option SVGs", () => {
+	const imageSvg =
+		'<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.com/thumb.png"/></svg>';
+	const imageChoice = field({
+		options: [{ label: "One", value: "one", svg: imageSvg }],
+	});
+	const { container } = render(
+		<form>
+			<FormSection
+				section={section([imageChoice])}
+				buttonGridField={imageChoice.name}
+			/>
+		</form>,
+	);
+
+	expect(container.querySelector("image")?.getAttribute("href")).toBe(
+		"https://example.com/thumb.png",
+	);
 });
 
 it("selects a button grid field only when there is one eligible field", () => {

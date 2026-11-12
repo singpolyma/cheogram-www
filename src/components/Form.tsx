@@ -1,4 +1,5 @@
 import * as borogove from "borogove";
+import DOMPurify from "dompurify";
 import {
 	Alert,
 	Autocomplete,
@@ -93,6 +94,45 @@ export const getButtonGridField = (
 	return null;
 };
 
+type FormOption = Omit<borogove.FormOption, "svg"> & {
+	svg?: string | null;
+};
+
+const OptionIcon = ({ svg, large }: { svg: string; large: boolean }) => {
+	const content = useMemo(
+		() =>
+			DOMPurify.sanitize(svg, {
+				USE_PROFILES: { svg: true, svgFilters: true },
+			}),
+		[svg],
+	);
+
+	return (
+		<Box
+			className={large ? "form-option-icon large" : "form-option-icon"}
+			dangerouslySetInnerHTML={{ __html: content }}
+		/>
+	);
+};
+
+const OptionButtonContent = ({
+	option,
+	large,
+}: {
+	option: FormOption;
+	large: boolean;
+}) => {
+	const label = option.label || option.value;
+	if (!option.svg) return <>{label}</>;
+
+	return (
+		<Box className={large ? "form-option-button large" : "form-option-button"}>
+			<OptionIcon svg={option.svg} large={large} />
+			<Box component="span">{label}</Box>
+		</Box>
+	);
+};
+
 const ButtonGridField = ({
 	field,
 	onSubmit,
@@ -105,7 +145,7 @@ const ButtonGridField = ({
 	const [customValue, setCustomValue] = useState("");
 	const hiddenInput = useRef<HTMLInputElement>(null);
 
-	const options: borogove.FormOption[] =
+	const options: FormOption[] =
 		field.type === "boolean"
 			? [
 					{ label: "No", value: "false" },
@@ -145,27 +185,15 @@ const ButtonGridField = ({
 						<Button
 							type="button"
 							variant="contained"
-							sx={{
-								alignSelf: "center",
-								my: 2,
-							}}
+							className="form-default-option"
 							onClick={() => submit(selectedOption.value)}
 						>
-							{selectedOption.label || selectedOption.value}
+							<OptionButtonContent option={selectedOption} large />
 						</Button>
-						<FormHelperText sx={{ textAlign: "center" }}>or</FormHelperText>
+						<FormHelperText className="form-text-center">or</FormHelperText>
 					</>
 				)}
-				<Box
-					sx={{
-						display: "grid",
-						gridTemplateColumns:
-							"repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr))",
-						gridAutoRows: "1fr",
-						gap: 1,
-						mt: 1,
-					}}
-				>
+				<Box className="form-button-grid">
 					{options
 						.filter((option) => option.value !== selectedOption?.value)
 						.map((option) => (
@@ -173,10 +201,13 @@ const ButtonGridField = ({
 								key={option.value}
 								type="button"
 								variant="outlined"
-								sx={{ minWidth: 0, whiteSpace: "normal" }}
+								className="form-button-grid-option"
 								onClick={() => submit(option.value)}
 							>
-								{option.label || option.value}
+								<OptionButtonContent
+									option={option}
+									large={field.mediaSelector}
+								/>
 							</Button>
 						))}
 				</Box>
@@ -184,7 +215,7 @@ const ButtonGridField = ({
 					<Button
 						type="button"
 						variant="text"
-						sx={{ mt: 2 }}
+						className="form-option-open"
 						onClick={() => {
 							setCustomValue(value);
 							setOpen(true);
@@ -194,7 +225,7 @@ const ButtonGridField = ({
 					</Button>
 				)}
 				{field.desc && (
-					<FormHelperText sx={{ textAlign: "center" }}>
+					<FormHelperText className="form-text-center">
 						{field.desc}
 					</FormHelperText>
 				)}
