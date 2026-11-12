@@ -388,6 +388,10 @@ li.MuiListSubheader-root {
 			margin: auto;
 			max-width: 100%;
 
+			&.button-grid-form {
+				width: min(100%, 40rem);
+			}
+
 			> section:first-of-type > .MuiStack-root > h1:first-of-type {
 				display: none; /* Shown in tab already */
 			}
