@@ -1549,7 +1549,15 @@ export const ChatInner = () => {
 									<>
 										<Button
 											onClick={() => setSelectedThread(uuidv7())}
-											title="Thread to send this message to, tap to start new"
+											onContextMenu={(event) => {
+												event.preventDefault();
+												setSelectedThread(null);
+											}}
+											title={
+												currentThread
+													? "Thread to send this message to. Click to start a new thread or right-click to clear"
+													: "Click to start a new thread"
+											}
 											icon={
 												currentThread ? (
 													<img
