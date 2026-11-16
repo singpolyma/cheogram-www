@@ -371,7 +371,7 @@ export const MessageBubble = ({
 							)}
 							{m.encryption &&
 								m.encryption?.status ===
-									borogove.EncryptionStatus.DecryptionSuccess && (
+									borogove.EncryptionStatus.EncryptionInfoSuccess && (
 									<FontAwesomeIcon
 										icon={faLock}
 										title={m.encryption.methodName ?? m.encryption.method}
