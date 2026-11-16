@@ -123,18 +123,37 @@ describe("NewChatDialog", () => {
 		expect(startMultiChat).toHaveBeenCalledWith([alice, bob]);
 	});
 
-	it("replaces non-Cheogram selections when EXPERIMENTAL is not set", async () => {
+	it("stops searching after a non-Cheogram selection when EXPERIMENTAL is not set", async () => {
 		const alice = availableChat("alice@example.com", "Alice");
 		const bob = availableChat("bob@example.com", "Bob");
 		const { startChat, startMultiChat, onStarted, chat } = setup([alice, bob]);
 
 		fireEvent.click(await search("example.com", "Alice"));
+
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(screen.queryByText("Bob")).toBeNull();
+
+		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
+		expect(startChat).toHaveBeenCalledWith(alice);
+		expect(startMultiChat).not.toHaveBeenCalled();
+	});
+
+	it("goes back to searching after a non-combinable selection", async () => {
+		const alice = availableChat("alice@example.com", "Alice");
+		const bob = availableChat("bob@example.com", "Bob");
+		const { startChat, onStarted, chat } = setup([alice, bob]);
+
+		fireEvent.click(await search("example.com", "Alice"));
+		fireEvent.click(screen.getByRole("button", { name: "Back to Search" }));
+
+		expect(screen.getByRole("textbox")).toBeTruthy();
 		fireEvent.click(screen.getByText("Bob"));
 		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
 
 		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
 		expect(startChat).toHaveBeenCalledWith(bob);
-		expect(startMultiChat).not.toHaveBeenCalled();
 	});
 
 	it("does not offer the current account as a counterpart", async () => {
@@ -168,20 +187,32 @@ describe("NewChatDialog", () => {
 		expect(startChat).toHaveBeenCalledWith(alice);
 	});
 
-	it("replaces Cheogram selections when mixing with other counterparts", async () => {
+	it("filters results to chats compatible with a non-Cheogram selection", async () => {
+		localStorage.setItem("EXPERIMENTAL", "1");
 		const sms = availableChat("15551234567@cheogram.com", "SMS");
 		const alice = availableChat("alice@example.com", "Alice");
-		const { startChat, onStarted, chat } = setup([sms, alice]);
+		setup([sms, alice]);
 
-		fireEvent.click(await search("example.com", "SMS"));
+		await search("a", "Alice");
+		expect(screen.getByText("SMS")).toBeTruthy();
+
 		fireEvent.click(screen.getByText("Alice"));
 
-		expect(screen.queryByRole("alert")).toBeNull();
+		expect(screen.getByRole("textbox")).toBeTruthy();
+		expect(screen.queryByText("SMS")).toBeNull();
+	});
 
-		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
+	it("filters results to chats compatible with a Cheogram selection", async () => {
+		const sms = availableChat("15551234567@cheogram.com", "SMS");
+		const phone = availableChat("15559876543@cheogram.com", "Phone");
+		const alice = availableChat("alice@example.com", "Alice");
+		setup([sms, phone, alice]);
 
-		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
-		expect(startChat).toHaveBeenCalledWith(alice);
+		fireEvent.click(await search("a", "SMS"));
+
+		expect(screen.getByRole("textbox")).toBeTruthy();
+		expect(screen.getByText("Phone")).toBeTruthy();
+		expect(screen.queryByText("Alice")).toBeNull();
 	});
 
 	it("starts a group text with a sorted Cheogram target", async () => {
@@ -224,13 +255,16 @@ describe("NewChatDialog", () => {
 		);
 	});
 
-	it("does not mix channels with other selections", async () => {
+	it("stops searching after selecting a channel", async () => {
 		const alice = availableChat("alice@example.com", "Alice");
 		const channel = availableChat("room@example.com", "Room", true);
 		const { startChat, onStarted, chat } = setup([alice, channel]);
 
-		fireEvent.click(await search("example.com", "Alice"));
-		fireEvent.click(screen.getByText("Room"));
+		fireEvent.click(await search("example.com", "Room"));
+
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(screen.queryByText("Alice")).toBeNull();
+
 		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
 
 		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));

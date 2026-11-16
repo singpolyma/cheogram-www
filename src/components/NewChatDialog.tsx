@@ -25,6 +25,12 @@ const CHEOGRAM_DOMAIN = "@cheogram.com";
 const isCheogramChat = (availableChat: borogove.AvailableChat) =>
 	availableChat.chatId.endsWith(CHEOGRAM_DOMAIN);
 
+const canCombine = (a: borogove.AvailableChat, b: borogove.AvailableChat) => {
+	if (a.isChannel() || b.isChannel()) return false;
+	if (isCheogramChat(a) !== isCheogramChat(b)) return false;
+	return isCheogramChat(a) || localStorage.getItem("EXPERIMENTAL") !== null;
+};
+
 export const NewChatDialog = ({
 	open,
 	client,
@@ -116,25 +122,20 @@ export const NewChatDialog = ({
 				return existing.filter((c) => c.chatId !== availableChat.chatId);
 			}
 
-			// MultiDMs are experimental, and cannot include a channel. Cheogram
-			// contacts can only be grouped with other Cheogram contacts, so an
-			// incompatible selection replaces any other selections.
-			const multiDMEnabled =
-				isCheogramChat(availableChat) ||
-				localStorage.getItem("EXPERIMENTAL") !== null;
-			if (
-				!multiDMEnabled ||
-				availableChat.isChannel() ||
-				existing.some((c) => c.isChannel()) ||
-				(existing.length > 0 &&
-					isCheogramChat(availableChat) !== existing.every(isCheogramChat))
-			) {
+			// An incompatible selection replaces any other selections.
+			if (existing.some((c) => !canCombine(c, availableChat))) {
 				return [availableChat];
 			}
 
 			return [...existing, availableChat];
 		});
 	};
+
+	const canJoinSelection = (availableChat: borogove.AvailableChat) =>
+		selected.length === 0 || canCombine(selected[0], availableChat);
+
+	const canKeepSearching =
+		selected.length === 0 || canJoinSelection(selected[0]);
 
 	const allCheogram = selected.length > 1 && selected.every(isCheogramChat);
 	const groupTextTarget = allCheogram
@@ -176,6 +177,7 @@ export const NewChatDialog = ({
 
 	const currentQuery = query.trim();
 	const showResults = currentQuery !== "" && results.q === currentQuery;
+	const compatibleResults = results.chats.filter(canJoinSelection);
 	const searchComplete = completedQuery === currentQuery;
 	const searchDescription =
 		sources.length > 0 ? `Search by ${sources.join(", ")}` : "Search";
@@ -185,56 +187,16 @@ export const NewChatDialog = ({
 			<DialogTitle>New Chat</DialogTitle>
 			<form onSubmit={startChat}>
 				<DialogContent>
-					<TextField
-						autoFocus
-						fullWidth
-						margin="dense"
-						label={searchDescription}
-						value={query}
-						onChange={(e) => {
-							setQuery(e.target.value);
-							setCompletedQuery(null);
-							setError(null);
-						}}
-						disabled={starting}
-						error={!!error}
-						slotProps={{
-							input: {
-								endAdornment:
-									currentQuery !== "" && !searchComplete && !error ? (
-										<InputAdornment position="end">
-											<CircularProgress size={20} />
-										</InputAdornment>
-									) : undefined,
-							},
-						}}
-					/>
-					{selected.length > 0 && (
-						<Stack
-							direction="row"
-							spacing={1}
-							useFlexGap
-							flexWrap="wrap"
-							sx={{ mt: 1 }}
-						>
-							{selected.map((availableChat) => (
-								<Chip
-									key={availableChat.chatId}
-									label={availableChat.displayName || availableChat.chatId}
-									onDelete={() => toggleSelected(availableChat)}
-									disabled={starting}
-								/>
-							))}
-						</Stack>
-					)}
-					{showResults && (
-						<List dense sx={{ maxHeight: 300, overflow: "auto", mt: 1 }}>
-							{results.chats.map((availableChat) => {
-								return (
+					{!canKeepSearching ? (
+						<>
+							<DialogContentText sx={{ mt: 1 }}>
+								Starting a chat with:
+							</DialogContentText>
+							<List dense>
+								{selected.map((availableChat) => (
 									<ListItemButton
 										key={availableChat.chatId}
-										selected={isSelected(availableChat)}
-										onClick={() => toggleSelected(availableChat)}
+										selected
 										disabled={starting}
 									>
 										<ListItemText
@@ -244,14 +206,85 @@ export const NewChatDialog = ({
 											secondary={availableChat.note || undefined}
 										/>
 									</ListItemButton>
-								);
-							})}
-						</List>
+								))}
+							</List>
+							<Button onClick={() => setSelected([])} disabled={starting}>
+								Back to Search
+							</Button>
+						</>
+					) : (
+						<>
+							<TextField
+								autoFocus
+								fullWidth
+								margin="dense"
+								label={searchDescription}
+								value={query}
+								onChange={(e) => {
+									setQuery(e.target.value);
+									setCompletedQuery(null);
+									setError(null);
+								}}
+								disabled={starting}
+								error={!!error}
+								slotProps={{
+									input: {
+										endAdornment:
+											currentQuery !== "" && !searchComplete && !error ? (
+												<InputAdornment position="end">
+													<CircularProgress size={20} />
+												</InputAdornment>
+											) : undefined,
+									},
+								}}
+							/>
+							{selected.length > 0 && (
+								<Stack
+									direction="row"
+									spacing={1}
+									useFlexGap
+									flexWrap="wrap"
+									sx={{ mt: 1 }}
+								>
+									{selected.map((availableChat) => (
+										<Chip
+											key={availableChat.chatId}
+											label={availableChat.displayName || availableChat.chatId}
+											onDelete={() => toggleSelected(availableChat)}
+											disabled={starting}
+										/>
+									))}
+								</Stack>
+							)}
+							{showResults && (
+								<List dense sx={{ maxHeight: 300, overflow: "auto", mt: 1 }}>
+									{compatibleResults.map((availableChat) => {
+										return (
+											<ListItemButton
+												key={availableChat.chatId}
+												selected={isSelected(availableChat)}
+												onClick={() => toggleSelected(availableChat)}
+												disabled={starting}
+											>
+												<ListItemText
+													primary={
+														availableChat.displayName || availableChat.chatId
+													}
+													secondary={availableChat.note || undefined}
+												/>
+											</ListItemButton>
+										);
+									})}
+								</List>
+							)}
+							{showResults &&
+								searchComplete &&
+								compatibleResults.length === 0 &&
+								!error && (
+									<DialogContentText>No chats found.</DialogContentText>
+								)}
+						</>
 					)}
-					{showResults &&
-						searchComplete &&
-						results.chats.length === 0 &&
-						!error && <DialogContentText>No chats found.</DialogContentText>}
 					{error && (
 						<DialogContentText role="alert" color="error">
 							{error}
