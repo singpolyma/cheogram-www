@@ -4,7 +4,7 @@ import { Suspense, useRef, useState } from "react";
 import { useAsyncValue, Await } from "react-router";
 import { CircularProgress } from "@mui/material";
 
-import { FormSection } from "./Form";
+import { FormSection, getButtonGridField } from "./Form";
 import { ios, webkit } from "../util";
 
 const CommandSessionInner = ({
@@ -42,14 +42,21 @@ const CommandSessionInner = ({
 		if (action !== "cancel") logStep(form, data ?? new FormData());
 	};
 
+	const buttonGridField = form.isResult()
+		? null
+		: getButtonGridField(form, session.actions);
+	const actions = buttonGridField
+		? session.actions.filter((action) =>
+				["cancel", "prev"].includes(action.value),
+			)
+		: session.actions;
+
 	const commandActions = () => {
 		return (
 			<div className="command-actions">
-				{session.actions.toReversed().map((action) => (
+				{actions.toReversed().map((action) => (
 					<Button
-						type={
-							action.value === session.actions[0]?.value ? "submit" : "button"
-						}
+						type={action.value === actions[0]?.value ? "submit" : "button"}
 						key={action.value}
 						onClick={() => execute(action.value)}
 					>
@@ -80,8 +87,17 @@ const CommandSessionInner = ({
 					{commandActions()}
 				</>
 			) : (
-				<form method="dialog" ref={formRef}>
-					<FormSection section={form} isResult={form.isResult()} />
+				<form
+					method="dialog"
+					ref={formRef}
+					className={buttonGridField ? "button-grid-form" : undefined}
+				>
+					<FormSection
+						section={form}
+						isResult={form.isResult()}
+						buttonGridField={buttonGridField?.name}
+						onSubmit={() => execute(null)}
+					/>
 					{commandActions()}
 				</form>
 			)}

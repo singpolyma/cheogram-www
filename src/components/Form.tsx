@@ -1,10 +1,19 @@
 import * as borogove from "borogove";
+import DOMPurify from "dompurify";
 import {
 	Alert,
 	Autocomplete,
+	Box,
+	Button,
+	Dialog,
+	DialogActions,
+	DialogContent,
+	DialogTitle,
 	Switch,
 	FormControl,
 	FormControlLabel,
+	FormHelperText,
+	FormLabel,
 	MenuItem,
 	IconButton,
 	TextField,
@@ -16,11 +25,12 @@ import {
 	useMaterialReactTable,
 } from "material-react-table";
 import {
-	useId,
-	useState,
-	useMemo,
-	useImperativeHandle,
 	forwardRef,
+	useId,
+	useImperativeHandle,
+	useMemo,
+	useRef,
+	useState,
 } from "react";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
@@ -55,6 +65,198 @@ const openOptionValue = (v: borogove.FormOption | string | null): string => {
 	if (typeof v === "string") return v;
 
 	return v.value ?? "";
+};
+
+const isFillable = (field: borogove.FormField) =>
+	field.name !== "" && field.type !== "hidden" && field.type !== "fixed";
+
+const countProceed = (actions: borogove.FormOption[]) =>
+	actions.filter((action) => !["cancel", "prev"].includes(action.value)).length;
+
+const flattenFields = (items: borogove.FormItem[]): borogove.FormField[] =>
+	items.flatMap((item) => [
+		...(item.field ? [item.field] : []),
+		...(item.section ? flattenFields(item.section.items()) : []),
+	]);
+
+const fillableFields = (section: borogove.FormSection) =>
+	flattenFields(section.items()).filter(isFillable);
+
+export const getButtonGridField = (
+	section: borogove.FormSection,
+	actions: borogove.FormOption[],
+): borogove.FormField | null => {
+	const fields = fillableFields(section);
+	if (fields.length !== 1 || countProceed(actions) > 1) return null;
+	const field = fields[0];
+	if (field.type === "boolean") return field.value.length === 0 ? field : null;
+	if (field.type === "list-single" && field.options.length < 50) return field;
+	return null;
+};
+
+type FormOption = Omit<borogove.FormOption, "svg"> & {
+	svg?: string | null;
+};
+
+const OptionIcon = ({ svg, large }: { svg: string; large: boolean }) => {
+	const content = useMemo(
+		() =>
+			DOMPurify.sanitize(svg, {
+				USE_PROFILES: { svg: true, svgFilters: true },
+			}),
+		[svg],
+	);
+
+	return (
+		<Box
+			className={large ? "form-option-icon large" : "form-option-icon"}
+			dangerouslySetInnerHTML={{ __html: content }}
+		/>
+	);
+};
+
+const OptionButtonContent = ({
+	option,
+	large,
+}: {
+	option: FormOption;
+	large: boolean;
+}) => {
+	const label = option.label || option.value;
+	if (!option.svg) return <>{label}</>;
+
+	return (
+		<Box className={large ? "form-option-button large" : "form-option-button"}>
+			<OptionIcon svg={option.svg} large={large} />
+			<Box component="span">{label}</Box>
+		</Box>
+	);
+};
+
+const ButtonGridField = ({
+	field,
+	onSubmit,
+}: {
+	field: borogove.FormField;
+	onSubmit?: () => void;
+}) => {
+	const [value, setValue] = useState(field.value[0] ?? "");
+	const [open, setOpen] = useState(false);
+	const [customValue, setCustomValue] = useState("");
+	const hiddenInput = useRef<HTMLInputElement>(null);
+
+	const options: FormOption[] =
+		field.type === "boolean"
+			? [
+					{ label: "No", value: "false" },
+					{ label: "Yes", value: "true" },
+				]
+			: field.options;
+
+	const selectedOption = !value
+		? null
+		: (options.find((option) => option.value === value) ?? {
+				label: value,
+				value,
+			});
+
+	const submit = (next: string) => {
+		setValue(next);
+		if (hiddenInput.current) {
+			hiddenInput.current.value = next;
+			hiddenInput.current.disabled = false;
+		}
+		onSubmit?.();
+	};
+
+	return (
+		<>
+			<FormControl fullWidth>
+				{field.label && <FormLabel>{field.label}</FormLabel>}
+				<input
+					ref={hiddenInput}
+					type="hidden"
+					name={field.name}
+					value={value}
+					disabled={!value}
+				/>
+				{selectedOption && (
+					<>
+						<Button
+							type="button"
+							variant="contained"
+							className="form-default-option"
+							onClick={() => submit(selectedOption.value)}
+						>
+							<OptionButtonContent option={selectedOption} large />
+						</Button>
+						<FormHelperText className="form-text-center">or</FormHelperText>
+					</>
+				)}
+				<Box className="form-button-grid">
+					{options
+						.filter((option) => option.value !== selectedOption?.value)
+						.map((option) => (
+							<Button
+								key={option.value}
+								type="button"
+								variant="outlined"
+								className="form-button-grid-option"
+								onClick={() => submit(option.value)}
+							>
+								<OptionButtonContent
+									option={option}
+									large={field.mediaSelector}
+								/>
+							</Button>
+						))}
+				</Box>
+				{field.open && (
+					<Button
+						type="button"
+						variant="text"
+						className="form-option-open"
+						onClick={() => {
+							setCustomValue(value);
+							setOpen(true);
+						}}
+					>
+						other / custom
+					</Button>
+				)}
+				{field.desc && (
+					<FormHelperText className="form-text-center">
+						{field.desc}
+					</FormHelperText>
+				)}
+			</FormControl>
+			<Dialog open={open} onClose={() => setOpen(false)} fullWidth>
+				<DialogTitle>{field.label || field.name}</DialogTitle>
+				<DialogContent>
+					<TextField
+						autoFocus
+						fullWidth
+						margin="dense"
+						label={field.desc ?? undefined}
+						value={customValue}
+						onChange={(e) => setCustomValue(e.target.value)}
+					/>
+				</DialogContent>
+				<DialogActions>
+					<Button onClick={() => setOpen(false)}>Cancel</Button>
+					<Button
+						variant="contained"
+						onClick={() => {
+							setOpen(false);
+							submit(customValue);
+						}}
+					>
+						Go
+					</Button>
+				</DialogActions>
+			</Dialog>
+		</>
+	);
 };
 
 const ResultField = forwardRef(
@@ -308,9 +510,13 @@ export const FormTable = ({
 export const FormSection = ({
 	section,
 	isResult,
+	buttonGridField,
+	onSubmit,
 }: {
 	section: borogove.FormSection;
 	isResult?: boolean;
+	buttonGridField?: string | null;
+	onSubmit?: () => void;
 }) => {
 	return (
 		<section>
@@ -331,9 +537,12 @@ export const FormSection = ({
 							<Alert severity="error">{item.text}</Alert>
 						)}
 						{item.text && !item.status && <p>{item.text}</p>}
-						{item.field && (
-							<FormField field={item.field} isResult={isResult ?? false} />
-						)}
+						{item.field &&
+							(item.field.name === buttonGridField ? (
+								<ButtonGridField field={item.field} onSubmit={onSubmit} />
+							) : (
+								<FormField field={item.field} isResult={isResult ?? false} />
+							))}
 						{item.tableHeader && item.tableRows && (
 							<FormTable header={item.tableHeader} rows={item.tableRows} />
 						)}
@@ -341,6 +550,8 @@ export const FormSection = ({
 							<FormSection
 								section={item.section}
 								isResult={isResult ?? false}
+								buttonGridField={buttonGridField}
+								onSubmit={onSubmit}
 							/>
 						)}
 					</>
