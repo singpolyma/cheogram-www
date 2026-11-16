@@ -226,3 +226,13 @@ export function shortDateTimeOnlyToday(date: Date) {
 		timeStyle: "short",
 	});
 }
+
+export async function findAvailableChats(
+	client: borogove.Client,
+	search: string,
+	onChat: (chat: borogove.AvailableChat | null | undefined) => void,
+) {
+	for await (const chat of client.findAvailableChats(search)) {
+		onChat(chat);
+	}
+}
