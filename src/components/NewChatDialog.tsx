@@ -27,8 +27,7 @@ const isCheogramChat = (availableChat: borogove.AvailableChat) =>
 
 const canCombine = (a: borogove.AvailableChat, b: borogove.AvailableChat) => {
 	if (a.isChannel() || b.isChannel()) return false;
-	if (isCheogramChat(a) !== isCheogramChat(b)) return false;
-	return isCheogramChat(a) || localStorage.getItem("EXPERIMENTAL") !== null;
+	return isCheogramChat(a) === isCheogramChat(b);
 };
 
 export const NewChatDialog = ({
@@ -50,7 +49,9 @@ export const NewChatDialog = ({
 	});
 	const [completedQuery, setCompletedQuery] = useState<string | null>(null);
 	const [selected, setSelected] = useState<borogove.AvailableChat[]>([]);
-	const [starting, setStarting] = useState(false);
+	const [channelName, setChannelName] = useState("");
+	const [creatingChannel, setCreatingChannel] = useState(false);
+	const [starting, setStarting] = useState<"chat" | "channel" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [sources, setSources] = useState<string[]>([]);
 
@@ -102,7 +103,9 @@ export const NewChatDialog = ({
 		setResults({ q: "", chats: [] });
 		setCompletedQuery(null);
 		setSelected([]);
-		setStarting(false);
+		setChannelName("");
+		setCreatingChannel(false);
+		setStarting(null);
 		setError(null);
 	};
 
@@ -137,7 +140,10 @@ export const NewChatDialog = ({
 	const canKeepSearching =
 		selected.length === 0 || canJoinSelection(selected[0]);
 
+	const multiDMEnabled = localStorage.getItem("EXPERIMENTAL") !== null;
 	const allCheogram = selected.length > 1 && selected.every(isCheogramChat);
+	const showStartChat =
+		!allCheogram && (selected.length <= 1 || multiDMEnabled);
 	const groupTextTarget = allCheogram
 		? [
 				...new Set(
@@ -156,8 +162,9 @@ export const NewChatDialog = ({
 	const startChat = (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (starting || selected.length === 0) return;
+		if (selected.length > 1 && !allCheogram && !multiDMEnabled) return;
 
-		setStarting(true);
+		setStarting("chat");
 		setError(null);
 
 		try {
@@ -172,7 +179,28 @@ export const NewChatDialog = ({
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
 		}
-		setStarting(false);
+		setStarting(null);
+	};
+
+	const createPrivateChannel = async () => {
+		if (starting) return;
+
+		setStarting("channel");
+		setError(null);
+
+		try {
+			const channel = await client.createChannelInstant(
+				channelName.trim() || null,
+			);
+			for (const availableChat of selected) {
+				channel.invite(client.startChat(availableChat));
+			}
+			reset();
+			onStarted(channel);
+		} catch (e) {
+			setError(e instanceof Error ? e.message : String(e));
+		}
+		setStarting(null);
 	};
 
 	const currentQuery = query.trim();
@@ -184,10 +212,29 @@ export const NewChatDialog = ({
 
 	return (
 		<Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-			<DialogTitle>New Chat</DialogTitle>
+			<DialogTitle>
+				{creatingChannel ? "New Private Channel" : "New Chat"}
+			</DialogTitle>
 			<form onSubmit={startChat}>
 				<DialogContent>
-					{!canKeepSearching ? (
+					{creatingChannel ? (
+						<>
+							<DialogContentText>
+								Create an invite-only channel.
+							</DialogContentText>
+							<TextField
+								autoFocus
+								fullWidth
+								margin="dense"
+								label="Channel name"
+								helperText="Optional. Leave blank to generate one automatically."
+								value={channelName}
+								onChange={(e) => setChannelName(e.target.value)}
+								disabled={starting !== null}
+								error={!!error}
+							/>
+						</>
+					) : !canKeepSearching ? (
 						<>
 							<DialogContentText sx={{ mt: 1 }}>
 								Starting a chat with:
@@ -197,7 +244,7 @@ export const NewChatDialog = ({
 									<ListItemButton
 										key={availableChat.chatId}
 										selected
-										disabled={starting}
+										disabled={starting !== null}
 									>
 										<ListItemText
 											primary={
@@ -208,7 +255,10 @@ export const NewChatDialog = ({
 									</ListItemButton>
 								))}
 							</List>
-							<Button onClick={() => setSelected([])} disabled={starting}>
+							<Button
+								onClick={() => setSelected([])}
+								disabled={starting !== null}
+							>
 								Back to Search
 							</Button>
 						</>
@@ -225,7 +275,7 @@ export const NewChatDialog = ({
 									setCompletedQuery(null);
 									setError(null);
 								}}
-								disabled={starting}
+								disabled={starting !== null}
 								error={!!error}
 								slotProps={{
 									input: {
@@ -251,7 +301,7 @@ export const NewChatDialog = ({
 											key={availableChat.chatId}
 											label={availableChat.displayName || availableChat.chatId}
 											onDelete={() => toggleSelected(availableChat)}
-											disabled={starting}
+											disabled={starting !== null}
 										/>
 									))}
 								</Stack>
@@ -264,7 +314,7 @@ export const NewChatDialog = ({
 												key={availableChat.chatId}
 												selected={isSelected(availableChat)}
 												onClick={() => toggleSelected(availableChat)}
-												disabled={starting}
+												disabled={starting !== null}
 											>
 												<ListItemText
 													primary={
@@ -292,20 +342,51 @@ export const NewChatDialog = ({
 					)}
 				</DialogContent>
 				<DialogActions>
-					<Button onClick={close} disabled={starting}>
+					<Button onClick={close} disabled={starting !== null}>
 						Cancel
 					</Button>
-					<Button
-						type="submit"
-						variant="contained"
-						disabled={starting || selected.length === 0}
-					>
-						{starting
-							? "Starting..."
-							: allCheogram
-								? "Start Group Text"
-								: "Start Chat"}
-					</Button>
+					{creatingChannel ? (
+						<Button
+							type="button"
+							variant="contained"
+							onClick={createPrivateChannel}
+							disabled={starting !== null}
+						>
+							{starting === "channel" ? "Creating..." : "Create Channel"}
+						</Button>
+					) : (
+						<>
+							{!selected.some(
+								(availableChat) =>
+									isCheogramChat(availableChat) || availableChat.isChannel(),
+							) && (
+								<Button
+									type="button"
+									variant={showStartChat ? "text" : "contained"}
+									onClick={() => {
+										setCreatingChannel(true);
+										setError(null);
+									}}
+									disabled={starting !== null}
+								>
+									Create Private Channel
+								</Button>
+							)}
+							{(showStartChat || allCheogram) && (
+								<Button
+									type="submit"
+									variant="contained"
+									disabled={starting !== null || selected.length === 0}
+								>
+									{starting === "chat"
+										? "Starting..."
+										: allCheogram
+											? "Start Group Text"
+											: "Start Chat"}
+								</Button>
+							)}
+						</>
+					)}
 				</DialogActions>
 			</form>
 		</Dialog>

@@ -51,12 +51,17 @@ const setup = (chats: borogove.AvailableChat[] = []) => {
 	const startMultiChat = vi
 		.fn<borogove.Client["startMultiChat"]>()
 		.mockReturnValue(multiChat);
+	const channel = mock<borogove.Channel>();
+	const createChannelInstant = vi
+		.fn<borogove.Client["createChannelInstant"]>()
+		.mockResolvedValue(channel);
 	const client = mock<borogove.Client>({
 		accountId: () => "me@example.com",
 		availableChatSources,
 		findAvailableChats,
 		startChat,
 		startMultiChat,
+		createChannelInstant,
 	});
 	const onClose = vi.fn();
 	const onStarted = vi.fn();
@@ -76,6 +81,8 @@ const setup = (chats: borogove.AvailableChat[] = []) => {
 		findAvailableChats,
 		startChat,
 		startMultiChat,
+		channel,
+		createChannelInstant,
 		onClose,
 		onStarted,
 	};
@@ -123,37 +130,36 @@ describe("NewChatDialog", () => {
 		expect(startMultiChat).toHaveBeenCalledWith([alice, bob]);
 	});
 
-	it("stops searching after a non-Cheogram selection when EXPERIMENTAL is not set", async () => {
+	it("keeps searching for multiple non-Cheogram chats without EXPERIMENTAL", async () => {
 		const alice = availableChat("alice@example.com", "Alice");
 		const bob = availableChat("bob@example.com", "Bob");
-		const { startChat, startMultiChat, onStarted, chat } = setup([alice, bob]);
+		setup([alice, bob]);
 
 		fireEvent.click(await search("example.com", "Alice"));
+		fireEvent.click(screen.getByText("Bob"));
 
-		expect(screen.queryByRole("textbox")).toBeNull();
-		expect(screen.queryByText("Bob")).toBeNull();
-
-		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
-
-		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
-		expect(startChat).toHaveBeenCalledWith(alice);
-		expect(startMultiChat).not.toHaveBeenCalled();
+		expect(screen.getByRole("textbox")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Start Chat" })).toBeNull();
+		const create = screen.getByRole("button", {
+			name: "Create Private Channel",
+		});
+		expect(create.className).toContain("MuiButton-contained");
 	});
 
 	it("goes back to searching after a non-combinable selection", async () => {
 		const alice = availableChat("alice@example.com", "Alice");
-		const bob = availableChat("bob@example.com", "Bob");
-		const { startChat, onStarted, chat } = setup([alice, bob]);
+		const room = availableChat("room@example.com", "Room", true);
+		const { startChat, onStarted, chat } = setup([alice, room]);
 
-		fireEvent.click(await search("example.com", "Alice"));
+		fireEvent.click(await search("example.com", "Room"));
 		fireEvent.click(screen.getByRole("button", { name: "Back to Search" }));
 
 		expect(screen.getByRole("textbox")).toBeTruthy();
-		fireEvent.click(screen.getByText("Bob"));
+		fireEvent.click(screen.getByText("Alice"));
 		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
 
 		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
-		expect(startChat).toHaveBeenCalledWith(bob);
+		expect(startChat).toHaveBeenCalledWith(alice);
 	});
 
 	it("does not offer the current account as a counterpart", async () => {
@@ -188,7 +194,6 @@ describe("NewChatDialog", () => {
 	});
 
 	it("filters results to chats compatible with a non-Cheogram selection", async () => {
-		localStorage.setItem("EXPERIMENTAL", "1");
 		const sms = availableChat("15551234567@cheogram.com", "SMS");
 		const alice = availableChat("alice@example.com", "Alice");
 		setup([sms, alice]);
@@ -255,6 +260,97 @@ describe("NewChatDialog", () => {
 		);
 	});
 
+	it("shows Start Chat disabled when nothing is selected", () => {
+		setup();
+
+		const start = screen.getByRole("button", {
+			name: "Start Chat",
+		}) as HTMLButtonElement;
+		expect(start.disabled).toBe(true);
+	});
+
+	it("creates an empty private channel when nothing is selected", async () => {
+		const { createChannelInstant, onStarted, channel } = setup();
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Create Private Channel" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Create Channel" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(channel));
+		expect(createChannelInstant).toHaveBeenCalledWith(null);
+	});
+
+	it("creates a private channel with a trimmed, optional name", async () => {
+		const { createChannelInstant, onStarted, channel } = setup();
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Create Private Channel" }),
+		);
+		fireEvent.change(screen.getByLabelText("Channel name"), {
+			target: { value: "  Team Chat  " },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create Channel" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(channel));
+		expect(createChannelInstant).toHaveBeenCalledWith("Team Chat");
+	});
+
+	it("creates a private channel and invites the selected chats", async () => {
+		const alice = availableChat("alice@example.com", "Alice");
+		const bob = availableChat("bob@example.com", "Bob");
+		const { createChannelInstant, startChat, channel, onStarted } = setup([
+			alice,
+			bob,
+		]);
+
+		fireEvent.click(await search("example.com", "Alice"));
+		fireEvent.click(screen.getByText("Bob"));
+
+		expect(screen.queryByRole("button", { name: "Start Chat" })).toBeNull();
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Create Private Channel" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Create Channel" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(channel));
+		expect(createChannelInstant).toHaveBeenCalledWith(null);
+		expect(startChat).toHaveBeenCalledWith(alice);
+		expect(startChat).toHaveBeenCalledWith(bob);
+		expect(channel.invite).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not offer a private channel with a Cheogram selection", async () => {
+		const sms = availableChat("15551234567@cheogram.com", "SMS");
+		const other = availableChat("15559876543@cheogram.com", "Phone");
+		setup([sms, other]);
+
+		fireEvent.click(await search("a", "SMS"));
+
+		expect(
+			screen.queryByRole("button", { name: "Create Private Channel" }),
+		).toBeNull();
+	});
+
+	it("shows an error and keeps the dialog open when creating a channel fails", async () => {
+		const { createChannelInstant, onClose, onStarted } = setup();
+		createChannelInstant.mockRejectedValue(
+			new Error("No default service on which to make a channel"),
+		);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Create Private Channel" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Create Channel" }));
+
+		expect((await screen.findByRole("alert")).textContent).toContain(
+			"No default service on which to make a channel",
+		);
+		expect(onStarted).not.toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
+	});
+
 	it("stops searching after selecting a channel", async () => {
 		const alice = availableChat("alice@example.com", "Alice");
 		const channel = availableChat("room@example.com", "Room", true);
@@ -264,6 +360,9 @@ describe("NewChatDialog", () => {
 
 		expect(screen.queryByRole("textbox")).toBeNull();
 		expect(screen.queryByText("Alice")).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Create Private Channel" }),
+		).toBeNull();
 
 		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
 
