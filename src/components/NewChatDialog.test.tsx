@@ -12,6 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mock } from "vitest-mock-extended";
 import { NewChatDialog } from "./NewChatDialog";
 
+vi.mock("./QRCodeScanner", () => ({
+	QRCodeScanner: ({ onScanned }: { onScanned: (uri: string) => void }) => (
+		<button onClick={() => onScanned("xmpp:alice@example.com")}>
+			QR Result
+		</button>
+	),
+}));
+
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
@@ -102,6 +110,55 @@ describe("NewChatDialog", () => {
 				screen.getByRole("textbox", { name: "Search by Name, URI" }),
 			).toBeTruthy(),
 		);
+	});
+
+	it("selects the only chat found after scanning a QR code", async () => {
+		const alice = availableChat("alice@example.com", "Alice");
+		const { startChat, onStarted, chat } = setup([alice]);
+
+		fireEvent.click(screen.getByRole("button", { name: "Scan QR Code" }));
+		fireEvent.click(screen.getByText("QR Result"));
+
+		await waitFor(() =>
+			expect(
+				(
+					screen.getByRole("button", {
+						name: "Start Chat",
+					}) as HTMLButtonElement
+				).disabled,
+			).toBe(false),
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Start Chat" }));
+
+		await waitFor(() => expect(onStarted).toHaveBeenCalledWith(chat));
+		expect(startChat).toHaveBeenCalledWith(alice);
+	});
+
+	it("returns to search when QR scanning is cancelled", async () => {
+		const { onClose } = setup();
+
+		fireEvent.click(screen.getByRole("button", { name: "Scan QR Code" }));
+		expect(screen.getByText("QR Result")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		expect(onClose).not.toHaveBeenCalled();
+		expect(screen.getByRole("textbox")).toBeTruthy();
+	});
+
+	it("shows results after scanning a QR code with several matches", async () => {
+		const alice = availableChat("alice@example.com", "Alice");
+		const bob = availableChat("bob@example.com", "Bob");
+		setup([alice, bob]);
+
+		fireEvent.click(screen.getByRole("button", { name: "Scan QR Code" }));
+		fireEvent.click(screen.getByText("QR Result"));
+
+		expect(await screen.findByText("Bob")).toBeTruthy();
+		expect(screen.getByText("Alice")).toBeTruthy();
+		expect(screen.queryByText("Starting a chat with:")).toBeNull();
+		expect(screen.getByRole("textbox")).toBeTruthy();
 	});
 
 	it("starts a chat when one result is selected", async () => {

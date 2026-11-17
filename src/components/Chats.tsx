@@ -14,14 +14,12 @@ import {
 	FormControlLabel,
 	Menu,
 	MenuItem,
-	ListItemIcon,
 	TextField,
 	useMediaQuery,
 } from "@mui/material";
-import { QRCanvas, frontalCamera } from "qr/dom.js";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import { useQueryState } from "nuqs";
-import { useState, useEffect, useRef, useCallback, useContext } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
 import {
 	Outlet,
 	Navigate,
@@ -45,7 +43,6 @@ import {
 	VideoCallButton,
 	VoiceCallButton,
 } from "@chatscope/chat-ui-kit-react";
-import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -189,8 +186,6 @@ export const Chats = () => {
 		q: "",
 		chats: [] as borogove.AvailableChat[],
 	});
-	const [addContactAnchorEl, setAddContactAnchorEl] =
-		useState<null | HTMLElement>(null);
 	const [addRoleAnchorEl, setAddRoleAnchorEl] = useState<null | HTMLElement>(
 		null,
 	);
@@ -198,49 +193,6 @@ export const Chats = () => {
 
 	const [popupMember, setPopupMember] = useState<borogove.Member | undefined>();
 	const [newChatOpen, setNewChatOpen] = useState(false);
-	const [scanQRCode, setScanQRCode] = useState(false);
-	const [qrStatus, setQRStatus] = useState("Loading camera...");
-	const qrDecodeTimeout = useRef<number | null>(null);
-	const qrCamera = useRef<Awaited<ReturnType<typeof frontalCamera>> | null>(
-		null,
-	);
-	const qrScanVideo = useCallback(
-		(video: HTMLVideoElement) => {
-			if (qrDecodeTimeout.current) {
-				clearTimeout(qrDecodeTimeout.current);
-				qrDecodeTimeout.current = null;
-			}
-			if (qrCamera.current) {
-				qrCamera.current.stop();
-				qrCamera.current = null;
-			}
-			if (scanQRCode && video) {
-				const canvas = new QRCanvas({}, { cropToSquare: false });
-				frontalCamera(video).then((camera) => {
-					qrCamera.current = camera;
-					const checkForQR = () => {
-						const data = camera.readFrame(canvas);
-						if (data) {
-							if (data.startsWith("xmpp:")) {
-								setSearchQ(data);
-								setScanQRCode(false);
-							} else {
-								setQRStatus("Invalid QR Code found: " + data);
-							}
-						} else {
-							setQRStatus("No QR Code found");
-						}
-						qrDecodeTimeout.current = setTimeout(() => {
-							checkForQR();
-						}, 100);
-					};
-					checkForQR();
-				});
-			}
-		},
-		[scanQRCode, setSearchQ],
-	);
-
 	const startChat = (availableChat: borogove.AvailableChat, trust: boolean) => {
 		const chat = client.startChat(availableChat);
 		if (trust) chat.setTrusted(trust);
@@ -578,37 +530,9 @@ export const Chats = () => {
 							<Button
 								title="Start a chat"
 								icon={<FontAwesomeIcon icon={faPenToSquare} />}
-								onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
+								onClick={() => setNewChatOpen(true)}
 							/>
 						)}
-						<Menu
-							open={!!addContactAnchorEl}
-							anchorEl={addContactAnchorEl}
-							onClose={() => setAddContactAnchorEl(null)}
-						>
-							<MenuItem
-								onClick={() => {
-									setNewChatOpen(true);
-									setAddContactAnchorEl(null);
-								}}
-							>
-								<ListItemIcon>
-									<FontAwesomeIcon icon={faComment} />
-								</ListItemIcon>
-								New Chat
-							</MenuItem>
-							<MenuItem
-								onClick={() => {
-									setScanQRCode(true);
-									setAddContactAnchorEl(null);
-								}}
-							>
-								<ListItemIcon>
-									<QrCodeScannerIcon />
-								</ListItemIcon>
-								Scan QR Code
-							</MenuItem>
-						</Menu>
 					</ConversationHeader.Actions>
 				</ConversationHeader>
 				<AwaitOnce
@@ -1268,16 +1192,6 @@ export const Chats = () => {
 					</form>
 				</Dialog>
 			)}
-
-			<Dialog
-				open={scanQRCode}
-				onClose={() => setScanQRCode(false)}
-				fullScreen={isMobile}
-				onClick={() => setScanQRCode(false)}
-			>
-				<video ref={qrScanVideo}></video>
-				<p style={{ textAlign: "center", marginTop: "1em" }}>{qrStatus}</p>
-			</Dialog>
 		</MainContainer>
 	);
 };

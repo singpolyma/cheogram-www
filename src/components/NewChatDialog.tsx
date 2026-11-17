@@ -1,5 +1,5 @@
 import * as borogove from "borogove";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	Button,
 	Chip,
@@ -9,6 +9,7 @@ import {
 	DialogContent,
 	DialogContentText,
 	DialogTitle,
+	IconButton,
 	InputAdornment,
 	List,
 	ListItemButton,
@@ -16,9 +17,11 @@ import {
 	Stack,
 	TextField,
 } from "@mui/material";
+import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import { useDebounce } from "../hooks/use-debounce";
 
 import { findAvailableChats } from "../util";
+import { QRCodeScanner } from "./QRCodeScanner";
 
 const CHEOGRAM_DOMAIN = "@cheogram.com";
 
@@ -51,6 +54,8 @@ export const NewChatDialog = ({
 	const [selected, setSelected] = useState<borogove.AvailableChat[]>([]);
 	const [channelName, setChannelName] = useState("");
 	const [creatingChannel, setCreatingChannel] = useState(false);
+	const [scanning, setScanning] = useState(false);
+	const scanTarget = useRef<string | null>(null);
 	const [starting, setStarting] = useState<"chat" | "channel" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [sources, setSources] = useState<string[]>([]);
@@ -71,28 +76,39 @@ export const NewChatDialog = ({
 
 		(async () => {
 			try {
-				await findAvailableChats(client, search, (availableChat) => {
-					if (!open) return;
-					if (!availableChat || availableChat.chatId === selfId) return;
+				await findAvailableChats(
+					client,
+					scanTarget.current ?? search,
+					(availableChat) => {
+						if (!open) return;
+						if (!availableChat || availableChat.chatId === selfId) return;
 
-					setResults((existing) => {
-						const chats = existing.q === search ? existing.chats : [];
-						if (chats.some((c) => c.chatId === availableChat.chatId)) {
-							return existing;
-						}
+						setResults((existing) => {
+							const chats = existing.q === search ? existing.chats : [];
+							if (chats.some((c) => c.chatId === availableChat.chatId)) {
+								return existing;
+							}
 
-						return { q: search, chats: [...chats, availableChat] };
-					});
-				});
+							return { q: search, chats: [...chats, availableChat] };
+						});
+					},
+				);
 			} catch (e) {
 				if (open) {
 					setError(e instanceof Error ? e.message : String(e));
 				}
 			}
 			if (open) {
-				setResults((existing) =>
-					existing.q === search ? existing : { q: search, chats: [] },
-				);
+				setResults((existing) => {
+					if (
+						scanTarget.current === existing.q &&
+						existing.chats.length === 1
+					) {
+						setSelected(existing.chats);
+					}
+					scanTarget.current = null;
+					return existing.q === search ? existing : { q: search, chats: [] };
+				});
 				setCompletedQuery(search);
 			}
 		})();
@@ -105,6 +121,8 @@ export const NewChatDialog = ({
 		setSelected([]);
 		setChannelName("");
 		setCreatingChannel(false);
+		setScanning(false);
+		scanTarget.current = null;
 		setStarting(null);
 		setError(null);
 	};
@@ -113,6 +131,12 @@ export const NewChatDialog = ({
 		if (starting) return;
 		reset();
 		onClose();
+	};
+
+	const handleScanned = (uri: string) => {
+		reset();
+		scanTarget.current = uri;
+		setQuery(uri);
 	};
 
 	const isSelected = (availableChat: borogove.AvailableChat) => {
@@ -213,11 +237,17 @@ export const NewChatDialog = ({
 	return (
 		<Dialog open={open} onClose={close} fullWidth maxWidth="sm">
 			<DialogTitle>
-				{creatingChannel ? "New Private Channel" : "New Chat"}
+				{scanning
+					? "Scan QR Code"
+					: creatingChannel
+						? "New Private Channel"
+						: "New Chat"}
 			</DialogTitle>
 			<form onSubmit={startChat}>
 				<DialogContent>
-					{creatingChannel ? (
+					{scanning ? (
+						<QRCodeScanner onScanned={handleScanned} />
+					) : creatingChannel ? (
 						<>
 							<DialogContentText>
 								Create an invite-only channel.
@@ -279,12 +309,25 @@ export const NewChatDialog = ({
 								error={!!error}
 								slotProps={{
 									input: {
-										endAdornment:
-											currentQuery !== "" && !searchComplete && !error ? (
-												<InputAdornment position="end">
+										endAdornment: (
+											<InputAdornment position="end">
+												{currentQuery !== "" && !searchComplete && !error && (
 													<CircularProgress size={20} />
-												</InputAdornment>
-											) : undefined,
+												)}
+												<IconButton
+													aria-label="Scan QR Code"
+													title="Scan QR Code"
+													edge="end"
+													onClick={() => {
+														setScanning(true);
+														setError(null);
+													}}
+													disabled={starting !== null}
+												>
+													<QrCodeScannerIcon />
+												</IconButton>
+											</InputAdornment>
+										),
 									},
 								}}
 							/>
@@ -342,51 +385,55 @@ export const NewChatDialog = ({
 					)}
 				</DialogContent>
 				<DialogActions>
-					<Button onClick={close} disabled={starting !== null}>
+					<Button
+						onClick={scanning ? () => setScanning(false) : close}
+						disabled={starting !== null}
+					>
 						Cancel
 					</Button>
-					{creatingChannel ? (
-						<Button
-							type="button"
-							variant="contained"
-							onClick={createPrivateChannel}
-							disabled={starting !== null}
-						>
-							{starting === "channel" ? "Creating..." : "Create Channel"}
-						</Button>
-					) : (
-						<>
-							{!selected.some(
-								(availableChat) =>
-									isCheogramChat(availableChat) || availableChat.isChannel(),
-							) && (
-								<Button
-									type="button"
-									variant={showStartChat ? "text" : "contained"}
-									onClick={() => {
-										setCreatingChannel(true);
-										setError(null);
-									}}
-									disabled={starting !== null}
-								>
-									Create Private Channel
-								</Button>
-							)}
-							{(showStartChat || allCheogram) && (
-								<Button
-									type="submit"
-									variant="contained"
-									disabled={starting !== null || selected.length === 0}
-								>
-									{starting === "chat"
-										? "Starting..."
-										: allCheogram
-											? "Start Group Text"
-											: "Start Chat"}
-								</Button>
-							)}
-						</>
-					)}
+					{!scanning &&
+						(creatingChannel ? (
+							<Button
+								type="button"
+								variant="contained"
+								onClick={createPrivateChannel}
+								disabled={starting !== null}
+							>
+								{starting === "channel" ? "Creating..." : "Create Channel"}
+							</Button>
+						) : (
+							<>
+								{!selected.some(
+									(availableChat) =>
+										isCheogramChat(availableChat) || availableChat.isChannel(),
+								) && (
+									<Button
+										type="button"
+										variant={showStartChat ? "text" : "contained"}
+										onClick={() => {
+											setCreatingChannel(true);
+											setError(null);
+										}}
+										disabled={starting !== null}
+									>
+										Create Private Channel
+									</Button>
+								)}
+								{(showStartChat || allCheogram) && (
+									<Button
+										type="submit"
+										variant="contained"
+										disabled={starting !== null || selected.length === 0}
+									>
+										{starting === "chat"
+											? "Starting..."
+											: allCheogram
+												? "Start Group Text"
+												: "Start Chat"}
+									</Button>
+								)}
+							</>
+						))}
 				</DialogActions>
 			</form>
 		</Dialog>
