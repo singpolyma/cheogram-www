@@ -17,6 +17,7 @@ import {
 	Stack,
 	TextField,
 } from "@mui/material";
+import ClearIcon from "@mui/icons-material/Clear";
 import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import { useDebounce } from "../hooks/use-debounce";
 
@@ -313,6 +314,21 @@ export const NewChatDialog = ({
 											<InputAdornment position="end">
 												{currentQuery !== "" && !searchComplete && !error && (
 													<CircularProgress size={20} />
+												)}
+												{query !== "" && (
+													<IconButton
+														aria-label="Clear search"
+														title="Clear search"
+														onClick={() => {
+															setQuery("");
+															setResults({ q: "", chats: [] });
+															setCompletedQuery(null);
+															setError(null);
+														}}
+														disabled={starting !== null}
+													>
+														<ClearIcon />
+													</IconButton>
 												)}
 												<IconButton
 													aria-label="Scan QR Code"

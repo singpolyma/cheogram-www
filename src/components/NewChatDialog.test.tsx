@@ -112,6 +112,18 @@ describe("NewChatDialog", () => {
 		);
 	});
 
+	it("clears the search query", async () => {
+		const alice = availableChat("alice@example.com", "Alice");
+		setup([alice]);
+
+		await search("Ali", "Alice");
+
+		fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+		expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+		expect(screen.queryByText("Alice")).toBeNull();
+	});
+
 	it("selects the only chat found after scanning a QR code", async () => {
 		const alice = availableChat("alice@example.com", "Alice");
 		const { startChat, onStarted, chat } = setup([alice]);
