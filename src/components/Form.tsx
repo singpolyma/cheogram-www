@@ -259,6 +259,66 @@ const ButtonGridField = ({
 	);
 };
 
+const telNumber = (value: string) =>
+	value.replace(/^tel:/i, "").replace(/[^\d+]/g, "");
+
+const formatPhoneNumber = (value: string) => {
+	const raw = value.replace(/^tel:/i, "").trim();
+	const number = telNumber(value);
+	if (number.startsWith("+1") && number.length === 12) {
+		return `+1 ${number.slice(2, 5)} ${number.slice(5, 8)} ${number.slice(8)}`;
+	}
+	return raw || value;
+};
+
+const resultLink = (
+	field: borogove.FormField,
+	value: string,
+): { href: string; text: string } | null => {
+	if (field.type === "jid-single" || field.type === "jid-multi") {
+		return {
+			href: `xmpp:${encodeURIComponent(value)
+				.replace(/%40/g, "@")
+				.replace(/%2F/gi, "/")
+				.replace(/%2B/g, "+")}`,
+			text: value,
+		};
+	}
+	if (field.datatype === "html:tel") {
+		const number = telNumber(value);
+		if (number)
+			return { href: `tel:${number}`, text: formatPhoneNumber(value) };
+	}
+	if (field.datatype === "xs:anyURI") {
+		return { href: value, text: value };
+	}
+	return null;
+};
+
+const ResultValue = ({
+	field,
+	value,
+	inline,
+}: {
+	field: borogove.FormField;
+	value: string;
+	inline?: boolean;
+}) => {
+	const link = resultLink(field, value);
+	if (link) {
+		return (
+			<a href={link.href} className="value">
+				{link.text}
+			</a>
+		);
+	}
+	return inline ? (
+		<span className="value">{value}</span>
+	) : (
+		<p className="value">{value}</p>
+	);
+};
+
 const ResultField = forwardRef(
 	({ field }: { field: borogove.FormField }, ref) => {
 		useImperativeHandle(ref, () => ({ focus: () => {}, value: field.value }), [
@@ -267,17 +327,9 @@ const ResultField = forwardRef(
 
 		return (
 			<div>
-				{field.value.map((v, idx) =>
-					field.datatype === "xs:anyURI" ? (
-						<a key={idx} href={v} className="value">
-							{v}
-						</a>
-					) : (
-						<p key={idx} className="value">
-							{v}
-						</p>
-					),
-				)}
+				{field.value.map((value, idx) => (
+					<ResultValue key={idx} field={field} value={value} />
+				))}
 			</div>
 		);
 	},
@@ -491,6 +543,13 @@ export const FormTable = ({
 				filterVariant: autocomplete,
 				accessorFn: (row: borogove.FormField[]) =>
 					row.find((f) => f.name == field.name)?.value?.join("\n"),
+				Cell: ({ cell }: { cell: { getValue: () => unknown } }) => (
+					<ResultValue
+						field={field}
+						value={String(cell.getValue() ?? "")}
+						inline
+					/>
+				),
 			})),
 		[header],
 	);

@@ -3,7 +3,7 @@
 import type * as borogove from "borogove";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { FormSection, getButtonGridField } from "./Form";
+import { FormSection, FormTable, getButtonGridField } from "./Form";
 
 afterEach(cleanup);
 
@@ -152,6 +152,65 @@ it("renders an open list result as its current value", () => {
 
 	expect(screen.queryByRole("combobox")).toBeNull();
 	expect(screen.getByText("two")).toBeDefined();
+});
+
+it("links result JIDs and phone numbers", () => {
+	const jids = field({
+		name: "jid",
+		label: "JID",
+		type: "jid-multi",
+		value: ["alice@example.com", "bob@example.com/resource with space"],
+	});
+	const phone = field({
+		name: "phone",
+		label: "Phone",
+		datatype: "html:tel",
+		value: ["tel:+15551234567"],
+	});
+	render(<FormSection section={section([jids, phone])} isResult />);
+
+	expect(
+		screen
+			.getByRole("link", { name: "alice@example.com" })
+			.getAttribute("href"),
+	).toBe("xmpp:alice@example.com");
+	expect(
+		screen
+			.getByRole("link", { name: "bob@example.com/resource with space" })
+			.getAttribute("href"),
+	).toBe("xmpp:bob@example.com/resource%20with%20space");
+	expect(
+		screen.getByRole("link", { name: "+1 555 123 4567" }).getAttribute("href"),
+	).toBe("tel:+15551234567");
+});
+
+it("links result table cells", () => {
+	const header = [
+		field({ name: "jid", label: "JID", type: "jid-single" }),
+		field({ name: "phone", label: "Phone", datatype: "html:tel" }),
+	];
+	const row = [
+		field({
+			name: "jid",
+			type: "jid-single",
+			value: ["alice@example.com"],
+		}),
+		field({
+			name: "phone",
+			datatype: "html:tel",
+			value: ["+15551234567"],
+		}),
+	];
+	render(<FormTable header={header} rows={[row]} />);
+
+	expect(
+		screen
+			.getByRole("link", { name: "alice@example.com" })
+			.getAttribute("href"),
+	).toBe("xmpp:alice@example.com");
+	expect(
+		screen.getByRole("link", { name: "+1 555 123 4567" }).getAttribute("href"),
+	).toBe("tel:+15551234567");
 });
 
 it("allows an open button-grid field to submit a custom value", () => {
