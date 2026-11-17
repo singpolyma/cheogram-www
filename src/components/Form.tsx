@@ -396,7 +396,7 @@ const FormField = ({
 				name={field.name}
 				defaultValue={multiple ? field.value : field.value.join("\n")}
 				fullWidth
-				multiline={field.type == "text-multiline" || field.value.length > 1}
+				multiline={field.type == "text-multi" || field.value.length > 1}
 				required={field.required}
 				type={showPassword ? "text" : inputType(field)}
 				select={!readOnly && ["list-single", "list-multi"].includes(field.type)}
