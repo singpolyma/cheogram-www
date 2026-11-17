@@ -121,6 +121,39 @@ it("does not use a button grid for a boolean that already has a value", () => {
 	expect(container.querySelector('input[type="checkbox"]')).not.toBeNull();
 });
 
+it("renders a result boolean as a disabled switch", () => {
+	const enabled = field({
+		name: "enabled",
+		label: "Enabled",
+		type: "boolean",
+		value: ["true"],
+	});
+	const { container } = render(
+		<FormSection section={section([enabled])} isResult />,
+	);
+
+	const checkbox = container.querySelector(
+		'input[type="checkbox"]',
+	) as HTMLInputElement;
+	expect(checkbox.disabled).toBe(true);
+	expect(checkbox.checked).toBe(true);
+});
+
+it("renders an open list result as its current value", () => {
+	const result = field({
+		open: true,
+		value: ["two"],
+		options: [
+			{ label: "One", value: "one" },
+			{ label: "Two", value: "two" },
+		],
+	});
+	render(<FormSection section={section([result])} isResult />);
+
+	expect(screen.queryByRole("combobox")).toBeNull();
+	expect(screen.getByText("two")).toBeDefined();
+});
+
 it("allows an open button-grid field to submit a custom value", () => {
 	const onSubmit = vi.fn();
 	const openChoice = field({

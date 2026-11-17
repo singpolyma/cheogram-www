@@ -303,6 +303,7 @@ const FormField = ({
 	const step = ["xs:decimal", "xs:double"].includes(field.datatype)
 		? "any"
 		: undefined;
+	const readOnly = isResult || field.type == "fixed";
 
 	if (field.type == "boolean") {
 		return (
@@ -312,6 +313,7 @@ const FormField = ({
 						<Switch
 							name={field.name}
 							defaultChecked={field.value[0] === "true"}
+							disabled={readOnly}
 						/>
 					}
 					label={field.label}
@@ -323,7 +325,11 @@ const FormField = ({
 	}
 
 	const multiple = field.type === "list-multi";
-	if (["list-single", "list-multi"].includes(field.type) && field.open) {
+	if (
+		!readOnly &&
+		["list-single", "list-multi"].includes(field.type) &&
+		field.open
+	) {
 		const value = field.value.join("\n");
 		return multiple ? (
 			<>
@@ -377,7 +383,6 @@ const FormField = ({
 		);
 	}
 
-	const readOnly = isResult || field.type == "fixed";
 	if (multiple) {
 		// Terrible hack: https://github.com/mui/material-ui/issues/48678
 		setTimeout(() => {
