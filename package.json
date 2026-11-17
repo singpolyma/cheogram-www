@@ -32,7 +32,7 @@
 		"fuse.js": "^7.3.0",
 		"highlight.js": "^11.12.0",
 		"linkify-react": "^4.3.2",
-		"material-react-table": "^3.2.1",
+		"material-react-table": "https://github.com/ericroberts/material-react-table/releases/download/v3.2.1-native-color.1/material-react-table-3.2.1.tgz",
 		"nuqs": "^2.7.2",
 		"openpgp": "^6.3.1",
 		"porter2": "^1.0.2",

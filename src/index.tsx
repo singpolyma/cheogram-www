@@ -29,14 +29,10 @@ const muiTheme = createTheme({
 	cssVariables: { nativeColor: true },
 	palette: {
 		primary: {
-			main: getComputedStyle(document.documentElement)
-				.getPropertyValue("--color-primary-dark")
-				.trim(),
+			main: "var(--color-primary-dark)",
 		},
 		secondary: {
-			main: getComputedStyle(document.documentElement)
-				.getPropertyValue("--color-secondary-dark")
-				.trim(),
+			main: "var(--color-secondary-dark)",
 		},
 	},
 });
