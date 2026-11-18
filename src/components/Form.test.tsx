@@ -60,6 +60,41 @@ const choice = field({
 	],
 });
 
+it("renders five choices as radio options", () => {
+	render(
+		<FormSection
+			section={section([
+				field({
+					options: Array.from({ length: 5 }, (_, i) => ({
+						label: `Option ${i}`,
+						value: String(i),
+					})),
+				}),
+			])}
+		/>,
+	);
+	expect(
+		screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
+	).toEqual(["0", "1", "2", "3", "4"]);
+});
+
+it("keeps six choices as a dropdown", () => {
+	render(
+		<FormSection
+			section={section([
+				field({
+					options: Array.from({ length: 6 }, (_, i) => ({
+						label: String(i),
+						value: String(i),
+					})),
+				}),
+			])}
+		/>,
+	);
+	expect(screen.getByRole("combobox")).toBeDefined();
+	expect(screen.queryByRole("radio")).toBeNull();
+});
+
 it("renders a single-choice field as buttons and submits the selected option", () => {
 	const onSubmit = vi.fn();
 	const { container } = render(

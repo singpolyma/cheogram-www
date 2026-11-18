@@ -15,6 +15,8 @@ import {
 	FormHelperText,
 	FormLabel,
 	MenuItem,
+	Radio,
+	RadioGroup,
 	IconButton,
 	TextField,
 	Stack,
@@ -459,6 +461,35 @@ const FormField = ({
 					)}
 				/>
 			</>
+		);
+	}
+
+	if (!readOnly && field.type === "list-single" && field.options.length <= 5) {
+		return (
+			<FormControl fullWidth required={field.required}>
+				<FormLabel id={selectId}>{field.label}</FormLabel>
+				<RadioGroup
+					aria-labelledby={selectId}
+					aria-describedby={field.desc ? datalistId : undefined}
+					name={field.name}
+					defaultValue={field.value[0] ?? ""}
+				>
+					{field.options.map((option) => (
+						<FormControlLabel
+							key={option.value}
+							value={option.value}
+							control={
+								<Radio slotProps={{ input: { required: field.required } }} />
+							}
+							label={option.label ?? option.value}
+						/>
+					))}
+				</RadioGroup>
+				{suffix}
+				{field.desc && (
+					<FormHelperText id={datalistId}>{field.desc}</FormHelperText>
+				)}
+			</FormControl>
 		);
 	}
 
