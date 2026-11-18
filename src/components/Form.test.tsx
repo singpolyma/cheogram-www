@@ -302,3 +302,46 @@ it("selects a button grid field only when there is one eligible field", () => {
 		getButtonGridField(section([only, field({ name: "other" })]), []),
 	).toBeNull();
 });
+
+it.each([
+	{ type: "text-single", open: false },
+	{ type: "text-private", open: false },
+	{ type: "list-single", open: false },
+	{ type: "list-single", open: true },
+	{ type: "list-multi", open: true },
+])(
+	"renders a suffix on $type (open: $open) without submitting it",
+	({ type, open }) => {
+		const { container } = render(
+			<form>
+				<FormSection
+					section={section([
+						field({
+							type,
+							open,
+							value: ["one"],
+							suffixLabel: "minutes",
+							options: [{ label: "One", value: "one" }],
+						}),
+					])}
+				/>
+			</form>,
+		);
+
+		expect(screen.getByText("minutes")).toBeDefined();
+		expect(
+			new FormData(container.querySelector("form")!).getAll("choice"),
+		).toEqual(["one"]);
+		if (open)
+			expect(screen.getByRole("button", { name: "Open" })).toBeDefined();
+		if (type === "text-private") {
+			fireEvent.click(
+				screen.getByRole("button", { name: "Display the password" }),
+			);
+			expect(
+				container.querySelector('input[name="choice"]')?.getAttribute("type"),
+			).toBe("text");
+			expect(screen.getByText("minutes")).toBeDefined();
+		}
+	},
+);
