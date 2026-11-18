@@ -356,6 +356,9 @@ const FormField = ({
 		? "any"
 		: undefined;
 	const readOnly = isResult || field.type == "fixed";
+	const suffix = field.suffixLabel ? (
+		<InputAdornment position="end">{field.suffixLabel}</InputAdornment>
+	) : null;
 
 	if (field.type == "boolean") {
 		return (
@@ -404,7 +407,19 @@ const FormField = ({
 						setMultiAutocompleteValue(newValue.map(openOptionValue))
 					}
 					renderInput={(params) => (
-						<TextField {...params} label={field.label} />
+						<TextField
+							{...params}
+							label={field.label}
+							InputProps={{
+								...params.InputProps,
+								endAdornment: (
+									<>
+										{suffix}
+										{params.InputProps.endAdornment}
+									</>
+								),
+							}}
+						/>
 					)}
 				/>
 			</>
@@ -428,7 +443,19 @@ const FormField = ({
 						setAutocompleteValue(openOptionValue(newValue));
 					}}
 					renderInput={(params) => (
-						<TextField {...params} label={field.label} />
+						<TextField
+							{...params}
+							label={field.label}
+							InputProps={{
+								...params.InputProps,
+								endAdornment: (
+									<>
+										{suffix}
+										{params.InputProps.endAdornment}
+									</>
+								),
+							}}
+						/>
 					)}
 				/>
 			</>
@@ -478,22 +505,26 @@ const FormField = ({
 					},
 					input: {
 						readOnly,
-						endAdornment:
-							field.type == "text-private" ? (
-								<InputAdornment position="end">
-									<IconButton
-										title={
-											showPassword
-												? "Hide the password"
-												: "Display the password"
-										}
-										onClick={() => setShowPassword((show) => !show)}
-										edge="end"
-									>
-										{showPassword ? <VisibilityOff /> : <Visibility />}
-									</IconButton>
-								</InputAdornment>
-							) : undefined,
+						endAdornment: (
+							<>
+								{suffix}
+								{field.type == "text-private" ? (
+									<InputAdornment position="end">
+										<IconButton
+											title={
+												showPassword
+													? "Hide the password"
+													: "Display the password"
+											}
+											onClick={() => setShowPassword((show) => !show)}
+											edge="end"
+										>
+											{showPassword ? <VisibilityOff /> : <Visibility />}
+										</IconButton>
+									</InputAdornment>
+								) : null}
+							</>
+						),
 					},
 				}}
 			>
