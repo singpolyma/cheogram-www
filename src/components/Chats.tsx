@@ -14,14 +14,12 @@ import {
 	FormControlLabel,
 	Menu,
 	MenuItem,
-	ListItemIcon,
 	TextField,
 	useMediaQuery,
 } from "@mui/material";
-import { QRCanvas, frontalCamera } from "qr/dom.js";
 import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 import { useQueryState } from "nuqs";
-import { useState, useEffect, useRef, useCallback, useContext } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
 import {
 	Outlet,
 	Navigate,
@@ -45,7 +43,6 @@ import {
 	VideoCallButton,
 	VoiceCallButton,
 } from "@chatscope/chat-ui-kit-react";
-import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -54,7 +51,6 @@ import {
 	faPlus,
 	faXmark,
 	faComment,
-	faUserGroup,
 	faMagnifyingGlassArrowRight,
 	faThumbtack,
 } from "@fortawesome/free-solid-svg-icons";
@@ -64,7 +60,6 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { AvatarWithPlaceholder } from "./AvatarWithPlaceholder";
 import { AwaitOnce } from "./AwaitOnce";
 import { confirmDialog } from "./ConfirmDialog";
-import { CreateChannelDialog } from "./CreateChannelDialog";
 import { NewChatDialog } from "./NewChatDialog";
 import { Profile } from "./Profile";
 import { SettingsContext } from "./Settings";
@@ -191,59 +186,13 @@ export const Chats = () => {
 		q: "",
 		chats: [] as borogove.AvailableChat[],
 	});
-	const [addContactAnchorEl, setAddContactAnchorEl] =
-		useState<null | HTMLElement>(null);
 	const [addRoleAnchorEl, setAddRoleAnchorEl] = useState<null | HTMLElement>(
 		null,
 	);
 	const [banMember, setBanMember] = useState<borogove.Member | null>(null);
 
 	const [popupMember, setPopupMember] = useState<borogove.Member | undefined>();
-	const [createChannelOpen, setCreateChannelOpen] = useState(false);
 	const [newChatOpen, setNewChatOpen] = useState(false);
-	const [scanQRCode, setScanQRCode] = useState(false);
-	const [qrStatus, setQRStatus] = useState("Loading camera...");
-	const qrDecodeTimeout = useRef<number | null>(null);
-	const qrCamera = useRef<Awaited<ReturnType<typeof frontalCamera>> | null>(
-		null,
-	);
-	const qrScanVideo = useCallback(
-		(video: HTMLVideoElement) => {
-			if (qrDecodeTimeout.current) {
-				clearTimeout(qrDecodeTimeout.current);
-				qrDecodeTimeout.current = null;
-			}
-			if (qrCamera.current) {
-				qrCamera.current.stop();
-				qrCamera.current = null;
-			}
-			if (scanQRCode && video) {
-				const canvas = new QRCanvas({}, { cropToSquare: false });
-				frontalCamera(video).then((camera) => {
-					qrCamera.current = camera;
-					const checkForQR = () => {
-						const data = camera.readFrame(canvas);
-						if (data) {
-							if (data.startsWith("xmpp:")) {
-								setSearchQ(data);
-								setScanQRCode(false);
-							} else {
-								setQRStatus("Invalid QR Code found: " + data);
-							}
-						} else {
-							setQRStatus("No QR Code found");
-						}
-						qrDecodeTimeout.current = setTimeout(() => {
-							checkForQR();
-						}, 100);
-					};
-					checkForQR();
-				});
-			}
-		},
-		[scanQRCode, setSearchQ],
-	);
-
 	const startChat = (availableChat: borogove.AvailableChat, trust: boolean) => {
 		const chat = client.startChat(availableChat);
 		if (trust) chat.setTrusted(trust);
@@ -581,48 +530,9 @@ export const Chats = () => {
 							<Button
 								title="Start a chat"
 								icon={<FontAwesomeIcon icon={faPenToSquare} />}
-								onClick={(e) => setAddContactAnchorEl(e.currentTarget)}
+								onClick={() => setNewChatOpen(true)}
 							/>
 						)}
-						<Menu
-							open={!!addContactAnchorEl}
-							anchorEl={addContactAnchorEl}
-							onClose={() => setAddContactAnchorEl(null)}
-						>
-							<MenuItem
-								onClick={() => {
-									setNewChatOpen(true);
-									setAddContactAnchorEl(null);
-								}}
-							>
-								<ListItemIcon>
-									<FontAwesomeIcon icon={faComment} />
-								</ListItemIcon>
-								New Chat
-							</MenuItem>
-							<MenuItem
-								onClick={() => {
-									setScanQRCode(true);
-									setAddContactAnchorEl(null);
-								}}
-							>
-								<ListItemIcon>
-									<QrCodeScannerIcon />
-								</ListItemIcon>
-								Scan QR Code
-							</MenuItem>
-							<MenuItem
-								onClick={() => {
-									setCreateChannelOpen(true);
-									setAddContactAnchorEl(null);
-								}}
-							>
-								<ListItemIcon>
-									<FontAwesomeIcon icon={faUserGroup} />
-								</ListItemIcon>
-								New Private Channel
-							</MenuItem>
-						</Menu>
 					</ConversationHeader.Actions>
 				</ConversationHeader>
 				<AwaitOnce
@@ -1244,16 +1154,6 @@ export const Chats = () => {
 				</Dialog>
 			)}
 
-			<CreateChannelDialog
-				open={createChannelOpen}
-				client={client}
-				onClose={() => setCreateChannelOpen(false)}
-				onCreated={(channel) => {
-					setCreateChannelOpen(false);
-					navigateToChat(channel);
-				}}
-			/>
-
 			<NewChatDialog
 				open={newChatOpen}
 				client={client}
@@ -1292,16 +1192,6 @@ export const Chats = () => {
 					</form>
 				</Dialog>
 			)}
-
-			<Dialog
-				open={scanQRCode}
-				onClose={() => setScanQRCode(false)}
-				fullScreen={isMobile}
-				onClick={() => setScanQRCode(false)}
-			>
-				<video ref={qrScanVideo}></video>
-				<p style={{ textAlign: "center", marginTop: "1em" }}>{qrStatus}</p>
-			</Dialog>
 		</MainContainer>
 	);
 };
