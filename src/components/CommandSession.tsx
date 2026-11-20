@@ -34,6 +34,13 @@ const CommandSessionInner = ({
 	}
 
 	const execute = (action: string | null) => {
+		if (
+			!["cancel", "prev"].includes(action ?? "") &&
+			formRef.current?.reportValidity() === false
+		) {
+			return;
+		}
+
 		const data =
 			formRef.current && !form.isResult()
 				? new FormData(formRef.current)
