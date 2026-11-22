@@ -464,7 +464,12 @@ const FormField = ({
 		);
 	}
 
-	if (!readOnly && field.type === "list-single" && field.options.length <= 5) {
+	if (
+		!readOnly &&
+		field.type === "list-single" &&
+		field.options.length <= 5 &&
+		field.value.length < 1
+	) {
 		return (
 			<FormControl fullWidth required={field.required}>
 				<FormLabel id={selectId}>{field.label}</FormLabel>
