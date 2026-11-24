@@ -12,7 +12,7 @@ tasks:
 - dependencies: |
     npm config set maxsockets 2
     cd cheogram-www
-    npx npm --dd --allow-git=all i
+    npx npm --dd --allow-git=all --allow-remote=root i
 - build: |
     cd cheogram-www
     npm run build
