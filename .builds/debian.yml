@@ -3,6 +3,17 @@ packages:
 - cargo
 - npm
 - plzip
+- libwebkit2gtk-4.1-dev
+- build-essential
+- curl
+- wget
+- file
+- libxdo-dev
+- libssl-dev
+- libayatana-appindicator3-dev
+- librsvg2-dev
+- dpkg-dev
+- rpm
 sources:
 - https://git.sr.ht/~singpolyma/cheogram-www
 artifacts:
