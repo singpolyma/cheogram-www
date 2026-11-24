@@ -1,6 +1,7 @@
-image: debian/testing
+image: debian/stable
 packages:
-- cargo
+- rustc/trixie-backports
+- cargo/trixie-backports
 - npm
 - plzip
 - libwebkit2gtk-4.1-dev
@@ -14,6 +15,8 @@ packages:
 - librsvg2-dev
 - dpkg-dev
 - rpm
+repositories:
+  backports: http://deb.debian.org/debian trixie-backports main
 sources:
 - https://git.sr.ht/~singpolyma/cheogram-www
 artifacts:

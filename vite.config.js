@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
 	return {
 		test: {
 			include: ["src/**/*.test.{ts,tsx}"],
+			setupFiles: ["./src/test-helper.js"],
 			silent: "passed-only",
 			server: { deps: { inline: ["borogove"] } },
 		},

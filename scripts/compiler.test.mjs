@@ -1,7 +1,27 @@
 import assert from "node:assert/strict";
-import { glob } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { createServer } from "vite";
+
+async function sourceFiles(root) {
+	const entries = await readdir(root, {
+		recursive: true,
+		withFileTypes: true,
+	});
+	return entries
+		.filter(
+			(entry) =>
+				entry.isFile() &&
+				/\.tsx?$/.test(entry.name) &&
+				!entry.name.endsWith(".d.ts") &&
+				!/\.test\./.test(entry.name),
+		)
+		.map((entry) =>
+			relative(root, join(entry.parentPath ?? entry.path, entry.name)),
+		)
+		.sort();
+}
 
 test("React Compiler", async (t) => {
 	const server = await createServer({
@@ -28,10 +48,7 @@ test("React Compiler", async (t) => {
 			},
 		);
 
-		for await (const file of glob("**/*.{ts,tsx}", {
-			cwd: "src",
-			exclude: ["**/*.test.*", "**/*.d.ts"],
-		})) {
+		for (const file of await sourceFiles("src")) {
 			await t.test(`compiles src/${file}`, async () => {
 				assert.ok(await server.transformRequest(`/src/${file}`));
 			});
