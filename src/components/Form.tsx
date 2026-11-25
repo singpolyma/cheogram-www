@@ -18,6 +18,7 @@ import {
 	Radio,
 	RadioGroup,
 	IconButton,
+	Slider,
 	TextField,
 	Stack,
 	InputAdornment,
@@ -68,6 +69,18 @@ const openOptionValue = (v: borogove.FormOption | string | null): string => {
 
 	return v.value ?? "";
 };
+
+const isDecimal = (field: borogove.FormField) =>
+	["xs:decimal", "xs:double"].includes(field.datatype);
+
+const rangeBounds = (field: borogove.FormField) => {
+	const min = Number(field.rangeMin);
+	const max = Number(field.rangeMax);
+	if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
+	return { min, max };
+};
+
+const SLIDER_DECIMAL_STEP = 0.000001;
 
 const isFillable = (field: borogove.FormField) =>
 	field.name !== "" && field.type !== "hidden" && field.type !== "fixed";
@@ -354,9 +367,6 @@ const FormField = ({
 	const [showPassword, setShowPassword] = useState(false);
 	const datalistId = useId();
 	const selectId = useId();
-	const step = ["xs:decimal", "xs:double"].includes(field.datatype)
-		? "any"
-		: undefined;
 	const readOnly = isResult || field.type == "fixed";
 	const suffix = field.suffixLabel ? (
 		<InputAdornment position="end">{field.suffixLabel}</InputAdornment>
@@ -377,6 +387,59 @@ const FormField = ({
 					title={field.desc ?? undefined}
 					required={field.required}
 				/>
+			</FormControl>
+		);
+	}
+
+	const bounds = rangeBounds(field);
+	if (!readOnly && inputType(field) === "range" && bounds) {
+		const { min, max } = bounds;
+		const initial = Number(field.value[0]);
+		const marks = [
+			...new Map(
+				field.options
+					.map((option) => ({
+						value: Number(option.value),
+						label: option.label ?? option.value ?? "",
+					}))
+					.filter(
+						(mark) =>
+							Number.isFinite(mark.value) &&
+							mark.value >= min &&
+							mark.value <= max,
+					)
+					.map((mark) => [mark.value, mark] as const),
+			).values(),
+		].sort((a, b) => a.value - b.value);
+		const labelledMarks = marks.length <= 8;
+
+		return (
+			<FormControl fullWidth required={field.required}>
+				<FormLabel id={selectId}>{field.label}</FormLabel>
+				<Slider
+					aria-labelledby={selectId}
+					name={field.name}
+					defaultValue={
+						Number.isFinite(initial)
+							? Math.min(Math.max(initial, min), max)
+							: min
+					}
+					min={min}
+					max={max}
+					step={isDecimal(field) ? SLIDER_DECIMAL_STEP : 1}
+					marks={
+						marks.length > 0
+							? marks.map((mark) =>
+									labelledMarks ? mark : { value: mark.value },
+								)
+							: undefined
+					}
+					valueLabelDisplay="auto"
+					valueLabelFormat={(value) => `${value}${field.suffixLabel ?? ""}`}
+					getAriaValueText={(value) => `${value}${field.suffixLabel ?? ""}`}
+					sx={{ mt: 2 }}
+				/>
+				{field.desc && <FormHelperText>{field.desc}</FormHelperText>}
 			</FormControl>
 		);
 	}
@@ -526,7 +589,6 @@ const FormField = ({
 				}}
 				slotProps={{
 					htmlInput: {
-						step,
 						multiple: ["list-multi", "text-multi"].includes(field.type),
 						inputMode: field.datatype === "jid" ? "email" : undefined,
 						pattern: field.regex ?? undefined,
