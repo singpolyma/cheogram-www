@@ -23,6 +23,13 @@ $conversation-header-info-color: inherit;
 $main-container-sidebar-left-max-width: 22em;
 $main-container-sidebar-right-max-width: 22em;
 
+@mixin chat-panel-surface {
+	border: 1px solid var(--chat-panel-border);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	background: var(--chat-panel-background);
+}
+
 :root {
 	--accent-surface: var(--theme-light-accent-surface);
 	color-scheme: light;
@@ -106,6 +113,10 @@ $main-container-sidebar-right-max-width: 22em;
 	);
 	--gloop-start: color-mix(in srgb, var(--app-background) 94%, white);
 	--gloop-end: color-mix(in srgb, var(--app-background) 88%, white);
+}
+
+:root .MuiDialog-paper {
+	@include chat-panel-surface;
 }
 
 :root[data-theme="dark"] {
@@ -578,11 +589,8 @@ li.MuiListSubheader-root {
 	> .cs-conversation-header,
 	#message-input-root,
 	.chat-typing-overlay {
-		border: 1px solid var(--chat-panel-border);
+		@include chat-panel-surface;
 		border-radius: 6px;
-		-webkit-backdrop-filter: blur(12px);
-		backdrop-filter: blur(12px);
-		background: var(--chat-panel-background);
 	}
 
 	> .cs-conversation-header,
