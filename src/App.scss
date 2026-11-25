@@ -587,14 +587,14 @@ li.MuiListSubheader-root {
 	}
 
 	> .cs-conversation-header,
-	#message-input-root,
+	#message-input-root::before,
 	.chat-typing-overlay {
 		@include chat-panel-surface;
 		border-radius: 6px;
 	}
 
 	> .cs-conversation-header,
-	#message-input-root {
+	#message-input-root::before {
 		box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
 	}
 
@@ -608,6 +608,19 @@ li.MuiListSubheader-root {
 	}
 
 	#message-input-root {
+		position: relative;
+		z-index: 0;
+		border: 1px solid transparent;
+
+		// Keep the blur off the ancestor of the mention menu.
+		&::before {
+			content: "";
+			position: absolute;
+			inset: -1px;
+			z-index: -1;
+			pointer-events: none;
+		}
+
 		.cs-message-input {
 			border: 0;
 			background: transparent;
@@ -1516,7 +1529,13 @@ div.cs-message__content {
 	}
 
 	.ql-mention-list-container {
+		@include chat-panel-surface;
+		border-radius: var(--border-radius);
 		max-height: 20em;
+
+		.ql-mention-list-item.selected {
+			background-color: var(--color-bg-focus);
+		}
 	}
 
 	.ql-editor.ql-blank::before {
