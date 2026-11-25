@@ -56,17 +56,16 @@ export const CommandMenu = ({
 	return (
 		<>
 			<Button
+				aria-label="Menu"
 				aria-haspopup="menu"
-				border
+				aria-expanded={!!menu}
 				icon={<FontAwesomeIcon icon={faBars} />}
 				onClick={(e) => {
 					setMenu(e.currentTarget);
 					setPromise(chat.commands());
 					setKey(key + 1);
 				}}
-			>
-				Menu
-			</Button>
+			/>
 			<Menu
 				open={!!menu}
 				anchorEl={menu}

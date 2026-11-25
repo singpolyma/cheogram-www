@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { readyServiceWorker, serviceWorker } from "./util";
 import ReactDOM from "react-dom/client";
 import { About } from "./components/About";
@@ -26,21 +27,54 @@ import "~build/console";
 window.libsignal = libsignal;
 
 const muiTheme = createTheme({
-	cssVariables: { nativeColor: true },
-	palette: {
-		primary: {
-			main: "var(--color-primary-dark)",
-		},
-		secondary: {
-			main: "var(--color-secondary-dark)",
-		},
-	},
+	cssVariables: { nativeColor: true, colorSchemeSelector: "data-theme" },
+	shape: { borderRadius: 6 },
+	components: { MuiIconButton: { defaultProps: { color: "primary" } } },
+	colorSchemes: Object.fromEntries(
+		["light", "dark"].map((mode) => [
+			mode,
+			{
+				palette: {
+					primary: {
+						main: "var(--theme-primary)",
+						contrastText: "var(--theme-on-primary)",
+					},
+					secondary: {
+						main: "var(--theme-secondary)",
+						contrastText: "var(--theme-on-secondary)",
+					},
+					background: {
+						default: "var(--default-bg-color)",
+						paper: "var(--paper-background)",
+					},
+					text: {
+						primary: "var(--color-text)",
+						secondary: "var(--color-text-medium)",
+						disabled: "var(--color-text-disabled)",
+					},
+					divider: "var(--divider-color)",
+					action: {
+						hover: "var(--color-bg-hover)",
+						selected: "var(--color-bg-focus)",
+						focus: "var(--color-bg-focus)",
+						disabled: "var(--color-text-disabled)",
+					},
+				},
+			},
+		]),
+	),
 });
 
-const root = ReactDOM.createRoot(document.getElementById("root")!);
+const overlayTitlebar = isTauri() && navigator.platform.startsWith("Mac");
+const rootElement = document.getElementById("root")!;
+rootElement.classList.toggle("tauri-overlay", overlayTitlebar);
+const root = ReactDOM.createRoot(rootElement);
 root.render(
 	<StrictMode>
-		<MuiThemeProvider theme={muiTheme}>
+		{overlayTitlebar && (
+			<div className="tauri-titlebar" data-tauri-drag-region />
+		)}
+		<MuiThemeProvider theme={muiTheme} storageManager={null}>
 			<ConfirmDialog />
 			<div
 				id="chat-messages-aria-live"

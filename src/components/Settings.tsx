@@ -1,3 +1,11 @@
+import {
+	defaultCustomPalette,
+	defaultTheme,
+	type Palette,
+	type Theme,
+} from "../theme";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { Page } from "./Page";
 import * as borogove from "borogove";
 import { createContext, useContext } from "react";
 import { useOutletContext } from "react-router";
@@ -12,6 +20,9 @@ import {
 } from "@mui/material";
 
 export type SettingsData = {
+	theme: Theme;
+	customPalette: Palette;
+	appearance: "system" | "light" | "dark";
 	enterIsSend: boolean;
 	richTextToolbar: boolean;
 	audibleNotifications: boolean;
@@ -19,6 +30,9 @@ export type SettingsData = {
 	e2ee: "none" | "pfs";
 };
 export const SettingsContext = createContext<SettingsData>({
+	theme: defaultTheme,
+	customPalette: defaultCustomPalette,
+	appearance: "system",
 	enterIsSend: true,
 	richTextToolbar: false,
 	audibleNotifications: false,
@@ -41,7 +55,7 @@ export const Settings = () => {
 	} = settings;
 
 	return (
-		<section>
+		<Page>
 			<h1>Settings</h1>
 
 			<FormGroup>
@@ -154,6 +168,11 @@ export const Settings = () => {
 					</RadioGroup>
 				</FormControl>
 			</FormGroup>
-		</section>
+			<AppearanceSettings
+				settings={settings}
+				setSettings={setSettings}
+				persistence={persistence}
+			/>
+		</Page>
 	);
 };

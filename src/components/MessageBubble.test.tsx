@@ -10,7 +10,6 @@ import { MessageBubble } from "./MessageBubble";
 afterEach(cleanup);
 
 const html = {
-	reduce: () => [0],
 	asDOM: () => document.createDocumentFragment(),
 	toPlainText: () => "",
 } as unknown as borogove.Html;

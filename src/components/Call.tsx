@@ -347,7 +347,7 @@ export const Call = ({
 								transform: "translateX(-50%)",
 								border: "1px solid red",
 								padding: "0.5em 1em",
-								borderRadius: "1em",
+								borderRadius: "var(--border-radius)",
 							}}
 						>
 							{call.videoTracks().length > 0 &&
@@ -515,7 +515,7 @@ export const Call = ({
 								sx={{
 									transform: "translateX(-50%)",
 									padding: "1em 4em",
-									borderRadius: "1em",
+									borderRadius: "var(--border-radius)",
 									textAlign: "center",
 								}}
 							>
@@ -558,7 +558,7 @@ export const Call = ({
 									onClick={() => call.hangup()}
 									style={{
 										background: "red",
-										borderRadius: "10em",
+										borderRadius: "var(--border-radius)",
 										color: "white",
 										padding: "0.5em 2em",
 										marginTop: "1.5em",
@@ -581,7 +581,7 @@ export const Call = ({
 								sx={{
 									transform: "translateX(-50%)",
 									padding: "1em 4em",
-									borderRadius: "1em",
+									borderRadius: "var(--border-radius)",
 									textAlign: "center",
 								}}
 							>
@@ -618,7 +618,7 @@ export const Call = ({
 										border
 										onClick={() => call.accept()}
 										style={{
-											borderRadius: "10em",
+											borderRadius: "var(--border-radius)",
 											padding: "0.5em 2em",
 										}}
 									>
@@ -628,7 +628,7 @@ export const Call = ({
 										onClick={() => call.hangup()}
 										style={{
 											background: "red",
-											borderRadius: "10em",
+											borderRadius: "var(--border-radius)",
 											color: "white",
 											padding: "0.5em 2em",
 										}}

@@ -1,4 +1,5 @@
 import * as borogove from "borogove";
+import { isTauri } from "@tauri-apps/api/core";
 import Fuse from "fuse.js";
 import {
 	Button as MuiButton,
@@ -503,7 +504,7 @@ export const Chats = () => {
 	);
 
 	return (
-		<MainContainer responsive>
+		<MainContainer responsive className={isTauri() ? "tauri" : ""}>
 			<Sidebar
 				position="left"
 				scrollable={false}
@@ -777,10 +778,7 @@ export const Chats = () => {
 											visible={c.uiState === borogove.UiState.Pinned}
 										>
 											<Button
-												style={{
-													opacity:
-														c.uiState === borogove.UiState.Pinned ? 0.9 : 0.5,
-												}}
+												style={{ opacity: 1 }}
 												icon={<FontAwesomeIcon icon={faThumbtack} />}
 												title={
 													c.uiState === borogove.UiState.Pinned
