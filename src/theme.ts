@@ -185,6 +185,23 @@ function foreground(background: string) {
 		: "#000000";
 }
 
+function linkColor(
+	accent: string,
+	backgrounds: string[],
+	target: string,
+	minimumContrast = 4.5,
+) {
+	let link = accent;
+	for (
+		let step = 1;
+		backgrounds.some((bg) => contrast(link, bg) < minimumContrast) &&
+		step <= 100;
+		step++
+	)
+		link = mix(accent, target, 1 - step / 100);
+	return link;
+}
+
 export function themeVariables(theme: {
 	light: PresetPalette;
 	dark: PresetPalette;
@@ -206,6 +223,11 @@ export function themeVariables(theme: {
 				: (theme[mode].outgoingBackground ?? primary);
 		const outgoingColor =
 			theme[mode].outgoingColor ?? foreground(outgoingBackground);
+		const outgoingLinkTint = mix(secondary, outgoingColor, 0.15);
+		const outgoingLink =
+			[secondary, outgoingLinkTint, outgoingColor].find(
+				(color) => contrast(color, outgoingBackground) >= 4.5,
+			) ?? foreground(outgoingBackground);
 		const backgrounds = [
 			background,
 			incomingBackground ?? mix(text, background, 0.07),
@@ -214,13 +236,10 @@ export function themeVariables(theme: {
 			secondarySurface,
 		];
 		const target = foreground(background);
-		let link = primary;
-		for (
-			let step = 1;
-			backgrounds.some((bg) => contrast(link, bg) < 4.5) && step <= 100;
-			step++
-		)
-			link = mix(primary, target, 1 - step / 100);
+		const chatLink =
+			mode === "light"
+				? linkColor(primary, backgrounds, target, 6)
+				: linkColor(secondary, backgrounds, target);
 		const colours = {
 			background,
 			text,
@@ -231,10 +250,21 @@ export function themeVariables(theme: {
 			"incoming-background": incomingBackground ?? "initial",
 			"outgoing-background": outgoingBackground,
 			"outgoing-color": outgoingColor,
+			"outgoing-link":
+				mode === "dark"
+					? outgoingLink
+					: contrast(chatLink, outgoingBackground) >= 4.5
+						? chatLink
+						: linkColor(
+								primary,
+								[outgoingBackground],
+								foreground(outgoingBackground),
+							),
 			"on-primary": foreground(primary),
 			"on-secondary": foreground(secondary),
 			"on-app": foreground(primary),
-			link,
+			link: linkColor(primary, backgrounds, target),
+			"chat-link": chatLink,
 		};
 		for (const [role, colour] of Object.entries(colours))
 			variables[`--theme-${mode}-${role}`] = colour;
