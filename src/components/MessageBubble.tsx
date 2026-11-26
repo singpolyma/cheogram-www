@@ -70,9 +70,13 @@ const linkMeta = (meta: borogove.LinkMetadata) => {
 			title={"Description of " + meta.about}
 		>
 			{image && <img className="u-photo" src={image} alt="Image of link" />}
-			{meta.title && <div className="p-name">{meta.title}</div>}
-			<div className="u-url">{meta.url}</div>
-			{meta.description && <div className="p-summary">{meta.description}</div>}
+			<div className="link-preview-text">
+				{meta.title && <div className="p-name">{meta.title}</div>}
+				<div className="u-url">{meta.url}</div>
+				{meta.description && (
+					<div className="p-summary">{meta.description}</div>
+				)}
+			</div>
 		</a>
 	);
 };
