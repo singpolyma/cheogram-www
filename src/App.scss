@@ -52,6 +52,7 @@ $main-container-sidebar-right-max-width: 22em;
 		color-mix(in srgb, var(--theme-primary) 8%, var(--surface-base))
 	);
 	--color-primary-dark: var(--theme-light-link, #7401cf);
+	--theme-chat-link: var(--theme-light-chat-link, #7401cf);
 	--theme-secondary-surface: var(--theme-light-secondary-surface);
 	--color-secondary: var(
 		--theme-secondary-surface,
@@ -103,6 +104,10 @@ $main-container-sidebar-right-max-width: 22em;
 		color-mix(in srgb, var(--text-base) 7%, var(--surface-base))
 	);
 	--theme-incoming-background: var(--theme-light-incoming-background);
+	--message-outgoing-link: var(
+		--theme-light-outgoing-link,
+		var(--theme-on-primary)
+	);
 	--message-outgoing-background: var(
 		--theme-light-outgoing-background,
 		var(--theme-primary)
@@ -123,6 +128,10 @@ $main-container-sidebar-right-max-width: 22em;
 	--accent-surface: var(--theme-dark-accent-surface);
 	color-scheme: dark;
 	--theme-incoming-background: var(--theme-dark-incoming-background);
+	--message-outgoing-link: var(
+		--theme-dark-outgoing-link,
+		var(--color-secondary-dark)
+	);
 	--message-outgoing-background: var(
 		--theme-dark-outgoing-background,
 		var(--theme-primary)
@@ -149,6 +158,12 @@ $main-container-sidebar-right-max-width: 22em;
 		color-mix(in srgb, var(--theme-primary) 24%, var(--surface-base))
 	);
 	--color-primary-dark: var(--theme-dark-link, #c99aff);
+	--theme-chat-link: var(--theme-dark-chat-link, var(--color-secondary-dark));
+	--chat-link-underline: color-mix(
+		in srgb,
+		var(--color-secondary-dark) 85%,
+		transparent
+	);
 	--chat-panel-border: color-mix(in srgb, var(--text-base) 12%, transparent);
 	--chat-panel-background: color-mix(
 		in srgb,
@@ -1188,6 +1203,7 @@ div.cs-message__content {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		padding-bottom: 2px;
 		font-size: 0.81rem;
 		user-select: text;
 	}
@@ -1749,6 +1765,37 @@ img.thread {
 	}
 }
 
+.cs-conversation-header__content .pinned a,
+#welcome-box a,
+.chat-composer .ql-editor a,
+section.cs-message .cs-message__custom-content a {
+	color: var(--chat-link-color, var(--theme-chat-link));
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-decoration-skip-ink: auto;
+	text-decoration-color: var(
+		--chat-link-underline,
+		var(--color-secondary-dark)
+	);
+	background-image: linear-gradient(
+		var(--color-secondary-dark),
+		var(--color-secondary-dark)
+	);
+	background-repeat: no-repeat;
+	background-position: bottom;
+	background-size: 100% 0;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+	transition: background-size 250ms ease;
+
+	&:hover,
+	&:focus-visible {
+		color: var(--color-on-secondary);
+		text-decoration-color: transparent;
+		background-size: 100% 100%;
+	}
+}
+
 section.cs-message {
 	overflow: visible;
 	position: relative;
@@ -1787,22 +1834,8 @@ section.cs-message {
 		cursor: pointer;
 	}
 
-	.cs-message__custom-content a {
-		color: var(--color-primary-dark);
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
-		text-decoration-thickness: 1px;
-		text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
-		transition: text-decoration-color 250ms ease;
-
-		&:hover,
-		&:focus-visible {
-			text-decoration-color: currentColor;
-		}
-	}
-
 	&.cs-message--outgoing .cs-message__custom-content a {
-		color: var(--message-outgoing-color);
+		--chat-link-color: var(--message-outgoing-link);
 	}
 
 	.cs-message__header {
