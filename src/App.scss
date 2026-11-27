@@ -580,7 +580,8 @@ li.MuiListSubheader-root {
 		}
 
 		a {
-			display: block;
+			--chat-link-color: var(--color-secondary-dark);
+			display: inline-block;
 			margin-top: 1em;
 		}
 	}
