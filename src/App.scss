@@ -122,6 +122,12 @@ $main-container-sidebar-right-max-width: 22em;
 
 :root .MuiDialog-paper {
 	@include chat-panel-surface;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+:root .MuiDialog-root .MuiBackdrop-root {
+	background-color: color-mix(in srgb, var(--surface-base) 60%, transparent);
+	backdrop-filter: blur(4px);
 }
 
 :root[data-theme="dark"] {
