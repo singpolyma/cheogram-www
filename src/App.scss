@@ -458,7 +458,7 @@ li.MuiListSubheader-root {
 		z-index: -1;
 		pointer-events: none;
 		width: 50vh;
-		max-width: 100%;
+		max-width: 80%;
 		background: linear-gradient(135deg, var(--gloop-start), var(--gloop-end));
 		mask: var(--gloop-mask) center / contain no-repeat;
 	}
@@ -1059,6 +1059,10 @@ li.MuiListSubheader-root {
 	min-height: 1.5em;
 }
 
+.cs-sidebar--left .cs-conversation > .cs-avatar {
+	align-self: center;
+}
+
 div.cs-message__content {
 	white-space: normal;
 	white-space-collapse: preserve-spaces;
@@ -1254,7 +1258,11 @@ div.cs-message__content {
 }
 
 .cs-conversation-header {
-	.cs-conversation-header__avatar,
+	.cs-conversation-header__avatar {
+		align-self: center;
+		margin-block: 0;
+	}
+
 	.cs-conversation-header__actions,
 	.cs-conversation-header__back {
 		margin-top: 0.2em;
@@ -2140,6 +2148,8 @@ button.MuiFab-root {
 	}
 }
 
+$mobile-sidebar-avatar-size: 2rem;
+
 @media (max-width: 576px) {
 	.cs-main-container {
 		--chat-avatar-size: 28px;
@@ -2150,6 +2160,31 @@ button.MuiFab-root {
 			min-width: var(--chat-avatar-size);
 			min-height: var(--chat-avatar-size);
 		}
+
+		.cs-conversation-header__avatar {
+			flex: none;
+			width: var(--chat-avatar-size);
+			height: var(--chat-avatar-size);
+			margin-right: 0.5em;
+		}
+	}
+
+	.cs-conversation {
+		padding: 0.4em 0.5em;
+	}
+
+	.cs-main-container .cs-sidebar--left .cs-conversation > .cs-avatar,
+	#account-nav > a .cs-avatar,
+	#account-nav .account-nav-group > a .cs-avatar {
+		width: $mobile-sidebar-avatar-size;
+		height: $mobile-sidebar-avatar-size;
+		min-width: $mobile-sidebar-avatar-size;
+		min-height: $mobile-sidebar-avatar-size;
+	}
+
+	.cs-main-container .cs-sidebar--left .cs-conversation > .cs-avatar {
+		flex: none;
+		margin-right: 0.5em;
 	}
 
 	.cs-main-container--responsive {
@@ -2266,8 +2301,9 @@ main:has(> .cs-main-container.tauri) {
 }
 
 #account-nav {
-	flex: 0 0 5.5em;
-	width: 5.5em;
+	--account-nav-width: 5.5em;
+	flex: 0 0 var(--account-nav-width);
+	width: var(--account-nav-width);
 	padding-block: 0.35em;
 	isolation: isolate;
 	overflow: hidden;
@@ -2301,7 +2337,7 @@ main:has(> .cs-main-container.tauri) {
 		svg {
 			display: block;
 			margin: auto;
-			height: 1.5em;
+			height: var(--account-nav-icon-height, 1.5em);
 			width: auto;
 			padding: 0.5em 0;
 			box-sizing: content-box;
@@ -2311,13 +2347,17 @@ main:has(> .cs-main-container.tauri) {
 			}
 
 			&:has(~ .label) {
-				height: 1.3em;
+				height: var(--account-nav-icon-height, 1.3em);
 			}
 		}
 
 		> .label {
 			font-size: 0.7em;
 			text-align: center;
+
+			@media (max-width: 576px) {
+				display: none;
+			}
 		}
 
 		&[href="/settings"] {
@@ -2329,6 +2369,10 @@ main:has(> .cs-main-container.tauri) {
 
 	.account-nav-group > a {
 		margin: 0 0.35em;
+
+		@media (max-width: 576px) {
+			padding: 0.3em 0;
+		}
 	}
 
 	.account-nav-group .cs-avatar {
@@ -2381,6 +2425,11 @@ main:has(> .cs-main-container.tauri) {
 			box-shadow: 0 0 6px rgba(0, 0, 0, 0.3);
 			pointer-events: none;
 		}
+	}
+
+	@media (max-width: 576px) {
+		--account-nav-width: 3.8em;
+		--account-nav-icon-height: 1.2em;
 	}
 }
 

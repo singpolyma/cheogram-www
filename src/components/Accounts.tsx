@@ -265,6 +265,7 @@ export const Accounts = () => {
 							{params.accountId === accountId &&
 								(isMobile || anyApps || anyInvites) && (
 									<NavLink
+										aria-label="Messages"
 										to={href("/accounts/:accountId/chats", { accountId })}
 									>
 										<FontAwesomeIcon icon={faMessage} />
@@ -272,13 +273,17 @@ export const Accounts = () => {
 									</NavLink>
 								)}
 							{params.accountId === accountId && anyApps && (
-								<NavLink to={href("/accounts/:accountId/apps", { accountId })}>
+								<NavLink
+									aria-label="Apps"
+									to={href("/accounts/:accountId/apps", { accountId })}
+								>
 									<AppsIcon />
 									<div className="label">Apps</div>
 								</NavLink>
 							)}
 							{params.accountId === accountId && anyInvites && (
 								<NavLink
+									aria-label="Requests"
 									to={href("/accounts/:accountId/requests", { accountId })}
 								>
 									<FontAwesomeIcon icon={faUserPlus} />
