@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import { CacheProvider } from "@emotion/react";
 import { isTauri } from "@tauri-apps/api/core";
 import { readyServiceWorker, serviceWorker } from "./util";
 import ReactDOM from "react-dom/client";
@@ -19,6 +20,7 @@ import { NuqsAdapter } from "nuqs/adapters/react-router/v7";
 import { SearchMessages } from "./components/SearchMessages";
 import { Settings } from "./components/Settings";
 import { ThemeProvider as MuiThemeProvider, createTheme } from "@mui/material";
+import { muiStyleCache } from "./muiStyleCache";
 import * as libsignal from "@privacyresearch/libsignal-protocol-typescript";
 import "./ext";
 import "~build/console";
@@ -69,7 +71,7 @@ const overlayTitlebar = isTauri() && navigator.platform.startsWith("Mac");
 const rootElement = document.getElementById("root")!;
 rootElement.classList.toggle("tauri-overlay", overlayTitlebar);
 const root = ReactDOM.createRoot(rootElement);
-root.render(
+const app = (
 	<StrictMode>
 		{overlayTitlebar && (
 			<div className="tauri-titlebar" data-tauri-drag-region />
@@ -120,8 +122,9 @@ root.render(
 				</BrowserRouter>
 			</NuqsAdapter>
 		</MuiThemeProvider>
-	</StrictMode>,
+	</StrictMode>
 );
+root.render(<CacheProvider value={muiStyleCache}>{app}</CacheProvider>);
 
 if (serviceWorker) {
 	if (import.meta.env.PROD) serviceWorker.register("/sw.js", { scope: "/" });
