@@ -592,6 +592,10 @@ const FormField = ({
 						multiple: ["list-multi", "text-multi"].includes(field.type),
 						inputMode: field.datatype === "jid" ? "email" : undefined,
 						pattern: field.regex ?? undefined,
+						step:
+							inputType(field) === "number" && isDecimal(field)
+								? "any"
+								: undefined,
 						min: field.rangeMin ?? undefined,
 						max: field.rangeMax ?? undefined,
 						list: datalistId,
