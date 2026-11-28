@@ -196,6 +196,11 @@ $main-container-sidebar-right-max-width: 22em;
 		.ql-editor.ql-blank::before {
 			color: var(--color-text-disabled);
 		}
+
+		.ql-editor code {
+			background-color: var(--paper-background);
+			color: var(--color-text);
+		}
 	}
 }
 
@@ -568,17 +573,9 @@ li.MuiListSubheader-root {
 			margin-top: 1em;
 		}
 
-		a:link,
-		a:visited {
+		a {
 			display: block;
-			color: var(--color-secondary-dark);
 			margin-top: 1em;
-			text-decoration: none;
-		}
-
-		a:active,
-		a:hover {
-			text-decoration: underline;
 		}
 	}
 }
@@ -1104,33 +1101,70 @@ div.cs-message__content {
 		}
 
 		~ .h-item {
-			display: block;
+			display: flex;
+			align-items: flex-start;
+			gap: 0.75em;
+			width: fit-content;
+			max-width: 100%;
+			box-sizing: border-box;
 			text-decoration: none;
 			color: var(--color-text);
-			background: var(--color-bg-focus);
+			background: color-mix(
+				in srgb,
+				var(--theme-primary) 8%,
+				var(--surface-base)
+			);
+			border: 1px solid
+				color-mix(in srgb, var(--theme-primary) 30%, var(--surface-base));
 			border-radius: $default-border-radius;
-			margin: 1em;
-			padding: 1.5em;
+			margin: 0.65em 0;
+			padding: 0.75em;
+
+			&:hover,
+			&:focus-visible {
+				border-color: var(--color-primary-dark);
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--color-primary-dark);
+				outline-offset: 2px;
+			}
 
 			.u-photo {
-				display: block;
-				margin: auto;
-				margin-bottom: 0.5em;
+				flex-shrink: 0;
+				width: min(14em, 40%);
 				max-height: 10em;
-				max-width: 80vw;
+				object-fit: contain;
+				object-position: top;
 				border-radius: $default-border-radius;
 			}
 
+			.link-preview-text {
+				align-self: center;
+				display: grid;
+				gap: 0.25em;
+				min-width: 0;
+				overflow-wrap: anywhere;
+			}
+
 			.p-name {
-				font-weight: bold;
+				font-weight: 600;
+				justify-self: start;
+				max-width: 100%;
 			}
 
 			.u-url {
-				text-decoration: underline;
-				font-size: 0.9em;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				font-size: 0.8em;
 			}
 
 			.p-summary {
+				display: -webkit-box;
+				-webkit-box-orient: vertical;
+				-webkit-line-clamp: 3;
+				overflow: hidden;
 				font-size: 0.9em;
 			}
 		}
@@ -1765,10 +1799,10 @@ img.thread {
 	}
 }
 
-.cs-conversation-header__content .pinned a,
-#welcome-box a,
-.chat-composer .ql-editor a,
-section.cs-message .cs-message__custom-content a {
+$text-link: "a[href]:not(:where(.h-item, #account-nav a))";
+
+#{$text-link},
+a.h-item .p-name {
 	color: var(--chat-link-color, var(--theme-chat-link));
 	text-decoration: underline;
 	text-decoration-thickness: 1px;
@@ -1787,13 +1821,13 @@ section.cs-message .cs-message__custom-content a {
 	-webkit-box-decoration-break: clone;
 	box-decoration-break: clone;
 	transition: background-size 250ms ease;
+}
 
-	&:hover,
-	&:focus-visible {
-		color: var(--color-on-secondary);
-		text-decoration-color: transparent;
-		background-size: 100% 100%;
-	}
+#{$text-link}:is(:hover, :focus-visible),
+a.h-item:is(:hover, :focus-visible) .p-name {
+	color: var(--color-on-secondary);
+	text-decoration-color: transparent;
+	background-size: 100% 100%;
 }
 
 section.cs-message {
