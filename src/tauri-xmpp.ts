@@ -142,6 +142,21 @@ class TauriConnection extends Connection {
 		return el;
 	}
 
+	async sendMany(elements: Array<{ parent?: unknown; toString(): string }>) {
+		let fragment = "";
+
+		for (const element of elements) {
+			element.parent = this.root;
+			fragment += element.toString();
+		}
+
+		await this.write(fragment);
+
+		for (const element of elements) {
+			this.emit("send", element);
+		}
+	}
+
 	header(el: { toString(): string }) {
 		return `<?xml version='1.0'?>${el.toString().slice(0, -2)}>`;
 	}
