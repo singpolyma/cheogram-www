@@ -31,7 +31,7 @@ sha1 = "0.10"
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 tauri-plugin-notification = "2.8"
-tauri-plugin-sql = { version = "2.6", features = ["sqlite"] }
+tauri-plugin-sql = { version = "2.7", features = ["sqlite"] }
 infer = "0.22.0"
 tempfile = "3.27.0"
 
