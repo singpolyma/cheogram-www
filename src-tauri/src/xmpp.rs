@@ -18,6 +18,8 @@ const FRAME_DATA: u8 = 0;
 const FRAME_ERROR: u8 = 1;
 const FRAME_CLOSE: u8 = 2;
 
+type Sessions = Arc<Mutex<HashMap<u64, Arc<Mutex<Session>>>>>;
+
 fn send_frame(
 	events: &Channel<InvokeResponseBody>,
 	kind: u8,
@@ -40,12 +42,13 @@ struct Session {
 	write: Option<StanzaWrite>,
 	reader: Option<tauri::async_runtime::JoinHandle<()>>,
 	events: Channel<InvokeResponseBody>,
+	closed: bool,
 }
 
 #[derive(Default)]
 pub struct XmppState {
 	next_id: AtomicU64,
-	sessions: Mutex<HashMap<u64, Arc<Mutex<Session>>>>,
+	sessions: Sessions,
 }
 
 fn normalize_domain(service: &str) -> String {
@@ -73,6 +76,28 @@ async fn session(state: &XmppState, id: u64) -> Result<Arc<Mutex<Session>>, Stri
 		.ok_or_else(|| format!("unknown xmpp session {id}"))
 }
 
+async fn teardown(
+	sessions: &Sessions,
+	id: u64,
+	session: &Arc<Mutex<Session>>,
+) -> Option<(String, usize)> {
+	let active = {
+		let mut sessions = sessions.lock().await;
+		sessions.remove(&id);
+		sessions.len()
+	};
+
+	let mut session = session.lock().await;
+	if session.closed {
+		return None;
+	}
+
+	session.closed = true;
+	session.write = None;
+	session.reader = None;
+	Some((session.domain.clone(), active))
+}
+
 #[tauri::command]
 pub async fn xmpp_open(
 	state: tauri::State<'_, XmppState>,
@@ -87,23 +112,35 @@ pub async fn xmpp_open(
 
 	let id = state.next_id.fetch_add(1, Ordering::Relaxed);
 	let session = Arc::new(Mutex::new(Session {
-		domain,
+		domain: domain.clone(),
 		write: None,
 		reader: None,
 		events: on_event,
+		closed: false,
 	}));
 	state.sessions.lock().await.insert(id, session.clone());
+	let active = state.sessions.lock().await.len();
 
-	if let Err(e) = open_session(&session, stream_open).await {
-		state.sessions.lock().await.remove(&id);
+	log::info!(target: "xmpp", "session {id} ({domain}) opening (active sessions: {active})");
+
+	if let Err(e) = open_session(&session, id, state.sessions.clone(), stream_open).await {
+		if let Some((domain, active)) = teardown(&state.sessions, id, &session).await {
+			log::warn!(target: "xmpp", "session {id} ({domain}) failed to open: {e} (active sessions: {active})");
+		}
 		return Err(e);
 	}
 
+	log::info!(target: "xmpp", "session {id} ({domain}) opened");
 	Ok(id)
 }
 
-async fn open_session(session: &Arc<Mutex<Session>>, stream_open: String) -> Result<(), String> {
-	let mut session = session.lock().await;
+async fn open_session(
+	session: &Arc<Mutex<Session>>,
+	id: u64,
+	sessions: Sessions,
+	stream_open: String,
+) -> Result<(), String> {
+	let mut guard = session.lock().await;
 	let mut filter = StanzaFilter::new(MAX_STANZA_SIZE_BYTES);
 	let mut ctx = Context::new(
 		"tauri",
@@ -121,7 +158,7 @@ async fn open_session(session: &Arc<Mutex<Session>>, stream_open: String) -> Res
 	};
 
 	let (write, read, server_open) = srv_connect(
-		&session.domain,
+		&guard.domain,
 		true,
 		stream_open.as_bytes(),
 		&mut filter,
@@ -131,12 +168,18 @@ async fn open_session(session: &Arc<Mutex<Session>>, stream_open: String) -> Res
 	.await
 	.map_err(|e| e.to_string())?;
 
-	session.write = Some(write);
+	guard.write = Some(write);
 
-	send_frame(&session.events, FRAME_DATA, &server_open)?;
+	send_frame(&guard.events, FRAME_DATA, &server_open)?;
 
-	let events = session.events.clone();
-	session.reader = Some(tauri::async_runtime::spawn(read_loop(read, events)));
+	let events = guard.events.clone();
+	guard.reader = Some(tauri::async_runtime::spawn(read_loop(
+		id,
+		sessions,
+		session.clone(),
+		read,
+		events,
+	)));
 
 	Ok(())
 }
@@ -149,16 +192,23 @@ pub async fn xmpp_write(
 ) -> Result<(), String> {
 	let session = session(&state, id).await?;
 	let mut session = session.lock().await;
+	let domain = session.domain.clone();
 	let write = session
 		.write
 		.as_mut()
 		.ok_or_else(|| format!("xmpp session {id} is not open"))?;
 
-	write
-		.write_all(true, data.as_bytes(), 0, "tauri")
-		.await
-		.map_err(|e| e.to_string())?;
-	write.flush().await.map_err(|e| e.to_string())
+	if let Err(e) = write.write_all(true, data.as_bytes(), 0, "tauri").await {
+		log::warn!(target: "xmpp", "session {id} ({domain}) write failed: {e}");
+		return Err(e.to_string());
+	}
+
+	if let Err(e) = write.flush().await {
+		log::warn!(target: "xmpp", "session {id} ({domain}) flush failed: {e}");
+		return Err(e.to_string());
+	}
+
+	Ok(())
 }
 
 #[tauri::command]
@@ -166,38 +216,89 @@ pub async fn xmpp_disconnect(state: tauri::State<'_, XmppState>, id: u64) -> Res
 	let session = state.sessions.lock().await.remove(&id);
 
 	if let Some(session) = session {
-		let mut session = session.lock().await;
-		if let Some(reader) = session.reader.take() {
+		let reader = session.lock().await.reader.take();
+		if let Some(reader) = reader {
 			reader.abort();
+			let _ = reader.await;
 		}
-		session.write = None;
+
+		if let Some((domain, active)) = teardown(&state.sessions, id, &session).await {
+			log::info!(target: "xmpp", "session {id} ({domain}) closed: disconnected by frontend (active sessions: {active})");
+		}
 	}
 
 	Ok(())
 }
 
-async fn read_loop(mut read: StanzaRead, events: Channel<InvokeResponseBody>) {
+async fn read_loop(
+	id: u64,
+	sessions: Sessions,
+	session: Arc<Mutex<Session>>,
+	mut read: StanzaRead,
+	events: Channel<InvokeResponseBody>,
+) {
 	let mut filter = StanzaFilter::new(MAX_STANZA_SIZE_BYTES);
 	// Hack to work around the API needing this for websocket
 	// We don't use websocket so this works
 	let mut unused_write = StanzaWrite::new(tokio::io::sink());
 
-	loop {
+	let (reason, clean) = loop {
 		match read.next(&mut filter, "tauri", &mut unused_write).await {
 			Ok(Some((data, _end_of_first_tag))) => {
 				if send_frame(&events, FRAME_DATA, data).is_err() {
-					return;
+					break ("frontend channel closed".to_string(), false);
 				}
 			}
 			Ok(None) => {
-				let _ = send_close(&events, true);
-				return;
+				break ("remote closed the stream".to_string(), true);
 			}
 			Err(e) => {
-				let _ = send_frame(&events, FRAME_ERROR, e.to_string().as_bytes());
-				let _ = send_close(&events, false);
-				return;
+				let error = e.to_string();
+				let _ = send_frame(&events, FRAME_ERROR, error.as_bytes());
+				break (format!("read error: {error}"), false);
 			}
 		}
+	};
+
+	if let Some((domain, active)) = teardown(&sessions, id, &session).await {
+		log::info!(target: "xmpp", "session {id} ({domain}) closed: {reason} (active sessions: {active})");
+	}
+
+	let _ = send_close(&events, clean);
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn channel() -> Channel<InvokeResponseBody> {
+		Channel::new(|_| Ok(()))
+	}
+
+	fn session(domain: &str) -> Arc<Mutex<Session>> {
+		Arc::new(Mutex::new(Session {
+			domain: domain.to_string(),
+			write: None,
+			reader: None,
+			events: channel(),
+			closed: false,
+		}))
+	}
+
+	#[test]
+	fn teardown_removes_session_and_is_idempotent() {
+		tauri::async_runtime::block_on(async {
+			let sessions: Sessions = Default::default();
+			let session = session("example.org");
+			sessions.lock().await.insert(7, session.clone());
+
+			let (domain, active) = teardown(&sessions, 7, &session).await.unwrap();
+			assert_eq!(domain, "example.org");
+			assert_eq!(active, 0);
+			assert!(session.lock().await.closed);
+			assert!(sessions.lock().await.is_empty());
+
+			assert!(teardown(&sessions, 7, &session).await.is_none());
+		});
 	}
 }
