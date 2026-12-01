@@ -12,7 +12,7 @@ use xmpp_proxy::in_out::{StanzaRead, StanzaWrite};
 use xmpp_proxy::srv::srv_connect;
 use xmpp_proxy::stanzafilter::StanzaFilter;
 
-const MAX_STANZA_SIZE_BYTES: usize = 262_144;
+const MAX_STANZA_SIZE_BYTES: usize = 1_048_576;
 
 const FRAME_DATA: u8 = 0;
 const FRAME_ERROR: u8 = 1;
