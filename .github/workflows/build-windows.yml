@@ -1,0 +1,49 @@
+name: build-windows
+
+on: push
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: npm i
+
+      - name: Build (exe only, no installer)
+        uses: tauri-apps/tauri-action@v1
+        with:
+          args: --target x86_64-pc-windows-msvc --no-bundle
+
+      - name: Stage portable folder
+        shell: pwsh
+        run: |
+          $release = "src-tauri/target/x86_64-pc-windows-msvc/release"
+          New-Item -ItemType Directory -Force -Path dist/windows | Out-Null
+          Copy-Item "$release/*.exe" dist/windows/
+
+          # Replicate anything the bundler would have placed beside the exe:
+          # Copy-Item "src-tauri/resources/*" dist/windows/ -Recurse
+
+          Get-ChildItem dist/windows | Format-Table Name, Length
+          Get-FileHash dist/windows/*.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } |
+            Out-File dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
