@@ -69,8 +69,8 @@
 		"test:e2e": "node scripts/e2e.mjs --headed",
 		"test:e2e:debug": "node scripts/e2e.mjs --debug",
 		"test:e2e:headless": "node scripts/e2e.mjs",
-		"format": "oxfmt src",
-		"format:check": "oxfmt --check src",
+		"format": "oxfmt -c oxfmt.config.js src",
+		"format:check": "oxfmt -c oxfmt.config.js --check src",
 		"tauri": "tauri"
 	},
 	"browserslist": {
